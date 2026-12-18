@@ -18,6 +18,11 @@ export default defineConfig({
       ]
     }
   },
+  esbuild: {
+    // Keep the license banners (/*! ... */) of bundled libraries in dist/;
+    // vite 7.3 strips legal comments from minified output by default.
+    legalComments: "inline",
+  },
   resolve: {
     alias: {
       "@": fileURLToPath(new URL("./src", import.meta.url))
