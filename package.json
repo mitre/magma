@@ -2,7 +2,7 @@
   "name": "magma",
   "version": "0.0.0",
   "scripts": {
-    "dev": "vite --host '0.0.0.0'",
+    "dev": "vite --host 127.0.0.1",
     "build": "node prebundle.js && vite build",
     "preview": "vite preview --port 5050",
     "lint": "npx eslint \"./**\"",
