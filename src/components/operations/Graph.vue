@@ -3,7 +3,7 @@ import { ref, reactive, watch, computed, inject } from "vue";
 import { storeToRefs } from "pinia";
 import { getLinkStatus } from "@/utils/operationUtil.js";
 import { toast } from "bulma-toast";
-import { getAgentStatus } from "@/utils/agentUtil.js";
+import { getAgentTooltipText } from "@/utils/agentUtil.js";
 
 import * as vNG from "v-network-graph";
 import configData from "@/utils/graphConfig";
@@ -226,13 +226,6 @@ const eventHandlers = {
     isSidebarOpen.value = true;
   },
 };
-
-const getAgentTooltipContent = (agent) => {
-  return `<span>Privilege: ${agent.privilege}</span> </br> 
-    <span>Status: ${getAgentStatus(agent)},</span>
-    <span"> ${ agent.trusted ? 'trusted' : 'untrusted' } </span>
-`
-}
 </script>
 
 <template lang="pug">
@@ -289,7 +282,7 @@ const getAgentTooltipContent = (agent) => {
               ul#agent-list
                 li(v-for="agent in nodes[selectedNodeId].agents" :key="agent.id")
                   button.button.is-small(type="button" @click="modals.operations.showAgentDetails = true; agentStore.selectedAgent = agent" 
-                    :class="{'agent-button-trusted': agent.trusted, 'agent-button-untrusted': !agent.trusted}" v-tooltip="{ content: getAgentTooltipContent(agent), html: true }") {{agent.paw}}
+                    :class="{'agent-button-trusted': agent.trusted, 'agent-button-untrusted': !agent.trusted}" v-tooltip="getAgentTooltipText(agent)") {{agent.paw}}
       span(v-if="isSidebarOpen && isGraphOpen" :style="{opacity: !isSidebarOpen ? 0 : 1}") Recent Actions
       table.table.sidebar-table(v-if="isSidebarOpen && isGraphOpen" :style="{opacity: !isSidebarOpen ? 0 : 1}")
         tbody(v-if="selectedNodeId")

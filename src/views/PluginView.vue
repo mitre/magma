@@ -41,6 +41,12 @@ async function loadComp() {
   if (document.getElementById("legacyContainer")) {
     document.getElementById("legacyContainer").innerHTML = "";
   }
+  // a plugin is named after its folder
+  if (!/^[\w-]+$/.test(props.pluginName)) {
+    pluginComponent.value = PluginErrorView;
+    isUsingLegacy.value = false;
+    return;
+  }
   const requestedPluginLoader =
     plugins[
       isProduction
