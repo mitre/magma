@@ -2,7 +2,7 @@
 import { ref, inject, onMounted } from "vue";
 import { storeToRefs } from "pinia";
 import { toast } from 'bulma-toast';
-import { sanitizeInput, validateInput } from "@/utils/sanitize";
+import { validateInput } from "@/utils/sanitize";
 
 import { useCoreDisplayStore } from "@/stores/coreDisplayStore";
 import { useOperationStore } from '@/stores/operationStore';
@@ -73,9 +73,6 @@ async function getPlanners() {
 }
 
 async function createOperation() {
-    operationName.value = sanitizeInput(operationName.value);
-    selectedGroup.value = sanitizeInput(selectedGroup.value);
-
     if (!validateInput(operationName.value, "string")) {
         validation.value.name = "Name cannot be empty or invalid";
         return;
@@ -93,16 +90,16 @@ async function createOperation() {
         state: isPause ? "running" : "paused",
         visibility: visibility.value,
         obfuscator: selectedObfuscator.value.name,
-        source: { id: sanitizeInput(selectedSource.value.id) },
-        planner: { id: sanitizeInput(selectedPlanner.value.id) },
-        adversary: { adversary_id: sanitizeInput(selectedAdversary.value.adversary_id) },
-        group: sanitizeInput(selectedGroup.value),
+        source: { id: selectedSource.value.id },
+        planner: { id: selectedPlanner.value.id },
+        adversary: { adversary_id: selectedAdversary.value.adversary_id },
+        group: selectedGroup.value,
     };
     try {
         await operationStore.createOperation($api, newOperation);
         props.selectInterval();
         toast({
-            message: `Operation ${operationName.value} created`,
+            message: document.createTextNode(`Operation ${operationName.value} created`),
             type: 'is-success',
             dismissible: true,
             pauseOnHover: true,
