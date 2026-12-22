@@ -46,7 +46,7 @@ export const useCoreStore = defineStore("coreStore", {
         });
         this.mainConfig[key] = value;
       } catch (error) {
-        console.error("Error updating main config", error);
+        throw error;
       }
     },
     async getPlanners($api) {
