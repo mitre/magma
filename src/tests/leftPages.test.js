@@ -77,6 +77,19 @@ test("a link to the abilities of a plugin counts more than the search before", a
   expect(all(".ability").map((box) => box.querySelector("strong").textContent)).toEqual(["first-ability"]);
 });
 
+test("a search among the abilities of a plugin is still there after a visit to another page", async () => {
+  app = await openApp(makeServer(), "/abilities?plugin=first-plugin");
+  const box = () => document.querySelector('input[placeholder="Find an ability..."]');
+  await write(box(), "nothing like this");
+  await app.go("/planners");
+  await app.go("/abilities?plugin=first-plugin");
+  expect([box().value, all(".ability").length]).toEqual(["nothing like this", 0]);
+  // The address of another plugin begins anew
+  await app.go("/planners");
+  await app.go("/abilities?plugin=second-plugin");
+  expect([box().value, all(".ability").map((item) => item.querySelector("strong").textContent)]).toEqual(["", ["second-ability"]]);
+});
+
 // What a page asks for in half a minute by itself
 async function findRepeated(server) {
   server.requests.length = 0;

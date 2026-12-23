@@ -39,8 +39,8 @@ const filteredAbilities = computed(() => {
     ));
 });
 
-// Another page has sent the user here to see the abilities of one plugin
-if (route.query.plugin) {
+// A link to the abilities of another plugin shows all of them. Back at the same plugin the search is as it was.
+if (route.query.plugin && route.query.plugin !== filters.plugin) {
     clearFilters();
     filters.plugin = route.query.plugin;
 }
