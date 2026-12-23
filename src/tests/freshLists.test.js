@@ -93,6 +93,46 @@ test("what is typed and chosen for a new operation stays when the server answers
   }));
 });
 
+// Somebody else has removed what is chosen. Nothing that is out of sight is sent, and no command goes to more agents than before.
+const removeSecond = (...kinds) => kinds.forEach((kind) => { server.lists[kind] = server.lists[kind].filter((item) => !JSON.stringify(item).includes("second")); });
+
+test("a chosen thing that is gone is not sent, and the chosen group stays", async () => {
+  await openOperations();
+  await openWindow("New Operation");
+  await fillCreate();
+  await closeWindow();
+  removeSecond("adversaries", "sources", "planners", "agents");
+  server.lists.sources.push({ ...server.lists.sources[0], id: "basic-id", name: "basic" });
+  await openWindow("New Operation");
+  expect(readCreate()).toEqual(["My name", "No Adversary (manual)", "basic", "first-planner", "second-group", "second-obfuscator"]);
+  const post = vi.spyOn(server.$api, "post");
+  await press(findButton("Start", findWindow()));
+  expect(post).toHaveBeenCalledWith("/api/v2/operations", expect.objectContaining({
+    group: "second-group", adversary: { adversary_id: "ad-hoc" }, source: { id: "basic-id" }, planner: { id: "first-id" },
+  }));
+});
+
+test("no other agent takes the place of the chosen one that is gone", async () => {
+  await openOperations();
+  await openWindow("Potential Link");
+  await fillLink();
+  await closeWindow();
+  removeSecond("agents");
+  await openWindow("Potential Link");
+  expect(chosen(listOf("Agent"))).toBe("Select an agent");
+});
+
+test("the other lists are new although the server does not give the agents", async () => {
+  await openOperations();
+  server.addNew();
+  const { get } = server.$api;
+  server.$api.get = async (url) => { if (url === "/api/v2/agents") throw new Error("No answer"); return get(url); };
+  const text = (await openWindow("New Operation")).textContent;
+  expect(["profile", "source", "planner", "obfuscator"].filter((kind) => !text.includes(`${NEW}-${kind}`))).toEqual([]);
+  await closeWindow();
+  expect((await openWindow("Potential Link")).textContent).toContain(`${NEW}-ability`);
+});
+
 const fillLink = async () => {
   await choose(listOf("Agent"), "second");
   await choose(listOf("Executor"), "sh");

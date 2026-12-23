@@ -88,7 +88,7 @@ export async function openApp(server, path) {
     global: {
       plugins: [pinia, router],
       provide: { $api: server.$api },
-      stubs: { "font-awesome-icon": true, "router-link": true, "v-network-graph": true },
+      stubs: { "font-awesome-icon": true, "router-link": true, "v-network-graph": { render: () => null, methods: { exportAsSvgText: async () => "<svg></svg>" } } },
       directives: { tooltip: {}, focus: {} },
       config: { warnHandler() {} },
     },
@@ -128,6 +128,9 @@ export function prepareApp() {
   vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval", "setTimeout", "clearTimeout"] });
   Object.assign(window, { scrollTo() {}, ResizeObserver: class { observe() {} unobserve() {} disconnect() {} } });
   Element.prototype.scrollIntoView = () => {};
+  // For the buttons that copy or save something
+  Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: async () => {} } });
+  Object.assign(URL, { createObjectURL: () => "#", revokeObjectURL() {} });
 }
 export async function pass(seconds) {
   await vi.advanceTimersByTimeAsync(seconds * 1000);

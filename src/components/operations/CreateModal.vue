@@ -1,5 +1,5 @@
 <script setup>
-import { ref, inject, watch } from "vue";
+import { computed, ref, inject, watch } from "vue";
 import { storeToRefs } from "pinia";
 import { toast } from 'bulma-toast';
 import { validateInput } from "@/utils/sanitize";
@@ -52,6 +52,9 @@ let createError = ref("");
 watch(() => modals.value.operations.showCreate, () => createError.value = "");
 
 useFreshLists(readChoices, () => modals.value.operations.showCreate);
+
+// The chosen group stays in sight when its last agent is gone
+const groups = computed(() => [...new Set([...agentStore.agentGroups, selectedGroup.value])].filter(Boolean));
 
 async function createOperation() {
     if (!validateInput(operationName.value, "string")) {
@@ -137,7 +140,7 @@ async function createOperation() {
                     label.label Group
                 .field-body
                     button.button(:class="{ 'is-primary': selectedGroup === '' }" @click="selectedGroup = ''") All groups
-                    button.button.mx-2(v-for="group in agentStore.agentGroups" :key="group" :class="{ 'is-primary': selectedGroup === group }", @click="selectedGroup = group") {{`${group}`}}
+                    button.button.mx-2(v-for="group in groups" :key="group" :class="{ 'is-primary': selectedGroup === group }", @click="selectedGroup = group") {{`${group}`}}
             .field.is-horizontal
                 .field-label.is-normal 
                     label.label Planner 

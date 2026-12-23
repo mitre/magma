@@ -126,14 +126,17 @@ test.each(Object.keys(views))("%s changes nothing when a form is only opened and
 // Writes something else into a field, or chooses something else in a list, and sends the form again
 const FIELDS = "input:not([type=radio], [type=checkbox], [type=file], [type=search], :disabled), textarea:not(:disabled), select:not([multiple], :disabled)";
 const toObject = (body) => (body instanceof FormData ? Object.fromEntries(body) : body);
+// A list can hold objects, which all have the same value as text, so its choice is a place in it
+const readField = (field) => (field.matches("select") ? field.selectedIndex : field.value);
 async function write(field, value) {
   vi.setSystemTime(Date.now() + 1);
-  field.value = value;
+  if (field.matches("select")) field.selectedIndex = value;
+  else field.value = value;
   field.dispatchEvent(new Event(field.matches("select") ? "change" : "input", { bubbles: true }));
   await flushPromises();
 }
 function findOther(field) {
-  if (field.matches("select")) return [...field.options].find(({ disabled, selected }) => !disabled && !selected)?.value;
+  if (field.matches("select")) return [...field.options].find(({ disabled, selected }) => !disabled && !selected)?.index;
   if (field.type === "number") return String(Number(field.value) + 1);
   return field.placeholder.startsWith("* * * * *") ? "0 0 2 2 *" : `${field.value}1`;
 }
@@ -163,7 +166,7 @@ test.each(Object.keys(views))("%s sends what is written into its fields", async 
     if (!form || !sent.length || !Object.keys(sent[0].body).length) return;
     for (const field of form.querySelectorAll(FIELDS)) {
       if (!field.isConnected || /search/i.test(field.placeholder)) continue;
-      const before = field.value;
+      const before = readField(field);
       const other = findOther(field);
       if (other === undefined) continue;
       sent = [];
