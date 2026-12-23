@@ -32,6 +32,13 @@ let agentFieldConfig = ref({});
 let agentFields = ref([]);
 let filteredCommands = ref([]);
 
+// What Go can build an agent for. It has no 386 for a Mac.
+const architectureHint = computed(() => {
+    if (selectedPlatform.value === "darwin") return "For example amd64 or arm64";
+    if (selectedPlatform.value === "all") return "For example amd64 or arm64. 386 is only for Linux and Windows.";
+    return "For example 386, amd64 or arm64";
+});
+
 useFreshLists(() => readAll(abilityStore.getAbilities($api), agentStore.getAgentConfig($api)), () => modals.value.agents.showDeploy);
 
 async function selectDeployableAbility() {
@@ -154,10 +161,8 @@ function copyCommandToClipboard(command) {
                             label.label {{ field.name }}
                         .field-body
                             .field.has-addons
-                                .control.is-expanded(v-if="field.name === 'agents.architecture'")
-                                    input.input(type="text" v-tooltip="'e.g. 386, amd64, arm64, wasm, etc.'" v-model="field.value")
-                                .control.is-expanded(v-else)
-                                    input.input(type="text" v-model="field.value")
+                                .control.is-expanded
+                                    input.input(type="text" v-model="field.value" v-tooltip="field.name === 'agents.architecture' ? architectureHint : ''")
                                 .control 
                                     a.button.has-tooltip-arrow(title="Reset to default" @click="field.value = agentFieldConfig[field.name]")
                                         span.icon
