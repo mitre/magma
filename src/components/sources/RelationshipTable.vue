@@ -67,7 +67,7 @@ table.table.is-striped.is-fullwidth
                 input.input(v-if="relationshipIndexToEdit === index" v-model="relationship.target.trait" placeholder="Relationship target")
                 span(v-else) {{ relationship.target.trait }}
             td
-               span {{ relationship.target.value }}
+                span {{ relationship.target.value }}
             td
                 .buttons
                     button.button.is-primary(
