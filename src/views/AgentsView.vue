@@ -125,6 +125,7 @@ table.table.is-striped.is-hoverable.is-fullwidth(v-if="agents.length" @mouseente
                 button.delete.is-white(@click.stop="removeAgent(agent)")
 .has-text-centered.content(v-if="!agents.length")
     p No deployed agents
+    p(v-if="!explainTeam(authStore.group)") Agents in another team's groups are not shown here.
 p.has-text-centered(v-if="explainTeam(authStore.group)") {{ explainTeam(authStore.group) }}
 
 //- Modals
