@@ -124,6 +124,20 @@ test.each(pages)("%s asks as often as at first after some visits to another page
   expect(await findRepeated(server)).toEqual(first);
 });
 
+test("the page of the operations asks for nothing more when it was left before a new operation was started", async () => {
+  const server = makeServer();
+  app = await openApp(server, "/operations");
+  await press(findButton("New Operation"));
+  const area = document.querySelector(".modal.is-active");
+  await write(area.querySelector('input[placeholder="Operation Name"]'), "My name");
+  const release = server.hold();
+  await press(findButton("Start", area));
+  expect(server.requests).toContain("POST operations");
+  await app.go("/planners");
+  await release();
+  expect(await findRepeated(server)).toEqual({});
+});
+
 test("the pages that ask again by themselves were found", () => {
   expect(repeating).toEqual(expect.arrayContaining(["/agents", "/operations"]));
 });
