@@ -168,6 +168,59 @@ test("what is typed and chosen for a potential link stays when the server answer
   expect(server.requests.filter((request) => request.startsWith("POST"))).toHaveLength(1);
 });
 
+// On a second visit the lists of the first one are there at once, so a person can choose before the page has its first answer
+async function comeBack() {
+  await openOperations();
+  await app.go("/planners");
+  const release = server.hold();
+  await app.go("/operations");
+  return release;
+}
+
+test("the link goes to the agent that was chosen before the page had its first answer", async () => {
+  const release = await comeBack();
+  await openWindow("Potential Link");
+  await fillLink();
+  await press(findWindow().querySelector(".ability"));
+  await release();
+  const post = vi.spyOn(server.$api, "post");
+  await press(all("footer button.is-primary", findWindow())[0]);
+  expect(post.mock.calls.map(([, link]) => [link.paw, link.executor.name])).toEqual([["second-paw", "sh"]]);
+});
+
+test("no other agent takes the place of the chosen one that the first answer does not have", async () => {
+  const release = await comeBack();
+  removeSecond("agents");
+  await openWindow("Potential Link");
+  await fillLink();
+  await release();
+  expect(chosen(listOf("Agent"))).toBe("Select an agent");
+});
+
+test("the new operation has what was chosen before the page had its first answer", async () => {
+  const release = await comeBack();
+  await openWindow("New Operation");
+  await fillCreate();
+  await release();
+  expect(readCreate()).toEqual(FILLED);
+  const post = vi.spyOn(server.$api, "post");
+  await press(findButton("Start", findWindow()));
+  expect(post).toHaveBeenCalledWith("/api/v2/operations", expect.objectContaining({
+    group: "second-group", adversary: { adversary_id: "second-id" }, source: { id: "second-id" }, planner: { id: "second-id" },
+  }));
+});
+
+test("the window for a new operation shows an objective as it is now", async () => {
+  server.lists.adversaries[0].objective = "first-id";
+  await openOperations();
+  await openWindow("New Operation");
+  await choose(listOf("Adversary"), "first");
+  expect(findWindow().textContent).toContain("first-objective");
+  await closeWindow();
+  server.lists.objectives[0].name = "changed-objective";
+  expect((await openWindow("New Operation")).textContent).toContain("changed-objective");
+});
+
 test("an agent that joins after the page was opened can be chosen for a potential link", async () => {
   server.lists.agents = [];
   await openOperations();
@@ -246,4 +299,52 @@ test.each(pages)("the windows of %s have what was added since the page was opene
 test("the lists in the windows were found", () => {
   // 30 today: ten on the page of the operations, twenty on four other pages. Lower it only with a reason.
   expect(lists.size).toBeGreaterThanOrEqual(30);
+});
+
+// The rule for every field of every window: a late first answer does not change what a person has typed or chosen
+const FIELDS = "input:not([type=radio], [type=checkbox], [type=file]), select, textarea";
+const findFields = () => all(".modal.is-active").flatMap((area) => all(FIELDS, area)).filter((field) => !field.disabled && !field.readOnly);
+const readField = (field) => (field.matches("select") ? chosen(field) : field.value);
+const VALUES = { number: "3", date: "2026-12-24", time: "11:11", "datetime-local": "2026-12-24T11:11" };
+async function fillField(field) {
+  if (!field.matches("select")) return write(field, VALUES[field.type] ?? "second");
+  const option = [...field.options].findLast((item) => !item.disabled);
+  return option && choose(field, option.text);
+}
+// These windows of other pages still lose something then. An entry has to go when it is no longer needed.
+const knownLost = { "/agents": ["Configuration"], "/schedules": ["Create a schedule"] };
+const filled = new Set();
+test.each(pages)("the windows of %s keep what was typed and chosen before the page had its first answer", async (page) => {
+  const openers = "#router button, #router a, #router tbody tr";
+  const comeBackTo = async () => {
+    await openPage(page);
+    await app.go(page === "/planners" ? "/contacts" : "/planners");
+    const release = server.hold();
+    await app.go(page);
+    return release;
+  };
+  await comeBackTo();
+  const count = all(openers).length;
+  const lost = new Set();
+  for (let index = 0; index < count; index += 1) {
+    app.close();
+    const release = await comeBackTo();
+    const opener = all(openers)[index];
+    if (!opener || opener.disabled || opener.closest(".modal")) continue;
+    const label = labelOf(opener);
+    const before = countWindows();
+    await press(opener);
+    if (countWindows() <= before) continue;
+    for (let place = 0; place < findFields().length; place += 1) await fillField(findFields()[place]);
+    const values = findFields().map(readField);
+    values.forEach((_, place) => filled.add(`${page} | ${label} | ${place}`));
+    await release();
+    if (JSON.stringify(findFields().map(readField)) !== JSON.stringify(values)) lost.add(label);
+  }
+  expect([...lost].sort()).toEqual(knownLost[page] ?? []);
+}, 120000);
+
+test("the fields in the windows were found", () => {
+  // 41 today, on six pages. Lower it only with a reason.
+  expect(filled.size).toBeGreaterThanOrEqual(41);
 });

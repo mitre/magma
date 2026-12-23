@@ -37,7 +37,9 @@ const filters = useFilters("potential links", {
     tactic: "",
     technique: "",
     executor: "",
-    paw: ""
+    paw: "",
+    // Somebody has chosen the agent, it is not the one that the window begins with
+    isAgentChosen: false
 });
 
 const canSelectAgent = computed(() => !props.agent || !props.agent.paw);
@@ -110,8 +112,8 @@ useFreshLists(async (isOpening) => {
     // The agent of the last time may be gone, or be one with other executors
     if (isOpening && !agent.value) filters.paw = "";
     if (isOpening && !agent.value?.executors?.includes(filters.executor)) filters.executor = "";
-    // Without an agent both fields stay on "Select ..."
-    filters.paw ||= agentStore.agents[0]?.paw ?? "";
+    // The start values, but no other agent takes the place of one that somebody has chosen. Without an agent both fields stay on "Select ..."
+    if (!filters.isAgentChosen) filters.paw ||= agentStore.agents[0]?.paw ?? "";
     filters.executor ||= agent.value?.executors?.[0] ?? "";
 }, () => props.active);
 
@@ -183,7 +185,7 @@ const selectPotentialLink = async (link) => {
                     .field
                         .control(v-if="canSelectAgent")
                             .select.is-fullwidth
-                                select(v-model="filters.paw")
+                                select(v-model="filters.paw" @change="filters.isAgentChosen = true")
                                     option(disabled default value="") Select an agent
                                     option(v-for="agent in agentStore.agents" :key="agent.paw" :value="agent.paw") {{ agent.display_name }} - {{ agent.paw }}
                         .control(v-else)
