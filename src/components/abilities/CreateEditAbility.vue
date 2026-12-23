@@ -91,7 +91,8 @@ async function validateAndSave() {
       (executor) =>
         executor.platform &&
         executor.name &&
-        executor.command &&
+        // The server can make the command from the code
+        (executor.command || (executor.code && executor.language)) &&
         executor.timeout !== null &&
         executor.timeout >= 0
     )

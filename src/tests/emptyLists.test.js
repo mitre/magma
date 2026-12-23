@@ -47,6 +47,22 @@ const emptyInside = (data) => {
 };
 const emptyAll = (data) => Object.fromEntries(Object.entries(data).map(([key, item]) => [key, Array.isArray(item) ? [] : emptyInside(item)]));
 
+// An ability can have code instead of a command: a plugin of the server makes the command from it
+let withoutCommand = 0;
+const withCode = (data) => {
+  if (!data || typeof data !== "object") return data;
+  if (Array.isArray(data)) return data.map(withCode);
+  const isExecutor = "command" in data && "platform" in data;
+  withoutCommand += isExecutor;
+  return isExecutor ? { ...data, command: null, code: "package main", language: "go", build_target: "built.exe" }
+    : Object.fromEntries(Object.entries(data).map(([key, item]) => [key, withCode(item)]));
+};
+test.each(Object.keys(views))("%s works with an ability that has code instead of a command", async (name) => {
+  const known = await findErrors(views[name], (path, data) => data);
+  const found = await findErrors(views[name], (path, data) => withCode(data));
+  expect([...found].filter((error) => !known.has(error))).toEqual([]);
+}, 300000);
+
 let readAgain = 0;
 test.each(Object.keys(views))("%s works when a list gets empty while it is open", async (name) => {
   const known = await findErrors(views[name], (path, data) => data);
@@ -78,6 +94,8 @@ test.each(Object.keys(views))("%s works after a refused change and with an empty
 test("the lists were found", () => {
   // 213 today, all views together. Lower it only with a reason.
   expect(count).toBeGreaterThanOrEqual(200);
+  // 76 today
+  expect(withoutCommand).toBeGreaterThanOrEqual(70);
   // 12 today
   expect(readAgain).toBeGreaterThanOrEqual(10);
 });

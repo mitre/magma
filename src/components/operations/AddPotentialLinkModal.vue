@@ -139,8 +139,9 @@ const selectPotentialLink = async (link) => {
     selectedPotentialLinkFacts.value = {};
     if (!selectedPotentialLink.value.ability_id) return;
 
-    potentialLinkCommand.value = executor.command;
-    potentialLinkFields.value = [...new Set([...executor.command.matchAll(/#{(.*?)}/gm)].map((field) => field[1]))];
+    // Without a command the server makes one from the code of the executor
+    potentialLinkCommand.value = executor.command ?? "";
+    potentialLinkFields.value = [...new Set([...potentialLinkCommand.value.matchAll(/#{(.*?)}/gm)].map((field) => field[1]))];
 
     // Update collected facts
     await operationStore.getFacts($api);

@@ -10,8 +10,8 @@ beforeEach(() => toast.mockClear());
 const agents = ["first", "second"].map((paw) => ({ paw, display_name: paw, platform: "linux", executors: [`${paw}-sh`] }));
 const ability = { ability_id: "list", name: "List files", executors: [{ name: "first-sh", platform: "linux", command: "ls" }] };
 
-async function show(agentsOfServer, props) {
-  const answers = { "/api/v2/agents": agentsOfServer, "/api/v2/abilities": [ability] };
+async function show(agentsOfServer, props, abilities = [ability]) {
+  const answers = { "/api/v2/agents": agentsOfServer, "/api/v2/abilities": abilities };
   const $api = { get: vi.fn(async (url) => ({ data: answers[url] ?? [] })) };
   const pinia = createTestingPinia({ createSpy: vi.fn, stubActions: false });
   const wrapper = mount(AddPotentialLinkModal, { props: { active: true, ...props }, global: { plugins: [pinia], provide: { $api } } });
@@ -47,6 +47,19 @@ test("a potential link gets the chosen agent and its executor", async () => {
   await wrapper.find("button.is-primary").trigger("click");
   const [[[link]]] = wrapper.emitted("select");
   expect(link).toMatchObject({ paw: "first", executor: { name: "first-sh", platform: "linux", command: "ls" } });
+});
+
+// The server makes the command from the code. It takes an empty one for "none", and one that somebody has typed as it is.
+test.each([["", ""], ["./built.exe -v", "./built.exe -v"]])("an ability with code instead of a command is sent with the command %j", async (typed, command) => {
+  const code = { code: "package main", language: "go", build_target: "built.exe" };
+  const { wrapper } = await show(agents, {}, [{ ...ability, executors: [{ ...ability.executors[0], ...code, command: null }] }]);
+  await wrapper.find(".ability").trigger("click");
+  await flushPromises();
+  expect(wrapper.text()).toContain("Link Command");
+  if (typed) await wrapper.find("textarea").setValue(typed);
+  await wrapper.find("button.is-primary").trigger("click");
+  const [[[link]]] = wrapper.emitted("select");
+  expect(link).toMatchObject({ paw: "first", executor: { name: "first-sh", platform: "linux", ...code, command } });
 });
 
 test.each([

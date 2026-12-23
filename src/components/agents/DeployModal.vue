@@ -75,9 +75,9 @@ function filterAbilityPlatforms() {
     let fields = [];
     agentFields.value = [];
     filteredCommands.value.forEach((command) => {
-        fields = fields.concat([...command.command.matchAll(/#{(.*?)}/gm)].map((field) => field[1]));
+        fields = fields.concat([...(command.command ?? "").matchAll(/#{(.*?)}/gm)].map((field) => field[1]));
         command.variations.forEach((variation) => {
-            fields = fields.concat([...variation.command.matchAll(/#{(.*?)}/gm)].map((field) => field[1]));
+            fields = fields.concat([...(variation.command ?? "").matchAll(/#{(.*?)}/gm)].map((field) => field[1]));
         })
     });
     fields = [...new Set(fields)];
@@ -91,7 +91,9 @@ function changePlatform(platform) {
     filterAbilityPlatforms();
 }
 
+// An ability can have code instead of a command
 function getCommandField(command) {
+    command ??= "";
     agentFields.value.forEach((field) => {
         command = command.replaceAll(`#{${field.name}}`, () => field.value);
     });
