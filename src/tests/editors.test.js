@@ -1,29 +1,67 @@
 import { flushPromises, mount } from "@vue/test-utils";
+import pug from "pug";
 import { h, ref } from "vue";
 import { parse } from "vue/compiler-sfc";
 
-// An editor is a part that a page gives a value to with v-model. What it shows and what the page holds are always the same:
+// An editor is a part that a page gives a text to with v-model, and that has a field to type in. What it shows and what the page holds are always the same:
 // when the page changes the value, when somebody types, and when a key such as Tab or undo changes the text.
 // The test finds the editors of magma, and those of the plugins next to it, itself.
 
 const sources = import.meta.glob(["../**/*.vue", "!../plugins/**", "../../../*/gui/**/*.vue"], { query: "?raw", import: "default", eager: true });
 const parts = import.meta.glob(["../**/*.vue", "!../plugins/**", "../../../*/gui/**/*.vue"], { import: "default" });
-const scriptOf = (source) => {
-  const { script, scriptSetup } = parse(source).descriptor;
-  return `${script?.content ?? ""}${scriptSetup?.content ?? ""}`;
-};
-const editors = Object.keys(sources).filter((file) => /["'`]update:|\bdefineModel\b/.test(scriptOf(sources[file])));
+
+// The script or the template can send the value
+const sendsValue = (source) => /["'`]update:|\bdefineModel\b/.test(source);
+const nodesOf = (node) => [node, ...(node.children ?? []).flatMap(nodesOf)];
+function readTemplate(source) {
+  const { template } = parse(source).descriptor;
+  if (!template) return [];
+  const html = template.lang === "pug" ? pug.render(template.content, { doctype: "html" }) : template.content;
+  return nodesOf(parse(`<template>${html}</template>`).descriptor.template.ast).filter(({ tag }) => tag);
+}
+const withoutText = ["button", "checkbox", "color", "file", "hidden", "image", "radio", "range", "reset", "submit"];
+const isField = ({ tag, props }) => (
+  ["textarea", "prism-editor", "PrismEditor"].includes(tag)
+  || (tag === "input" && !withoutText.includes(props.find(({ name }) => name === "type")?.value?.content))
+);
+// { file: source } of the parts that send a value and have a field, also one that lies in another editor
+function findEditors(files) {
+  const templates = Object.entries(files).filter(([, source]) => sendsValue(source)).map(([file, source]) => [file, readTemplate(source)]);
+  const nameOf = (file) => file.match(/(\w+)\.vue$/)[1];
+  let found = [];
+  let count;
+  do {
+    count = found.length;
+    const names = found.map(nameOf);
+    found = templates.filter(([, nodes]) => nodes.some((node) => isField(node) || names.includes(node.tag))).map(([file]) => file);
+  } while (found.length > count);
+  return found;
+}
+
+// The name of the value. A part that only its template sends from does not have to declare it.
+function modelOf(file, { emits }) {
+  const declared = (Array.isArray(emits) ? emits : Object.keys(emits ?? {})).find((name) => name.startsWith("update:"));
+  return (declared ?? sources[file].match(/["'`](update:\w+)/)?.[1] ?? "update:modelValue").slice("update:".length);
+}
+// False for a yes or no, a number or a list
+function takesText(file, editor) {
+  const prop = editor.props?.[modelOf(file, editor)];
+  const types = [prop?.type ?? prop].flat().filter((type) => typeof type === "function");
+  return !types.length || types.includes(String);
+}
+const editors = [];
+for (const file of findEditors(sources)) if (takesText(file, await parts[file]())) editors.push(file);
 
 // What else an editor needs, by its name. Without an entry it gets nothing.
 const OPTIONS = { language: "bash", lineNumbers: true, items: [] };
 
-const FIELD = "input, textarea";
+const FIELD = ["textarea", `input${withoutText.map((type) => `:not([type=${type}])`).join("")}`].join(", ");
 // Opens an editor in a page that holds its value
 async function open(file, start) {
   const editor = await parts[file]();
-  const model = editor.emits.find((name) => name.startsWith("update:")).slice("update:".length);
+  const model = modelOf(file, editor);
   const held = ref(start);
-  const options = Object.fromEntries(Object.entries(OPTIONS).filter(([name]) => name in editor.props));
+  const options = Object.fromEntries(Object.entries(OPTIONS).filter(([name]) => name in (editor.props ?? {})));
   const page = () => h("div", h(editor, { ...options, [model]: held.value, [`onUpdate:${model}`]: (value) => { held.value = value; } }));
   const wrapper = mount({ render: page }, { attachTo: document.body });
   await flushPromises();
@@ -39,6 +77,21 @@ afterEach(() => { document.body.innerHTML = ""; });
 test("every editor is found", () => {
   // As many as today. Lower it only with a reason.
   expect(editors.filter((file) => !file.startsWith("../../../")).length).toBeGreaterThanOrEqual(2);
+});
+
+// Each way to write an editor, and parts that take a value but no text
+test.each([
+  [true, "defineModel", `<script setup>const text = defineModel();</script><template><input v-model="text"></template>`],
+  [true, "an event of the script", `<script setup>defineEmits(["update:modelValue"]);</script><template><textarea /></template>`],
+  [true, "an event of the template only", `<template><input type="text" @input="$emit('update:modelValue', $event.target.value)"></template>`],
+  [true, "pug", `<template lang="pug">\ndiv\n  template(v-if="isOpen")\n    prism-editor(@input="$emit('update:modelValue', '')")\n</template>`],
+  [true, "another editor inside", `<template><Inner @update:model-value="$emit('update:modelValue', $event)" /></template>`],
+  [false, "a button", `<script setup>const isOpen = defineModel({ type: Boolean });</script><template><button @click="isOpen = !isOpen">input</button></template>`],
+  [false, "a tick", `<script setup>const isOn = defineModel();</script><template><input type="checkbox" v-model="isOn"></template>`],
+  [false, "a field that keeps its text", `<template><input v-model="text"></template>`],
+])("%s: %s makes an editor", (expected, _, source) => {
+  const inner = `<script setup>defineModel();</script><template><textarea /></template>`;
+  expect(findEditors({ "Outer.vue": source, "Inner.vue": inner }).includes("Outer.vue")).toBe(expected);
 });
 
 describe.each(editors)("%s", (file) => {
