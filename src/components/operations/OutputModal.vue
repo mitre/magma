@@ -31,11 +31,18 @@ onMounted(() => {
 });
 
 async function getLinkOutput() {
+  // The modal is reused for every link: clear the previous link's output so it
+  // is never shown under this one while the result loads or if loading fails.
+  stdout.value = "";
+  stderr.value = "";
+  const linkId = props.link.id;
   if (props.link.output !== "True") return;
   try {
     const response = await $api.get(
-      `/api/v2/operations/${operationStore.selectedOperationID}/links/${props.link.id}/result`
+      `/api/v2/operations/${operationStore.selectedOperationID}/links/${linkId}/result`
     );
+    // Ignore a reply that arrives after another link was opened.
+    if (props.link.id !== linkId) return;
     const result = JSON.parse(b64DecodeUnicode(response.data.result));
     stdout.value = result.stdout;
     stderr.value = result.stderr;
