@@ -70,6 +70,7 @@ test("a link to the abilities of a plugin counts more than the search before", a
   app = await openApp(makeServer(), "/abilities");
   const plugins = () => all("#router form select").find((list) => list.closest(".field").textContent.includes("Plugin"));
   await choose(plugins(), "second");
+  await write(document.querySelector('input[placeholder="Find an ability..."]'), "second");
   await app.go("/planners");
   await app.go("/abilities?plugin=first-plugin");
   expect(chosen(plugins())).toBe("first-plugin");
