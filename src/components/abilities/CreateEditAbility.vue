@@ -54,6 +54,7 @@ function setAbilityToEdit() {
   }
   Object.keys(validation).forEach((k) => (validation[k] = ""));
   saveError.value = "";
+  isSaving.value = false;
 }
 
 function addExecutor() {
@@ -114,7 +115,7 @@ async function validateAndSave() {
         : "It is not known whether the ability was saved. Look at the list of abilities before you try again.";
       if (isStillShown()) saveError.value = `${result} ${describeError(error)}`;
     }
-    isSaving.value = false;
+    if (isStillShown()) isSaving.value = false;
   }
 }
 
@@ -132,7 +133,8 @@ async function deleteAbility() {
     .modal-card 
         header.modal-card-head 
             p.modal-card-title {{ props.creating ? 'Create' : 'Edit' }} Ability
-        .modal-card-body.content.m-0
+        //- What is changed while the server saves would be neither sent nor kept
+        .modal-card-body.content.m-0(:inert="isSaving || null")
             form
                 label.label Ability ID
                 .field(v-if="!props.creating")
@@ -307,13 +309,13 @@ async function deleteAbility() {
                     span.icon
                         font-awesome-icon(icon="fas fa-undo")
                     span Reset
-                button.button.is-danger.is-outlined(v-if="!props.creating" @click="deleteAbility()") 
+                button.button.is-danger.is-outlined(v-if="!props.creating" @click="deleteAbility()" :disabled="isSaving") 
                     span.icon
                         font-awesome-icon(icon="fas fa-trash")
                     span Delete
             .is-flex
                 button.button(@click="emit('close')") Cancel 
-                button.button.is-primary(@click="validateAndSave()" :disabled="isSaving")
+                button.button.is-primary(:class="{ 'is-loading': isSaving }" @click="validateAndSave()" :disabled="isSaving")
                     span.icon
                         font-awesome-icon(icon="fas fa-save") 
                     span {{ props.creating ? "Create" : "Save" }} 

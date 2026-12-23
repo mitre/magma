@@ -43,16 +43,25 @@ const FIELDS = "input, textarea, select";
 const readWindow = (wrapper) => wrapper.findAll(`${FIELDS}, pre, .tag`).map(({ element }) => (
   element.type === "checkbox" ? element.checked : element.matches(FIELDS) ? element.value : element.textContent
 ));
+const valueOf = ({ element }) => (element.type === "checkbox" ? element.checked : element.value);
+function chooseValue({ element }) {
+  if (element.type === "checkbox") return !element.checked;
+  if (element.matches("select")) return [...element.options].find(({ selected }) => !selected)?.value ?? element.value;
+  return element.type === "number" ? "7" : `${element.value} changed`;
+}
 async function changeAll(wrapper) {
   await findButton(wrapper, "Add Executor").trigger("click");
-  for (const field of wrapper.findAll(FIELDS)) {
-    const { element } = field;
-    if (element.disabled || element.multiple) continue;
-    if (element.type === "checkbox") await field.setValue(!element.checked);
-    else if (element.matches("select")) await field.setValue([...element.options].find(({ selected }) => !selected)?.value ?? element.value);
-    else await field.setValue(element.type === "number" ? "7" : `${element.value} changed`);
+  const lost = [];
+  for (const [index, field] of wrapper.findAll(FIELDS).entries()) {
+    if (field.element.disabled || field.element.multiple) continue;
+    const value = chooseValue(field);
+    await field.setValue(value);
+    await flushPromises();
+    // The field can be another one by now
+    const shown = valueOf(wrapper.findAll(FIELDS)[index]);
+    if (shown !== value) lost.push(`field ${index + 1}: shows "${shown}" after "${value}"`);
   }
-  await flushPromises();
+  expect(lost).toEqual([]);
 }
 
 // A new executor has no command yet, and cannot be saved without one. An ability needs its other fields too.
@@ -83,8 +92,9 @@ const places = {
 afterEach(() => { document.body.innerHTML = ""; });
 
 test("every place with this window is found", () => {
-  const sources = import.meta.glob(["../components/**/*.vue", "../views/*.vue"], { query: "?raw", import: "default", eager: true });
-  const users = Object.keys(sources).filter((file) => /import \w+ from ".*\/CreateEditAbility\.vue"/.test(sources[file]));
+  const sources = import.meta.glob(["../**/*.{vue,js}", "!../plugins/**", "!./**"], { query: "?raw", import: "default", eager: true });
+  // The name of the file in any import, also in one that loads it later
+  const users = Object.keys(sources).filter((file) => /["'`/]CreateEditAbility(\.vue)?["'`]/.test(sources[file]));
   expect(users.sort()).toEqual(Object.keys(places).sort());
 });
 
@@ -153,6 +163,22 @@ describe.each(Object.entries(places))("the window in %s", (_, place) => {
     expect(window.findAll(".has-text-danger").map((message) => message.text()).join("")).toBe("");
   });
 
+  // Else a change made now is neither sent nor kept
+  test("cannot be changed while the server saves it", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    let refuse;
+    useAbilityStore().saveAbility.mockImplementationOnce(() => new Promise((_, reject) => { refuse = () => reject(new Error("x")); }));
+    await addCommands(window);
+    const findOpen = () => window.findAll(`${FIELDS}, button, a`).filter(({ element }) => !element.matches(":disabled, [inert] *"));
+    const before = findOpen().length;
+    expect(before).toBeGreaterThan(20);
+    await window.find("footer .is-primary").trigger("click");
+    expect(findOpen().map((part) => part.text())).toEqual(["Cancel"]);
+    refuse();
+    await flushPromises();
+    expect(findOpen().length).toBe(before);
+  });
+
   // An answer that comes late belongs to the ability that was saved
   test.each([["takes", false], ["refuses", true]])("leaves the window alone that was opened after Save when the server %s the change", async (_, isRefusal) => {
     vi.spyOn(console, "error").mockImplementation(() => {});
@@ -165,11 +191,35 @@ describe.each(Object.entries(places))("the window in %s", (_, place) => {
     expect([window.find("footer .is-primary").element.disabled, findButton(window, "Reset").element.disabled]).toEqual([true, true]);
     await findButton(window, "Cancel").trigger("click");
     await place.open(wrapper);
+    await flushPromises();
+    // Nothing is under way in this one
+    expect([window.find("footer .is-primary").element.disabled, findButton(window, "Reset").element.disabled]).toEqual([false, false]);
     answer();
     await flushPromises();
     expect(readWindow(findWindow(wrapper))).toEqual(first);
     expect(window.find("[role=alert]").text()).toBe("");
     expect(window.find("footer .is-primary").element.disabled).toBe(false);
+  });
+
+  test("stays locked for its own save when an earlier one is answered", async () => {
+    const answers = [];
+    useAbilityStore().saveAbility.mockImplementation(() => new Promise((resolve) => { answers.push(resolve); }));
+    const locks = [];
+    for (let count = 0; count < 2; count += 1) {
+      await changeAll(window);
+      await addCommands(window);
+      await window.find("footer .is-primary").trigger("click");
+      if (count) break;
+      await findButton(window, "Cancel").trigger("click");
+      await place.open(wrapper);
+      await flushPromises();
+    }
+    for (const answer of answers) {
+      answer();
+      await flushPromises();
+      locks.push(findWindow(wrapper)?.find("footer .is-primary").element.disabled ?? "closed");
+    }
+    expect(locks).toEqual([true, "closed"]);
   });
 });
 
