@@ -2,7 +2,10 @@ import { flushPromises, mount } from "@vue/test-utils";
 import { createTestingPinia } from "@pinia/testing";
 import { vi } from "vitest";
 import CreateModal from "../components/operations/CreateModal.vue";
+import { CHANGES } from "./changesServer";
 import CreateScheduleModal from "../components/schedules/CreateScheduleModal.vue";
+import operationAnswer from "./fixtures/operationAnswer.json";
+import OperationsView from "../views/OperationsView.vue";
 import { useCoreDisplayStore } from "../stores/coreDisplayStore";
 import { useScheduleStore } from "../stores/schedulesStore";
 
@@ -79,6 +82,25 @@ test.each(["created", "updated"])("a schedule that is not %s keeps the window op
   expect($api.post.mock.calls.length + $api.put.mock.calls.length).toBe(1);
   expect(modals.showCreate).toBe(true);
   expect(document.body.textContent).toContain(`The schedule was not ${change}. ${reason}`);
+});
+
+// Its profile may have been deleted since the first run
+test.each([
+  ["a refusal", refusal, `The operation was not started again. ${reason}`],
+  ["no answer", Object.assign(new Error("Network Error"), { request: {} }),
+    "It is not known whether the operation was started again. Look at the list of operations before you try again. The server does not answer."],
+])("an operation that does not run again after %s says why", async (_, error, text) => {
+  const operation = { ...operationAnswer, state: "finished" };
+  $api = { get: vi.fn(async (url) => ({ data: url.endsWith("/operations") ? [structuredClone(operation)] : [] })), post: vi.fn().mockRejectedValue(error) };
+  const initialState = { operationStore: { operations: { [operation.id]: operation }, selectedOperationID: operation.id } };
+  const plugins = [createTestingPinia({ createSpy: vi.fn, stubActions: false, initialState })];
+  wrapper = mount(OperationsView, { shallow: true, global: { plugins, provide: { $api } } });
+  await flushPromises();
+  await wrapper.findAll("a.icon").find((button) => button.html().includes("fa-redo")).trigger("click");
+  await flushPromises();
+  // The page also asks what is new
+  expect($api.post.mock.calls.filter(([url]) => url !== CHANGES)).toHaveLength(1);
+  expect(document.body.textContent).toContain(text);
 });
 
 describe.each([

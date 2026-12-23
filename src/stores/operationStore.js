@@ -150,6 +150,7 @@ export const useOperationStore = defineStore("operationStore", {
         throw error;
       }
     },
+    // Throws the error of the request, the caller shows it
     async rerunOperation($api) {
       let { id, start, state, chain, host_group, links_total, changed_at, ...newOp } =
         this.operations[this.selectedOperationID];
@@ -164,11 +165,7 @@ export const useOperationStore = defineStore("operationStore", {
       newOp.name = stringToReplace
         ? newOp.name.replace(stringToReplace, () => date)
         : `${newOp.name} ${date}`;
-      try {
-        await this.createOperation($api, newOp);
-      } catch (error) {
-        console.error("Error rerunning operation", error);
-      }
+      await this.createOperation($api, newOp);
     },
     isOperationRunning() {
       if (

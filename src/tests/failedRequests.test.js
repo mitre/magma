@@ -50,8 +50,6 @@ const silentChanges = {
   OperationsView: [
     // This one only asks for a report
     "DownloadModal: POST operations/*/event-logs",
-    // An operation that runs again
-    "POST operations",
   ],
 };
 // A window that closes, or a green message, says that the change was made. These parts are older, too.

@@ -258,6 +258,18 @@ async function addPotentialLinks(links) {
   isAddingPotentialLinks.value = false;
 }
 
+async function rerunOperation() {
+  try {
+    await operationStore.rerunOperation($api);
+  } catch (error) {
+    console.error("Error rerunning operation", error);
+    const result = isRefused(error)
+      ? "The operation was not started again."
+      : "It is not known whether the operation was started again. Look at the list of operations before you try again.";
+    showError(`${result} ${describeError(error)}`);
+  }
+}
+
 async function rerunLink(link) {
   try {
     await operationStore.rerunLink($api, link);
@@ -355,7 +367,7 @@ Graph(@scroll="highlightLink")
                 a.icon.is-medium.ml-3.mr-3(v-if ="!isRerun()" @click="updateOperation('state', 'run_one_link')" v-tooltip="'Run one link'")
                     font-awesome-icon.fa-2x(icon="fas fa-play")
                     span.mt-5 1
-                a.icon.is-medium.ml-3.mr-3(v-if="isRerun()" @click="once(() => operationStore.rerunOperation($api), operationStore.selectedOperationID)" v-tooltip="'Re-run Operation'")
+                a.icon.is-medium.ml-3.mr-3(v-if="isRerun()" @click="once(rerunOperation, operationStore.selectedOperationID)" v-tooltip="'Re-run Operation'")
                     font-awesome-icon.fa-2x(icon="fas fa-redo")
         .column.is-4.is-flex.is-justify-content-right.is-align-items-center.is-flex-wrap-wrap.pt-0.pb-0
             span.is-size-6 Obfuscator: 

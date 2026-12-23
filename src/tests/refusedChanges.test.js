@@ -6,7 +6,6 @@ import { vi } from "vitest";
 const older = "older than this test, its page cannot tell yet";
 const silent = {
   "operationStore.downloadOperationInfo": "reads a report, changes nothing",
-  "operationStore.rerunOperation": older,
 };
 
 const modules = import.meta.glob("../stores/*.js", { eager: true });
