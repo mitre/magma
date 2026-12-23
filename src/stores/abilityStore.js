@@ -53,17 +53,14 @@ export const useAbilityStore = defineStore("abilityStore", {
                 this.abilitiesError = error;
             }
         },
+        // Throws the error of the request, the caller shows it
         async saveAbility($api, ability, create) {
-            try {
-                if (create) {
-                    const response = await $api.post(`/api/v2/abilities`, ability);
-                    abilities.keep(this, response.data);
-                } else {
-                    const response = await $api.patch(`/api/v2/abilities/${ability.ability_id}`, ability);
-                    abilities.keep(this, response.data);
-                }
-            } catch(error) {
-                console.error("Error saving ability", error);
+            if (create) {
+                const response = await $api.post(`/api/v2/abilities`, ability);
+                abilities.keep(this, response.data);
+            } else {
+                const response = await $api.patch(`/api/v2/abilities/${ability.ability_id}`, ability);
+                abilities.keep(this, response.data);
             }
         },
         async deleteAbility($api, abilityId) {

@@ -4,6 +4,7 @@ import { storeToRefs } from "pinia";
 
 import { useAbilityStore } from "@/stores/abilityStore";
 import { getSystemName } from "@/utils/abilityUtil";
+import { describeError, isRefused } from "@/utils/errorUtil";
 import CodeEditor from "@/components/core/CodeEditor.vue";
 import AutoSuggest from "@/components/core/AutoSuggest.vue";
 import { readAll, useFreshLists } from "@/utils/freshLists";
@@ -33,11 +34,14 @@ let validation = reactive({
   techniqueName: "",
   executors: "",
 });
+const isSaving = ref(false);
+const saveError = ref("");
 
 useFreshLists(() => readAll(abilityStore.getAbilities($api), abilityStore.getPayloads($api)), () => props.active);
 
+// Also when the window opens again: what was changed and not saved is gone
 watch(
-  () => props.ability,
+  () => [props.ability, props.active],
   () => {
     setAbilityToEdit();
   }
@@ -48,6 +52,8 @@ function setAbilityToEdit() {
   if (!abilityToEdit.value.requirements) {
     abilityToEdit.value.requirements = [];
   }
+  Object.keys(validation).forEach((k) => (validation[k] = ""));
+  saveError.value = "";
 }
 
 function addExecutor() {
@@ -67,7 +73,7 @@ function addExecutor() {
   }
 }
 
-function validateAndSave() {
+async function validateAndSave() {
   validation.name = abilityToEdit.value.name ? "" : "Name cannot be empty";
   validation.tactic = abilityToEdit.value.tactic
     ? ""
@@ -92,8 +98,23 @@ function validateAndSave() {
       : "There must be at least 1 executor. Each executor must have a command, platform, timeout, and executor.";
 
   if (Object.keys(validation).every((k) => !validation[k])) {
-    abilityStore.saveAbility($api, abilityToEdit.value, props.creating);
-    emit("close");
+    const ability = abilityToEdit.value;
+    // The window may have been closed or show another ability in the meantime
+    const isStillShown = () => abilityToEdit.value === ability;
+    isSaving.value = true;
+    saveError.value = "";
+    try {
+      await abilityStore.saveAbility($api, ability, props.creating);
+      if (isStillShown()) emit("close");
+    } catch (error) {
+      // The window stays open with the changes in it
+      console.error("Error saving ability", error);
+      const result = isRefused(error)
+        ? "The ability was not saved."
+        : "It is not known whether the ability was saved. Look at the list of abilities before you try again.";
+      if (isStillShown()) saveError.value = `${result} ${describeError(error)}`;
+    }
+    isSaving.value = false;
   }
 }
 
@@ -278,9 +299,11 @@ async function deleteAbility() {
                     span.icon
                         font-awesome-icon(icon="fas fa-plus")
                     span Add Executor
+        div(role="alert")
+            .notification.is-danger.is-radiusless(v-if="saveError") {{ saveError }}
         footer.modal-card-foot.is-flex.is-justify-content-space-between
             .is-flex
-                button.button(@click="setAbilityToEdit()") 
+                button.button(@click="setAbilityToEdit()" :disabled="isSaving") 
                     span.icon
                         font-awesome-icon(icon="fas fa-undo")
                     span Reset
@@ -290,7 +313,7 @@ async function deleteAbility() {
                     span Delete
             .is-flex
                 button.button(@click="emit('close')") Cancel 
-                button.button.is-primary(@click="validateAndSave()")
+                button.button.is-primary(@click="validateAndSave()" :disabled="isSaving")
                     span.icon
                         font-awesome-icon(icon="fas fa-save") 
                     span {{ props.creating ? "Create" : "Save" }} 

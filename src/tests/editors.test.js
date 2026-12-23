@@ -17,6 +17,7 @@ const editors = Object.keys(sources).filter((file) => /["'`]update:|\bdefineMode
 // What else an editor needs, by its name. Without an entry it gets nothing.
 const OPTIONS = { language: "bash", lineNumbers: true, items: [] };
 
+const FIELD = "input, textarea";
 // Opens an editor in a page that holds its value
 async function open(file, start) {
   const editor = await parts[file]();
@@ -26,9 +27,9 @@ async function open(file, start) {
   const page = () => h("div", h(editor, { ...options, [model]: held.value, [`onUpdate:${model}`]: (value) => { held.value = value; } }));
   const wrapper = mount({ render: page }, { attachTo: document.body });
   await flushPromises();
-  const field = wrapper.find("input, textarea");
-  // The coloured text lies over the field. It is what a person reads.
-  const show = () => [...new Set([field.element.value, ...wrapper.findAll("pre").map(({ element }) => element.textContent)])].join(" and ");
+  const field = wrapper.find(FIELD);
+  // The coloured text lies over the field. It is what a person reads. The field can be another one by now.
+  const show = () => [...new Set([wrapper.find(FIELD).element.value, ...wrapper.findAll("pre").map(({ element }) => element.textContent)])].join(" and ");
   return { wrapper, held, field, show };
 }
 
@@ -59,6 +60,23 @@ describe.each(editors)("%s", (file) => {
     held.value = "saved";
     await flushPromises();
     expect(show()).toBe("saved");
+  });
+
+  // Else "undo" puts the command of a removed row, or changes that were thrown away, into what is saved
+  test("brings back with undo only what was typed after the page changed the value", async () => {
+    const { wrapper, held, field, show } = await open(file, "first");
+    await field.setValue("typed before");
+    held.value = "second";
+    await flushPromises();
+    const next = wrapper.find(FIELD);
+    await next.setValue("typed after");
+    const seen = new Set();
+    for (let count = 0; count < 5; count += 1) {
+      await next.trigger("keydown", { keyCode: 90, ctrlKey: true, metaKey: true });
+      expect(held.value).toBe(show());
+      seen.add(show());
+    }
+    expect(["second", "typed after"]).toEqual(expect.arrayContaining([...seen]));
   });
 
   test("keeps every character and the place of the cursor while somebody types", async () => {

@@ -5,7 +5,6 @@ import { vi } from "vitest";
 // The test finds the stores and their actions itself. An action that only writes to the console is listed here.
 const older = "older than this test, its page cannot tell yet";
 const silent = {
-  "abilityStore.saveAbility": older,
   "operationStore.downloadOperationInfo": "reads a report, changes nothing",
   "operationStore.rerunOperation": older,
 };

@@ -45,10 +45,7 @@ const isShown = (reason) => [document.body.textContent, ...messages].some((text)
 
 // The pages below are older than this test and keep the reason for themselves. An entry has to go when its page is repaired.
 // "part: request" when the button is not in the file of the page itself.
-const silentAbility = ["CreateEditAbility: PATCH abilities/*", "CreateEditAbility: POST abilities"];
 const silentChanges = {
-  AbilitiesView: silentAbility,
-  AdversariesView: silentAbility,
   LoginView: ["POST enter"],
   OperationsView: [
     // This one only asks for a report
@@ -59,7 +56,6 @@ const silentChanges = {
 };
 // A window that closes, or a green message, says that the change was made. These parts are older, too.
 const claimedChanges = {
-  AdversariesView: ["CreateEditAbility: PATCH abilities/*"],
   // Closes also without the report
   OperationsView: ["DownloadModal: POST operations/*/event-logs"],
 };

@@ -10,6 +10,7 @@ import { useAbilityStore } from "@/stores/abilityStore";
 import { readSteps } from "@/utils/profileSteps";
 
 // The window of an ability shows what "Save" sends: after "Reset", after a row was removed, and when it is opened again.
+// Until the server has taken the changes the window stays open with them.
 
 const executor = (platform, name) => ({
   platform, name, command: `run on ${platform}`, timeout: 60, cleanup: [1, 2].map((number) => `clean ${number} on ${platform}`),
@@ -24,14 +25,15 @@ const ability = {
 };
 const copy = (value) => JSON.parse(JSON.stringify(value));
 
-function mountWithAbility(component, options) {
+// With `$api` the stores really ask the server
+function mountWithAbility(component, { $api, ...options } = {}) {
   const abilities = [copy(ability)];
   const initialState = {
     abilityStore: { abilities, payloads: ["linux-1.bin", "other.bin"] },
     adversaryStore: { selectedAdversary: { adversary_id: "p-1", name: "Profile" }, selectedAdversaryRows: readSteps(["a-1"], abilities) },
   };
-  config.global.plugins = [createTestingPinia({ createSpy: vi.fn, initialState })];
-  return mount(component, { attachTo: document.body, ...options });
+  config.global.plugins = [createTestingPinia({ createSpy: vi.fn, initialState, stubActions: !$api })];
+  return mount(component, { attachTo: document.body, ...($api && { global: { provide: { $api } } }), ...options });
 }
 const findButton = (wrapper, text) => wrapper.findAll("button").find((button) => button.text() === text);
 const findWindow = (wrapper) => wrapper.findAllComponents(CreateEditAbility).find((part) => part.props("active"));
@@ -53,18 +55,24 @@ async function changeAll(wrapper) {
   await flushPromises();
 }
 
+// A new executor has no command yet, and cannot be saved without one. An ability needs its other fields too.
+async function addCommands(wrapper) {
+  for (const field of wrapper.findAll("textarea, input[type=text], input:not([type], [disabled])")) if (!field.element.value) await field.setValue("x");
+  await flushPromises();
+}
+
 // Every page part that has this window, and how a person opens it there. The test fails when one is missing.
 const places = {
   "../views/AbilitiesView.vue": {
-    mount: () => mountWithAbility(AbilitiesView),
+    mount: (options) => mountWithAbility(AbilitiesView, options),
     open: (wrapper) => wrapper.find(".box.ability").trigger("click"),
   },
   "../components/abilities/AbilitySelection.vue": {
-    mount: () => mountWithAbility(AbilitySelection, { props: { active: true, canCreate: true } }),
+    mount: (options) => mountWithAbility(AbilitySelection, { props: { active: true, canCreate: true }, ...options }),
     open: (wrapper) => findButton(wrapper, "Create an Ability").trigger("click"),
   },
   "../components/adversaries/DetailsTable.vue": {
-    mount: () => mountWithAbility(DetailsTable),
+    mount: (options) => mountWithAbility(DetailsTable, options),
     open: async (wrapper) => {
       await wrapper.find("table.is-striped tbody tr").trigger("click");
       await findButton(wrapper, "Edit Ability").trigger("click");
@@ -110,6 +118,81 @@ describe.each(Object.entries(places))("the window in %s", (_, place) => {
     await flushPromises();
     expect(readWindow(findWindow(wrapper))).toEqual(first);
   });
+
+  test("stays open with every change and says why when the server does not save it", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const { saveAbility } = useAbilityStore();
+    const failures = [
+      [{ response: { status: 400, data: { error: "Too long." } } }, "The ability was not saved. Too long."],
+      [{ request: {} }, "It is not known whether the ability was saved. Look at the list of abilities before you try again. The server does not answer."],
+    ];
+    const findAlert = () => window.find("[role=alert]").text();
+    const saveButton = () => window.find("footer .is-primary");
+    await addCommands(window);
+    const changed = readWindow(window);
+    for (const [failure, message] of failures) {
+      saveAbility.mockImplementationOnce(async () => { throw Object.assign(new Error("x"), failure); });
+      await saveButton().trigger("click");
+      await flushPromises();
+      expect([findAlert(), readWindow(findWindow(wrapper))]).toEqual([message, changed]);
+    }
+    await saveButton().trigger("click");
+    await flushPromises();
+    expect(saveAbility).toHaveBeenCalledTimes(3);
+    expect(findWindow(wrapper)).toBeUndefined();
+    await place.open(wrapper);
+    await flushPromises();
+    expect([window.find("[role=alert]").text(), readWindow(findWindow(wrapper))]).toEqual(["", first]);
+  });
+
+  test("shows nothing of an earlier try after Reset", async () => {
+    await window.find("input:not([disabled], [type])").setValue("");
+    await window.find("footer .is-primary").trigger("click");
+    expect(window.findAll(".has-text-danger").map((message) => message.text()).join("")).not.toBe("");
+    await findButton(window, "Reset").trigger("click");
+    expect(window.findAll(".has-text-danger").map((message) => message.text()).join("")).toBe("");
+  });
+
+  // An answer that comes late belongs to the ability that was saved
+  test.each([["takes", false], ["refuses", true]])("leaves the window alone that was opened after Save when the server %s the change", async (_, isRefusal) => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    let answer;
+    useAbilityStore().saveAbility.mockImplementationOnce(() => new Promise((resolve, reject) => {
+      answer = () => (isRefusal ? reject(new Error("late")) : resolve());
+    }));
+    await addCommands(window);
+    await window.find("footer .is-primary").trigger("click");
+    expect([window.find("footer .is-primary").element.disabled, findButton(window, "Reset").element.disabled]).toEqual([true, true]);
+    await findButton(window, "Cancel").trigger("click");
+    await place.open(wrapper);
+    answer();
+    await flushPromises();
+    expect(readWindow(findWindow(wrapper))).toEqual(first);
+    expect(window.find("[role=alert]").text()).toBe("");
+    expect(window.find("footer .is-primary").element.disabled).toBe(false);
+  });
+});
+
+// What the server gives back is not always what was sent
+test.each(Object.entries(places))("the window in %s closes when the server has saved, and then shows what it saved", async (_, place) => {
+  const save = vi.fn(async (url, sent) => ({ data: { ...copy(sent), ability_id: "a-1", name: `${sent.name} (saved)` } }));
+  const $api = { get: vi.fn(async (url) => ({ data: url.endsWith("abilities") ? [copy(ability)] : [] })), patch: save, post: save };
+  const wrapper = place.mount({ $api });
+  await flushPromises();
+  await place.open(wrapper);
+  await flushPromises();
+  const window = findWindow(wrapper);
+  await changeAll(window);
+  await addCommands(window);
+  await window.find("footer .is-primary").trigger("click");
+  await flushPromises();
+  expect(save).toHaveBeenCalledTimes(1);
+  expect(findWindow(wrapper)).toBeUndefined();
+  await place.open(wrapper);
+  await flushPromises();
+  const isCreating = findWindow(wrapper).props("creating");
+  const { name } = findWindow(wrapper).vm.abilityToEdit;
+  expect(name).toBe(isCreating ? undefined : `${save.mock.calls[0][1].name} (saved)`);
 });
 
 describe("the window of an ability", () => {

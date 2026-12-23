@@ -1,5 +1,5 @@
 <script setup>
-import { ref, onMounted } from "vue";
+import { ref, watch } from "vue";
 import { PrismEditor } from "vue-prism-editor";
 import "vue-prism-editor/dist/prismeditor.min.css";
 
@@ -9,25 +9,29 @@ import "prismjs/themes/prism-tomorrow.css";
 // Add any languages to support here
 import "prismjs/components/prism-bash";
 
-const { modelValue, lineNumbers, language } = defineProps({ 
+const props = defineProps({ 
     modelValue: String,
     lineNumbers: Boolean,
     language: String,
 });
 
-const intervalValue = ref(modelValue);
-
-onMounted(() => {
-})
-
 const emit = defineEmits(['update:modelValue']); 
+
+// The library keeps what was typed for "undo". A value that comes from the page gets a new editor,
+// else "undo" would bring back the text of a row that was removed, or changes that were thrown away.
+const editorNumber = ref(0);
+let typed = props.modelValue;
+watch(() => props.modelValue, (value) => {
+    if (value !== typed) editorNumber.value += 1;
+    typed = value;
+});
 
 let focused = ref(false);
 
 function highlighter(code) { 
-    let lang = languages[language];
+    let lang = languages[props.language];
 
-    if (language === "bash") {
+    if (props.language === "bash") {
         delete lang.comment;
         lang.fact = {
             pattern: /\#{.*?\}/,
@@ -43,14 +47,15 @@ function highlighter(code) {
     return highlight(code, lang);
 }
 
-function updateValue(event) {
-    intervalValue.value = event.target.value
-    emit('update:modelValue', event.target.value);
+// Not the event "input", which does not come when a key such as Tab or "undo" changes the text
+function updateValue(value) {
+    typed = value;
+    emit('update:modelValue', value);
 }
 </script>
 
 <template lang="pug">
-prism-editor.my-editor(v-model="intervalValue" @input="updateValue" @focus="focused = true" @blur="focused = false" :highlight="highlighter" :line-numbers="lineNumbers" :class="{ focused }")
+prism-editor.my-editor(:key="editorNumber" :model-value="modelValue" @update:model-value="updateValue" @focus="focused = true" @blur="focused = false" :highlight="highlighter" :line-numbers="lineNumbers" :class="{ focused }")
 </template>
 
 <style scoped>

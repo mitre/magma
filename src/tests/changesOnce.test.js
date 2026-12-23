@@ -17,10 +17,7 @@ const makeRefusal = () => Object.assign(new Error("refused"), { response: { stat
 
 // The parts below are older than this test. An entry has to go when its part is repaired.
 const older = {
-  twice: [
-    "CreateEditAbility: PATCH abilities/*",
-    "CreateEditAbility: POST abilities",
-  ],
+  twice: [],
   // They say "was not created", for example
   claims: {
     AdversariesView: ["ImportModal: adversaries"],
