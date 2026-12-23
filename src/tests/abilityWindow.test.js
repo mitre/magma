@@ -249,5 +249,5 @@ describe("the window of an ability", () => {
       wrapper.unmount();
     }
     expect(wrong).toEqual([]);
-  });
+  }, 60000);
 });

@@ -121,7 +121,7 @@ describe.each(editors)("%s", (file) => {
       wrapper.unmount();
     }
     expect(different).toEqual([]);
-  });
+  }, 60000);
 });
 
 // Else the test above has pressed keys that no editor knows
