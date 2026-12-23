@@ -20,6 +20,14 @@ const facts = computed(() => props.link.facts);
 
 let stdout = ref("");
 let stderr = ref("");
+// "loading" or "failed" while there is no result to show, otherwise empty.
+let loadState = ref("");
+
+const emptyText = computed(() => {
+  if (loadState.value === "loading") return "Loading…";
+  if (loadState.value === "failed") return "Could not be loaded";
+  return "Nothing to show";
+});
 
 watch(
   () => props.link,
@@ -35,8 +43,10 @@ async function getLinkOutput() {
   // is never shown under this one while the result loads or if loading fails.
   stdout.value = "";
   stderr.value = "";
+  loadState.value = "";
   const linkId = props.link.id;
   if (props.link.output !== "True") return;
+  loadState.value = "loading";
   try {
     const response = await $api.get(
       `/api/v2/operations/${operationStore.selectedOperationID}/links/${linkId}/result`
@@ -46,8 +56,13 @@ async function getLinkOutput() {
     const result = JSON.parse(b64DecodeUnicode(response.data.result));
     stdout.value = result.stdout;
     stderr.value = result.stderr;
+    loadState.value = "";
   } catch (error) {
     console.error("Error getting link results", error);
+    // Ignore a failure for another link, or one that arrives after the result.
+    if (props.link.id === linkId && loadState.value === "loading") {
+      loadState.value = "failed";
+    }
   }
 }
 </script>
@@ -77,13 +92,13 @@ async function getLinkOutput() {
           label.label.mt-2 Standard Output
           .box.p-0(v-if="stdout")
               pre.m-0.pt-2.pb-2 {{ stdout }}
-          span.is-family-monospace.is-size-7(v-else) Nothing to show
+          span.is-family-monospace.is-size-7(v-else) {{ emptyText }}
 
           label.label.mt-2 Standard Error
           template
           .box.p-0(v-if="stderr")
               pre.m-0.pt-2.pb-2 {{ stderr }}
-          span.is-family-monospace.is-size-7(v-else) Nothing to show
+          span.is-family-monospace.is-size-7(v-else) {{ emptyText }}
         footer.modal-card-foot.has-text-right
             button.button(@click="modals.operations.showOutput = false") Close 
 </template>

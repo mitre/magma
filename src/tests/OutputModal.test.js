@@ -39,6 +39,13 @@ const shownOutput = (wrapper) => {
   return pre ? pre.text() : "";
 };
 
+// The text shown in place of the output, under Standard Output and Standard Error.
+const emptyTexts = (wrapper) =>
+  wrapper
+    .findAll("span.is-family-monospace")
+    .map((span) => span.text())
+    .filter((text) => text !== "No facts collected");
+
 let consoleError;
 beforeEach(() => {
   consoleError = jest.spyOn(console, "error").mockImplementation(() => {});
@@ -85,4 +92,40 @@ test("a failed load does not leave the previous link's output on screen", async 
   await flushPromises();
 
   expect(shownOutput(wrapper)).toBe("");
+});
+
+test("the window says when output is loading, and when the command printed nothing", async () => {
+  const { api, pending } = controlledApi();
+  const wrapper = mountModal(api, link("whoami"));
+  await flushPromises();
+  expect(emptyTexts(wrapper)).toEqual(["Loading…", "Loading…"]);
+
+  pending.whoami.reply("");
+  await flushPromises();
+  expect(emptyTexts(wrapper)).toEqual(["Nothing to show", "Nothing to show"]);
+});
+
+test("the window says when output could not be loaded, until another link is opened", async () => {
+  const { api, pending } = controlledApi();
+  const wrapper = mountModal(api, link("whoami"));
+  pending.whoami.fail();
+  await flushPromises();
+  expect(emptyTexts(wrapper)).toEqual([
+    "Could not be loaded",
+    "Could not be loaded",
+  ]);
+
+  await wrapper.setProps({ link: { ...link("ipconfig"), output: "False" } });
+  await flushPromises();
+  expect(emptyTexts(wrapper)).toEqual(["Nothing to show", "Nothing to show"]);
+});
+
+test("a late failure for a previous link does not change the open link's text", async () => {
+  const { api, pending } = controlledApi();
+  const wrapper = mountModal(api, link("whoami"));
+  await wrapper.setProps({ link: link("ipconfig") });
+
+  pending.whoami.fail();
+  await flushPromises();
+  expect(emptyTexts(wrapper)).toEqual(["Loading…", "Loading…"]);
 });
