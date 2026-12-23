@@ -20,20 +20,22 @@ function readTemplate(source) {
   return nodesOf(parse(`<template>${html}</template>`).descriptor.template.ast).filter(({ tag }) => tag);
 }
 const withoutText = ["button", "checkbox", "color", "file", "hidden", "image", "radio", "range", "reset", "submit"];
+// A page can write <CodeEditor> or <code-editor>
+const plainName = (name) => name.replaceAll("-", "").toLowerCase();
 const isField = ({ tag, props }) => (
-  ["textarea", "prism-editor", "PrismEditor"].includes(tag)
+  ["textarea", "prismeditor"].includes(plainName(tag))
   || (tag === "input" && !withoutText.includes(props.find(({ name }) => name === "type")?.value?.content))
 );
 // { file: source } of the parts that send a value and have a field, also one that lies in another editor
 function findEditors(files) {
   const templates = Object.entries(files).filter(([, source]) => sendsValue(source)).map(([file, source]) => [file, readTemplate(source)]);
-  const nameOf = (file) => file.match(/(\w+)\.vue$/)[1];
+  const nameOf = (file) => plainName(file.match(/([\w-]+)\.vue$/)[1]);
   let found = [];
   let count;
   do {
     count = found.length;
     const names = found.map(nameOf);
-    found = templates.filter(([, nodes]) => nodes.some((node) => isField(node) || names.includes(node.tag))).map(([file]) => file);
+    found = templates.filter(([, nodes]) => nodes.some((node) => isField(node) || names.includes(plainName(node.tag)))).map(([file]) => file);
   } while (found.length > count);
   return found;
 }
@@ -85,13 +87,14 @@ test.each([
   [true, "an event of the script", `<script setup>defineEmits(["update:modelValue"]);</script><template><textarea /></template>`],
   [true, "an event of the template only", `<template><input type="text" @input="$emit('update:modelValue', $event.target.value)"></template>`],
   [true, "pug", `<template lang="pug">\ndiv\n  template(v-if="isOpen")\n    prism-editor(@input="$emit('update:modelValue', '')")\n</template>`],
-  [true, "another editor inside", `<template><Inner @update:model-value="$emit('update:modelValue', $event)" /></template>`],
+  [true, "another editor inside", `<template><InNer @update:model-value="$emit('update:modelValue', $event)" /></template>`],
+  [true, "another editor inside, with a hyphen", `<template><in-ner @update:model-value="$emit('update:modelValue', $event)" /></template>`],
   [false, "a button", `<script setup>const isOpen = defineModel({ type: Boolean });</script><template><button @click="isOpen = !isOpen">input</button></template>`],
   [false, "a tick", `<script setup>const isOn = defineModel();</script><template><input type="checkbox" v-model="isOn"></template>`],
   [false, "a field that keeps its text", `<template><input v-model="text"></template>`],
 ])("%s: %s makes an editor", (expected, _, source) => {
   const inner = `<script setup>defineModel();</script><template><textarea /></template>`;
-  expect(findEditors({ "Outer.vue": source, "Inner.vue": inner }).includes("Outer.vue")).toBe(expected);
+  expect(findEditors({ "Outer.vue": source, "InNer.vue": inner }).includes("Outer.vue")).toBe(expected);
 });
 
 describe.each(editors)("%s", (file) => {
