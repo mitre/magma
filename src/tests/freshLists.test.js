@@ -269,6 +269,82 @@ test("the new operation has what was chosen before the page had its first answer
   }));
 });
 
+// The whole list of operations can take longer than the chosen one, which is read every three seconds. What was asked for
+// earlier does not take the place of what was asked for later.
+const stateOnPage = () => document.querySelector(".control-panel span.has-text-success").textContent.trim().toLowerCase();
+async function endOperation() {
+  server.lists.operations[0].state = "finished";
+  // Until the page has seen the end and asks no more
+  await pass(6);
+}
+test("an old list of operations does not bring back the state from before the end", async () => {
+  await openOperations();
+  const release = server.holdNext("GET operations");
+  await openWindow("New Operation");
+  await endOperation();
+  expect(stateOnPage()).toBe("finished");
+  expect(await release()).toBe(true);
+  expect(stateOnPage()).toBe("finished");
+});
+
+test("an old list of operations does not bring back one that was deleted", async () => {
+  await openOperations();
+  const release = server.holdNext("GET operations");
+  await openWindow("New Operation");
+  await closeWindow();
+  await press(findButton("Delete Operation"));
+  server.lists.operations.shift();
+  await press(findButton("Delete", findWindow()));
+  const names = () => all("option", document.querySelector("#router select")).map((option) => option.text).join();
+  expect(names()).not.toContain("first-operation");
+  expect(await release()).toBe(true);
+  expect(names()).not.toContain("first-operation");
+  expect(names()).toContain("second-operation");
+});
+
+test("an old list of operations still has what was not there before", async () => {
+  await openOperations();
+  server.addNew();
+  const release = server.holdNext("GET operations");
+  await openWindow("New Operation");
+  await endOperation();
+  await release();
+  expect(document.querySelector("#router select").textContent).toContain(`${NEW}-operation`);
+});
+
+// The rule for everything on the page of the operations that reads the list, and for every page that a person comes from
+const readers = "#router button, #router a";
+const askers = new Set();
+async function endDuring(name, start) {
+  const release = server.holdNext("GET operations");
+  await start();
+  await endOperation();
+  if (!await release()) return;
+  await pass(3);
+  askers.add(name);
+  expect([name, stateOnPage()]).toEqual([name, "finished"]);
+}
+test("nothing on the page brings back the state from before the end", async () => {
+  await openOperations();
+  const count = all(readers).length;
+  for (let index = 0; index < count; index += 1) {
+    app.close();
+    server = makeServer();
+    await openOperations();
+    const opener = all(readers)[index];
+    if (opener.disabled || opener.closest(".modal")) continue;
+    await endDuring(`${index} ${opener.textContent.trim() || opener.className}`, () => press(opener));
+  }
+}, 120000);
+test.each(pages.filter((page) => page !== "/operations"))("the list of %s does not bring back the state from before the end", async (page) => {
+  await openOperations();
+  await endDuring(page, async () => { await app.go(page); await app.go("/operations"); });
+});
+test("what reads the list of operations was found", () => {
+  // 18 today: five buttons on the page and thirteen other pages. Lower it only with a reason.
+  expect(askers.size).toBeGreaterThanOrEqual(18);
+});
+
 test("the window for a new operation shows an objective as it is now", async () => {
   server.lists.adversaries[0].objective = "first-id";
   await openOperations();

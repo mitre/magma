@@ -54,6 +54,8 @@ export function makeServer() {
     requests: [],
     // A request waits for this
     gate: null,
+    // The next request of this kind waits for this
+    held: null,
     // Somebody else adds one of everything
     addNew: () => Object.entries(makers).forEach(([name, make]) => lists[name].push(make(NEW, "linux"))),
     // The server is slow until the function that this returns is called
@@ -62,17 +64,36 @@ export function makeServer() {
       server.gate = new Promise((resolve) => { release = resolve; });
       return async () => { server.gate = null; release(); await flushPromises(); };
     },
+    // Only the next answer to this request, for example "GET agents", is late. It has what was there when it was asked for.
+    // The function that this returns lets it go, and tells whether there was one.
+    holdNext(request) {
+      const held = { request };
+      held.gate = new Promise((resolve) => { held.release = resolve; });
+      server.held = held;
+      return async () => { const isAsked = server.held !== held; server.held = null; held.release(); await flushPromises(); return isAsked; };
+    },
   };
-  const ask = (method) => async (url) => {
-    const path = url.replace(/^\/api\/v2\/|^\//, "");
-    server.requests.push(`${method} ${path}`);
-    await server.gate;
+  const answer = (method, path) => {
     const [name, id] = path.split("/");
     if (path in others) return { status: 200, data: copy(others[path]) };
     if (name === "deploy_commands") return { status: 200, data: { abilities: [objects.deployCommand], app_config: {} } };
     if (name === "facts") return { status: 200, data: { found: [] } };
     if (!lists[name]) return { status: 200, data: [] };
     return { status: 200, data: copy(id ? lists[name].find((item) => Object.values(item).includes(id)) ?? {} : method === "GET" ? lists[name] : lists[name][0]) };
+  };
+  const ask = (method) => async (url) => {
+    const path = url.replace(/^\/api\/v2\/|^\//, "");
+    const request = `${method} ${path}`;
+    server.requests.push(request);
+    if (server.held?.request === request) {
+      const { gate } = server.held;
+      const early = answer(method, path);
+      server.held = null;
+      await gate;
+      return early;
+    }
+    await server.gate;
+    return answer(method, path);
   };
   server.$api = { head: async () => {}, get: ask("GET"), post: ask("POST"), put: ask("PUT"), patch: ask("PATCH"), delete: ask("DELETE") };
   return server;
