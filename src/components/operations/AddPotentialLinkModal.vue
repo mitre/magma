@@ -105,6 +105,9 @@ const potentialLinksToAdd = computed(() => {
 // A window that is opened again starts at the list. Else its button would add once more what the server has taken already.
 watch(() => props.active, (isActive) => { if (!isActive) selectedPotentialLink.value = ""; });
 
+// The command belongs to one agent. It waits while this one is not in the list, and goes to no other one.
+const isTargetGone = computed(() => Boolean(selectedPotentialLink.value.name) && canSelectAgent.value && !agentStore.agents.some(({ paw }) => paw === selectedTarget.value.paw));
+
 const operationSourceFacts = computed(() => props.operation?.source?.facts || []);
 
 useFreshLists(async (isOpening) => {
@@ -271,10 +274,12 @@ const selectPotentialLink = async (link) => {
     
         div(role="alert")
             .notification.is-danger.is-radiusless(v-if="props.error") {{ props.error }}
+            //- It can leave the list while the command is on the screen
+            .notification.is-warning.is-radiusless(v-if="isTargetGone") The chosen agent is gone. Go back and select another one.
         footer.modal-card-foot
             button.button(@click="emit('close')") Cancel 
             button.button(v-if="selectedPotentialLink" @click="selectedPotentialLink = ''") Back
-            button.button.is-primary.ml-auto(:disabled="props.isSending || !selectedPotentialLink.name" @click="emit('select', potentialLinksToAdd)") Add {{ potentialLinksToAdd.length }} Potential Link{{ potentialLinksToAdd.length > 1 ? 's' : '' }}
+            button.button.is-primary.ml-auto(:disabled="props.isSending || !selectedPotentialLink.name || isTargetGone" @click="emit('select', potentialLinksToAdd)") Add {{ potentialLinksToAdd.length }} Potential Link{{ potentialLinksToAdd.length > 1 ? 's' : '' }}
             
 </template>
 

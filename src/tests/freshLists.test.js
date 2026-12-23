@@ -212,6 +212,50 @@ test("no other agent takes the place of the chosen one that the first answer doe
   expect(chosen(listOf("Agent"))).toBe("Select an agent");
 });
 
+// The second step of the window is open when the agent goes
+test("no link is sent when the chosen agent is gone before the page had its first answer", async () => {
+  const release = await comeBack();
+  await openWindow("Potential Link");
+  await fillLink();
+  await press(findWindow().querySelector(".ability"));
+  removeSecond("agents");
+  await release();
+  const add = all("footer button.is-primary", findWindow())[0];
+  expect(add.disabled).toBe(true);
+  await press(add);
+  expect(server.requests.filter((request) => request.startsWith("POST"))).toEqual([]);
+  expect(findWindow().textContent).toContain("The chosen agent is gone");
+  await press(findButton("Back", findWindow()));
+  expect(chosen(listOf("Agent"))).toBe("Select an agent");
+  expect(findWindow().textContent).not.toContain("The chosen agent is gone");
+});
+
+// The rule for both windows and for every kind of thing: what is sent is complete, or nothing is sent
+const fillBoth = {
+  "New Operation": fillCreate,
+  "Potential Link": async () => { await fillLink(); await press(findWindow().querySelector(".ability")); },
+};
+const namesOf = (value, name = "") => (value && typeof value === "object" ? Object.entries(value).flatMap(([key, part]) => namesOf(part, `${name}.${key}`)) : value === undefined ? [] : [name]);
+async function sendWithout(label, ...kinds) {
+  server.lists.sources.push({ ...server.lists.sources[0], id: "basic-id", name: "basic" });
+  const release = await comeBack();
+  await openWindow(label);
+  await fillBoth[label]();
+  removeSecond(...kinds);
+  await release();
+  const post = vi.spyOn(server.$api, "post");
+  await press(all("footer button.is-primary", findWindow())[0]);
+  return post.mock.calls.map(([, body]) => namesOf(body).sort());
+}
+test.each(Object.keys(fillBoth).flatMap((label) => Object.keys(makeServer().lists).map((kind) => [label, kind])))("%s sends nothing incomplete when what was chosen is gone: %s", async (label, kind) => {
+  const complete = await sendWithout(label);
+  expect(complete).toHaveLength(1);
+  app.close();
+  server = makeServer();
+  const isUseless = label === "Potential Link" && kind === "agents";
+  expect(await sendWithout(label, kind)).toEqual(isUseless ? [] : complete);
+});
+
 test("the new operation has what was chosen before the page had its first answer", async () => {
   const release = await comeBack();
   await openWindow("New Operation");
