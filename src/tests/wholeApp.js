@@ -13,14 +13,17 @@ import objects from "./fixtures/serverObjects.json";
 const { ability, adversary, agent, contact, link, objective, obfuscator, operation, planner, plugin, source } = objects;
 const fullOperation = { ...operation, state: "running", adversary, planner, source, objective, host_group: [agent], chain: [{ ...link, ability, executor: ability.executors[0] }] };
 
+// Two, so that a test can see when the chosen one is lost: a page begins with the first
+const EXECUTORS = ["proc", "sh"];
+
 // The texts by which a person tells two objects of a list apart. `word` is in all of them.
 const makers = {
   abilities: (word, system) => ({
     ...ability, ability_id: `${word}-id`, name: `${word}-ability`, tactic: `${word}-tactic`, technique_id: `${word}-T1`, technique_name: `${word}-technique`,
-    plugin: `${word}-plugin`, executors: [{ ...ability.executors[0], name: "sh", platform: system }],
+    plugin: `${word}-plugin`, executors: EXECUTORS.map((name) => ({ ...ability.executors[0], name, platform: system })),
   }),
   adversaries: (word) => ({ ...adversary, adversary_id: `${word}-id`, name: `${word}-profile` }),
-  agents: (word, system) => ({ ...agent, paw: `${word}-paw`, display_name: `${word}-agent`, host: `${word}-host`, group: `${word}-group`, platform: system, executors: ["sh"] }),
+  agents: (word, system) => ({ ...agent, paw: `${word}-paw`, display_name: `${word}-agent`, host: `${word}-host`, group: `${word}-group`, platform: system, executors: EXECUTORS }),
   objectives: (word) => ({ ...objective, id: `${word}-id`, name: `${word}-objective` }),
   obfuscators: (word) => ({ ...obfuscator, name: `${word}-obfuscator` }),
   operations: (word) => ({ ...fullOperation, id: `${word}-id`, name: `${word}-operation` }),

@@ -47,6 +47,15 @@ test("the window for a potential link has what was added since the page was open
   expect(["agent", "ability"].filter((kind) => !text.includes(`${NEW}-${kind}`))).toEqual([]);
 });
 
+// Of each pair of radio buttons the other one, and each box the other way round
+const SWITCHES = "input[type=radio], input[type=checkbox]";
+async function switchAll(area) {
+  for (const field of all(SWITCHES, area).filter((item) => !item.checked)) await press(field);
+}
+const JITTER = ["3", "9"];
+const jitterFields = () => all("input.is-small", findWindow());
+const switchedOn = () => all(SWITCHES, findWindow()).filter((field) => field.checked).map((field) => findWindow().querySelector(`label[for="${field.id}"]`).textContent.trim());
+
 // Something is chosen, not only what the window begins with. The server has changed each of these things in the meantime.
 async function fillCreate() {
   await write(nameField(), "My name");
@@ -55,13 +64,19 @@ async function fillCreate() {
   await choose(listOf("Planner"), "second");
   await press(findButton("second-group", findWindow()));
   await press(findButton("second-obfuscator", findWindow()));
+  await switchAll(findWindow());
+  for (const [index, field] of jitterFields().entries()) await write(field, JITTER[index]);
 }
 const readCreate = () => [
   nameField().value,
   ...["Adversary", "Fact Source", "Planner"].map((label) => chosen(listOf(label))),
   ...all("button.is-primary", findWindow().querySelector(".modal-card-body")).map((button) => button.textContent.trim()),
+  ...switchedOn(),
+  ...jitterFields().map((field) => field.value),
 ];
-const FILLED = ["My name", "second-profile", "second-source", "second-planner", "second-group", "second-obfuscator"];
+const SWITCHED = ["Require manual approval", "Don't use default learning parsers", "Auto close operation", "Pause on start", ...JITTER];
+const FILLED = ["My name", "second-profile", "second-source", "second-planner", "second-group", "second-obfuscator", ...SWITCHED];
+const SENT = { autonomous: 0, use_learning_parsers: false, auto_close: true, state: "paused", jitter: JITTER.join("/") };
 const changeAll = () => Object.values(server.lists).flat().forEach((item) => Object.assign(item, { description: "Changed", last_seen: "2026-12-23T12:00:00Z" }));
 
 test("what was typed and chosen for a new operation is there when the window is opened again", async () => {
@@ -89,7 +104,7 @@ test("what is typed and chosen for a new operation stays when the server answers
   await press(findButton("Start", findWindow()));
   expect(post).toHaveBeenCalledWith("/api/v2/operations", expect.objectContaining({
     name: "My name", group: "second-group", obfuscator: "second-obfuscator",
-    adversary: { adversary_id: "second-id" }, source: { id: "second-id" }, planner: { id: "second-id" },
+    adversary: { adversary_id: "second-id" }, source: { id: "second-id" }, planner: { id: "second-id" }, ...SENT,
   }));
 });
 
@@ -104,7 +119,7 @@ test("a chosen thing that is gone is not sent, and the chosen group stays", asyn
   removeSecond("adversaries", "sources", "planners", "agents");
   server.lists.sources.push({ ...server.lists.sources[0], id: "basic-id", name: "basic" });
   await openWindow("New Operation");
-  expect(readCreate()).toEqual(["My name", "No Adversary (manual)", "basic", "first-planner", "second-group", "second-obfuscator"]);
+  expect(readCreate()).toEqual(["My name", "No Adversary (manual)", "basic", "first-planner", "second-group", "second-obfuscator", ...SWITCHED]);
   const post = vi.spyOn(server.$api, "post");
   await press(findButton("Start", findWindow()));
   expect(post).toHaveBeenCalledWith("/api/v2/operations", expect.objectContaining({
@@ -206,7 +221,7 @@ test("the new operation has what was chosen before the page had its first answer
   const post = vi.spyOn(server.$api, "post");
   await press(findButton("Start", findWindow()));
   expect(post).toHaveBeenCalledWith("/api/v2/operations", expect.objectContaining({
-    group: "second-group", adversary: { adversary_id: "second-id" }, source: { id: "second-id" }, planner: { id: "second-id" },
+    group: "second-group", adversary: { adversary_id: "second-id" }, source: { id: "second-id" }, planner: { id: "second-id" }, ...SENT,
   }));
 });
 
@@ -302,17 +317,23 @@ test("the lists in the windows were found", () => {
 });
 
 // The rule for every field of every window: a late first answer does not change what a person has typed or chosen
-const FIELDS = "input:not([type=radio], [type=checkbox], [type=file]), select, textarea";
+const FIELDS = "input:not([type=file]), select, textarea";
 const findFields = () => all(".modal.is-active").flatMap((area) => all(FIELDS, area)).filter((field) => !field.disabled && !field.readOnly);
-const readField = (field) => (field.matches("select") ? chosen(field) : field.value);
+const readField = (field) => (field.matches("select") ? chosen(field) : field.matches(SWITCHES) ? field.checked : field.value);
 const VALUES = { number: "3", date: "2026-12-24", time: "11:11", "datetime-local": "2026-12-24T11:11" };
 async function fillField(field) {
+  if (field.matches(SWITCHES)) return undefined;
   if (!field.matches("select")) return write(field, VALUES[field.type] ?? "second");
   const option = [...field.options].findLast((item) => !item.disabled);
   return option && choose(field, option.text);
 }
-// These windows of other pages still lose something then. An entry has to go when it is no longer needed.
-const knownLost = { "/agents": ["Configuration"], "/schedules": ["Create a schedule"] };
+async function fillAll() {
+  for (let place = 0; place < findFields().length; place += 1) await fillField(findFields()[place]);
+  for (const area of all(".modal.is-active")) await switchAll(area);
+  return findFields().map(readField);
+}
+// These windows still lose something then. An entry has to go when it is no longer needed.
+const knownLost = { "/agents": ["Configuration"], "/operations": ["Filters"], "/schedules": ["Create a schedule"] };
 const filled = new Set();
 test.each(pages)("the windows of %s keep what was typed and chosen before the page had its first answer", async (page) => {
   const openers = "#router button, #router a, #router tbody tr";
@@ -335,8 +356,7 @@ test.each(pages)("the windows of %s keep what was typed and chosen before the pa
     const before = countWindows();
     await press(opener);
     if (countWindows() <= before) continue;
-    for (let place = 0; place < findFields().length; place += 1) await fillField(findFields()[place]);
-    const values = findFields().map(readField);
+    const values = await fillAll();
     values.forEach((_, place) => filled.add(`${page} | ${label} | ${place}`));
     await release();
     if (JSON.stringify(findFields().map(readField)) !== JSON.stringify(values)) lost.add(label);
@@ -344,7 +364,20 @@ test.each(pages)("the windows of %s keep what was typed and chosen before the pa
   expect([...lost].sort()).toEqual(knownLost[page] ?? []);
 }, 120000);
 
+// The two windows of the operations keep everything, also a field that is added to them later
+test.each(["New Operation", "Potential Link"])("every field is as it was left when the window is opened again: %s", async (label) => {
+  await openOperations();
+  await openWindow(label);
+  const start = findFields().map(readField);
+  const values = await fillAll();
+  expect(values.filter((value, place) => value === start[place])).toEqual([]);
+  await closeWindow();
+  changeAll();
+  await openWindow(label);
+  expect(findFields().map(readField)).toEqual(values);
+});
+
 test("the fields in the windows were found", () => {
-  // 41 today, on six pages. Lower it only with a reason.
-  expect(filled.size).toBeGreaterThanOrEqual(41);
+  // 82 today, on six pages. Lower it only with a reason.
+  expect(filled.size).toBeGreaterThanOrEqual(82);
 });
