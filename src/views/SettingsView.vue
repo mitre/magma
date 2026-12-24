@@ -1,8 +1,9 @@
 <script setup>
 import { storeToRefs } from "pinia";
-import { ref, inject, onMounted, computed, watch } from "vue";
+import { ref, inject, watch } from "vue";
 import { toast } from "bulma-toast";
 import { useCoreStore } from "../stores/coreStore";
+import { keepTyped, useFreshLists } from "@/utils/freshLists";
 
 const coreStore = useCoreStore();
 const { mainConfig } = storeToRefs(coreStore);
@@ -10,16 +11,16 @@ const { mainConfig } = storeToRefs(coreStore);
 const $api = inject("$api");
 
 const settings = ref({});
+// As the server has sent them last
+let received = {};
 
 watch(mainConfig, () => {
-    let config = JSON.parse(JSON.stringify(mainConfig.value));
-    delete config.plugins;
-    settings.value = config;
+    const { plugins, ...config } = JSON.parse(JSON.stringify(mainConfig.value));
+    settings.value = keepTyped(settings.value, received, config);
+    received = config;
 });
 
-onMounted(async () => {
-    await coreStore.getMainConfig($api);
-});
+useFreshLists(() => coreStore.getMainConfig($api));
 
 function isSettingChanged(setting) {
     return settings.value[setting] === mainConfig.value[setting];
@@ -27,7 +28,9 @@ function isSettingChanged(setting) {
 
 async function updateSetting(setting) {
     try {
-        await coreStore.updateMainConfigSetting($api, setting, settings.value[setting]);
+        const value = settings.value[setting];
+        await coreStore.updateMainConfigSetting($api, setting, value);
+        received[setting] = value;
     } catch(error) {
         settings.value[setting] = mainConfig.value[setting];
         const reason = error.response?.data?.error || error.message;

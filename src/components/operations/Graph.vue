@@ -191,7 +191,7 @@ watch(
 );
 
 const previousHostActions = computed(() => {
-  if (!operationStore.selectedOperationID || !selectedNodeId.value) return [];
+  if (!operationStore.currentOperation || !selectedNodeId.value) return [];
   const previousHostActions = [];
   let curLinkIndex = operationStore.currentOperation.chain.length - 1;
   while (previousHostActions.length < 3 && curLinkIndex >= 0) {
@@ -230,7 +230,7 @@ const eventHandlers = {
 </script>
 
 <template lang="pug">
-.graph-wrapper(v-if="operationStore.selectedOperationID")
+.graph-wrapper(v-if="operationStore.currentOperation")
   .graph-header.is-fullwidth.is-flex.is-flex-direction-row.is-align-items-center.is-justify-content-space-between(@click="isGraphOpen = !isGraphOpen")
     .left-graph-header.is-flex.is-flex-direction-row.is-align-items-center.is-3
       h3 {{operationStore.currentOperation.name}}

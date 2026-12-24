@@ -1,4 +1,7 @@
 import { defineStore } from "pinia";
+import { serverList } from "@/utils/serverList";
+
+const schedules = serverList("schedules", ({ id }) => id);
 
 export const useScheduleStore = defineStore("scheduleStore", {
   state: () => {
@@ -15,11 +18,9 @@ export const useScheduleStore = defineStore("scheduleStore", {
   actions: {
     async getSchedules($api) {
       try {
-        const response = await $api.get("/api/v2/schedules");
         // TODO: Sort schedules
-        for (const schedule of response.data) {
-          this.schedules[schedule.id] = schedule;
-        }
+        // One that is open in the window stays until it is closed
+        await schedules.read(this, () => $api.get("/api/v2/schedules"), (id) => id === this.selectedScheduleID);
       } catch (error) {
         console.error("Error fetching schedules", error);
       }
@@ -27,7 +28,7 @@ export const useScheduleStore = defineStore("scheduleStore", {
     async createSchedule($api, schedule) {
       try {
         const response = await $api.post("/api/v2/schedules", schedule);
-        this.schedules[response.data.id] = response.data;
+        schedules.keep(this, response.data);
         this.selectedScheduleID = response.data.id;
       } catch (error) {
         console.error("Error creating schedule", error);
@@ -37,8 +38,8 @@ export const useScheduleStore = defineStore("scheduleStore", {
     async deleteSchedule($api, scheduleID) {
       try {
         await $api.delete(`/api/v2/schedules/${scheduleID}`);
-        delete this.schedules[scheduleID];
         this.selectedScheduleID = "";
+        schedules.drop(this, scheduleID);
         this.getSchedules($api);
       } catch (error) {
         console.error("Error deleting schedule", error);

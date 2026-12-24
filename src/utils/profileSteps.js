@@ -100,6 +100,14 @@ export function readSteps(atomicOrdering, abilities) {
   });
 }
 
+// The same rows with the abilities that the server has now. A row stays when its ability is gone.
+export function nameRows(rows, abilities) {
+  return rows.map((row) => {
+    const ability = abilities.find((known) => known.ability_id === row.ability_id);
+    return { ...row, ability, known: Boolean(ability) };
+  });
+}
+
 // A plain id stays plain, even if it is there twice: the server runs it once, as it always did.
 // Any other row is an object with a step id, unless it holds nothing but the ability.
 export function writeSteps(rows) {

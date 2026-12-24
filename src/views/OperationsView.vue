@@ -3,7 +3,6 @@ import {
   inject,
   nextTick,
   ref,
-  onMounted,
   onBeforeUnmount,
   computed,
   watch,
@@ -39,6 +38,7 @@ import {
 } from "@/utils/utils";
 import { getLinkStatus, nameOperationState } from "@/utils/operationUtil.js";
 import { describeError, isRefused, showError } from "@/utils/errorUtil";
+import { oneAtATime, readAll, useFreshLists } from "@/utils/freshLists";
 
 const $api = inject("$api");
 
@@ -59,6 +59,8 @@ let showResults = ref(false);
 
 // START SORTING AND FILTERING
 const tableFilter = reactive({
+  // The choices belong to the steps of one operation
+  operationID: "",
   sortBy: "",
   sortOrder: "",
   filters: {
@@ -180,13 +182,11 @@ const getSortIconColor = (property, direction) => {
 };
 //END SORTING AND FILTERING
 
-onMounted(async () => {
-  await operationStore.getOperations($api);
-  await coreStore.getObfuscators($api);
-  await agentStore.getAgents($api);
-  agentStore.updateAgentGroups();
-  selectOperation();
+const readAgain = useFreshLists(async (isOpening) => {
+  await readAll(operationStore.getOperations($api, isOpening), coreStore.getObfuscators($api), agentStore.getAgents($api));
+  if (isOpening) selectOperation();
 });
+const readObfuscators = oneAtATime(() => coreStore.getObfuscators($api));
 
 onBeforeUnmount(() => {
   // Links that are still on their way tell their result outside the window
@@ -209,7 +209,8 @@ const resetFilter = () => {
 function selectOperation() {
   if (updateInterval) clearInterval(updateInterval);
   if (operationStore.selectedOperationID === "") return;
-  resetFilter();
+  if (tableFilter.operationID !== operationStore.selectedOperationID) resetFilter();
+  tableFilter.operationID = operationStore.selectedOperationID;
   updateInterval = setInterval(async () => {
     if (operationStore.selectedOperationID !== "" &&
         operationStore.operations[operationStore.selectedOperationID].state !== "finished")
@@ -344,7 +345,7 @@ function handleViewOutput(link) {
         .is-flex.is-justify-content-center
             .control.mr-2
                 .select
-                    select.has-text-centered(v-model="operationStore.selectedOperationID" @change="selectOperation()")
+                    select.has-text-centered(v-model="operationStore.selectedOperationID" @change="selectOperation()" @mouseenter="readAgain()" @focus="readAgain()")
                         option(disabled selected value="") Select an operation 
                         option(v-for="operation in operationStore.operations" :key="operation.id" :value="operation.id") {{ `${operation.name} - ${operation.chain.length} decisions | ${getHumanFriendlyTimeISO8601(operation.start)}` }}
             button.button.is-primary.mr-2(@click="modals.operations.showCreate = true" type="button") 
@@ -352,7 +353,7 @@ function handleViewOutput(link) {
                     font-awesome-icon(icon="fas fa-plus") 
                 span New Operation
     .column.is-4.m-0
-        .buttons.is-justify-content-right(v-if="operationStore.operations[operationStore.selectedOperationID]")
+        .buttons.is-justify-content-right(v-if="operationStore.currentOperation")
             button.button.mr-2(@click="modals.operations.showDownload = true" type="button")
                 span.icon
                     font-awesome-icon(icon="fas fa-save")
@@ -368,7 +369,7 @@ ObjectiveSummary.box.px-4.py-3.mb-3(v-if="operationStore.currentOperation?.objec
 
 Graph(@scroll="highlightLink")
 //- Control Panel
-.control-panel.p-0.mb-4(v-if="operationStore.selectedOperationID")
+.control-panel.p-0.mb-4(v-if="operationStore.currentOperation")
     .columns.m-0.p-1
         .column.is-4.pt-0.pb-0.is-flex
             .buttons
@@ -403,7 +404,7 @@ Graph(@scroll="highlightLink")
             span.is-size-6 Obfuscator: 
             .control(v-if="operationStore.isOperationRunning()")
                 .select.ml-1.mr-4
-                    select(v-model="operationStore.operations[operationStore.selectedOperationID].obfuscator" @change="operationStore.updateOperation($api, 'obfuscator', operationStore.operations[operationStore.selectedOperationID].obfuscator)")
+                    select(v-model="operationStore.operations[operationStore.selectedOperationID].obfuscator" @change="operationStore.updateOperation($api, 'obfuscator', operationStore.operations[operationStore.selectedOperationID].obfuscator)" @mouseenter="readObfuscators()" @focus="readObfuscators()")
                         option(v-for="(obf, idx) in coreStore.obfuscators" :key="idx" :value="obf.name") {{ `${obf.name}` }}
             .control(v-else)
                 .select.ml-1.mr-4
@@ -426,14 +427,14 @@ Graph(@scroll="highlightLink")
                 )
                 label.label(for="switchManual") {{ operationStore.operations[operationStore.selectedOperationID].autonomous ? 'Autonomous' : 'Manual' }}
         
-.buttons.has-addons(v-if="operationStore.selectedOperationID" role="group" aria-label="View")
+.buttons.has-addons(v-if="operationStore.currentOperation" role="group" aria-label="View")
     button.button(type="button" :class="{ 'is-primary': !showResults }" :aria-pressed="!showResults" @click="showResults = false") Commands
     button.button(type="button" :class="{ 'is-primary': showResults }" :aria-pressed="showResults" @click="showResults = true") Results
 
 OperationResults(v-if="showResults && operationStore.currentOperation" :operation="operationStore.currentOperation")
 
 //- Table
-table.table.is-fullwidth.is-narrow.is-striped.mb-8#link-table(v-if="operationStore.selectedOperationID" v-show="!showResults")
+table.table.is-fullwidth.is-narrow.is-striped.mb-8#link-table(v-if="operationStore.currentOperation" v-show="!showResults")
     thead
         tr
           th

@@ -1,16 +1,15 @@
 <script setup>
 import { storeToRefs } from "pinia";
-import { inject, onMounted } from "vue";
+import { inject } from "vue";
 import { useCoreStore } from "../stores/coreStore";
+import { useFreshLists } from "@/utils/freshLists";
 
 const coreStore = useCoreStore();
 const { planners } = storeToRefs(coreStore);
 
 const $api = inject("$api");
 
-onMounted(async () => {
-    await coreStore.getPlanners($api);
-});
+useFreshLists(() => coreStore.getPlanners($api));
 </script>
 
 <template lang="pug">

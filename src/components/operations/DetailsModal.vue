@@ -14,7 +14,7 @@ const operationStore = useOperationStore();
     .modal-card
         header.modal-card-head 
             p.modal-card-title Operation Details
-        .modal-card-body(v-if="operationStore.selectedOperationID")
+        .modal-card-body(v-if="operationStore.currentOperation")
             table.table.is-fullwidth.is-striped
                 tbody
                     tr

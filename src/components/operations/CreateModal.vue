@@ -1,5 +1,5 @@
 <script setup>
-import { ref, inject, onMounted, watch } from "vue";
+import { ref, inject, watch } from "vue";
 import { storeToRefs } from "pinia";
 import { toast } from 'bulma-toast';
 import { validateInput } from "@/utils/sanitize";
@@ -9,10 +9,11 @@ import { useOperationStore } from '@/stores/operationStore';
 import { useAdversaryStore } from "@/stores/adversaryStore";
 import { useCoreStore } from "@/stores/coreStore";
 import { useAgentStore } from "@/stores/agentStore";
-import { useSourceStore } from "@/stores/sourceStore";
 import { useObjectiveStore } from "@/stores/objectiveStore";
 import ObjectiveSummary from "@/components/objectives/ObjectiveSummary.vue";
 import { describeError } from "@/utils/errorUtil";
+import { useFreshLists } from "@/utils/freshLists";
+import { NO_ADVERSARY, useOperationChoices } from "@/utils/operationChoices";
 
 const $api = inject("$api");
 
@@ -22,9 +23,8 @@ const adversaryStore = useAdversaryStore();
 const operationStore = useOperationStore();
 const coreStore = useCoreStore();
 const agentStore = useAgentStore();
-const sourceStore = useSourceStore();
 const objectiveStore = useObjectiveStore();
-const { sources } = storeToRefs(sourceStore);
+const { sources, adversaryId, sourceId, plannerId, adversary: selectedAdversary, source: selectedSource, readChoices, describeMissing } = useOperationChoices($api);
 
 const props = defineProps({
     selectInterval: {
@@ -33,11 +33,8 @@ const props = defineProps({
 });
 
 let operationName = ref("");
-let selectedAdversary = ref("");
-let selectedSource = ref("")
 let selectedGroup = ref("");
 let selectedObfuscator = ref({ name: "plain-text" });
-let selectedPlanner = ref();
 let isAuto = ref(true);
 let isDefParser = ref(true);
 let isAutoClose = ref(false);
@@ -52,33 +49,7 @@ let createError = ref("");
 
 watch(() => modals.value.operations.showCreate, () => createError.value = "");
 
-onMounted(async () => {
-    await agentStore.getAgents($api);
-    agentStore.updateAgentGroups();
-    await adversaryStore.getAdversaries($api);
-    await objectiveStore.getObjectives($api);
-    await getSources();
-    await coreStore.getObfuscators($api);
-    await getPlanners();
-});
-
-async function getSources() {
-    try {
-        await sourceStore.getSources($api);
-        selectedSource.value = sources.value.find(source => source.name === "basic");
-    } catch(error) {
-        console.error("Error getting sources", error);
-    }
-}
-
-async function getPlanners() {
-    try {
-        await coreStore.getPlanners($api);
-        selectedPlanner.value = coreStore.planners[0];
-    } catch(error) {
-        console.error("Error getting planners", error);
-    }
-}
+useFreshLists(readChoices, () => modals.value.operations.showCreate);
 
 async function createOperation() {
     if (!validateInput(operationName.value, "string")) {
@@ -86,9 +57,8 @@ async function createOperation() {
         return;
     }
     validation.value.name = "";
-    if(!selectedAdversary.value.adversary_id){
-        selectedAdversary.value = {adversary_id: "ad-hoc"};
-    }
+    createError.value = describeMissing();
+    if (createError.value) return;
     const newOperation = {
         name: operationName.value,
         autonomous: Number(isAuto.value),
@@ -98,9 +68,9 @@ async function createOperation() {
         state: isPause.value ? "paused" : "running",
         visibility: visibility.value,
         obfuscator: selectedObfuscator.value.name,
-        source: { id: selectedSource.value.id },
-        planner: { id: selectedPlanner.value.id },
-        adversary: { adversary_id: selectedAdversary.value.adversary_id },
+        source: { id: sourceId.value },
+        planner: { id: plannerId.value },
+        adversary: { adversary_id: adversaryId.value || NO_ADVERSARY },
         group: selectedGroup.value,
     };
     try {
@@ -143,23 +113,23 @@ async function createOperation() {
                 .field-body
                     .control
                         .select
-                            select(v-model="selectedAdversary")
+                            select(v-model="adversaryId")
                                 option(selected value="") No Adversary (manual)
-                                option(v-for="adversary in adversaryStore.adversaries" :key="adversary.id" :value="adversary") {{ `${adversary.name}` }}
+                                option(v-for="adversary in adversaryStore.adversaries" :key="adversary.adversary_id" :value="adversary.adversary_id") {{ `${adversary.name}` }}
             .field.is-horizontal(v-if="objectiveStore.objectives.length")
                 .field-label
                     label.label Objective
                 .field-body
-                    ObjectiveSummary(:objectiveId="selectedAdversary.objective" :source="selectedSource || null")
+                    ObjectiveSummary(:objectiveId="selectedAdversary?.objective" :source="selectedSource || null")
             .field.is-horizontal
                 .field-label.is-normal 
                     label.label Fact Source
                 .field-body
                     .control
                         .select
-                            select(v-model="selectedSource")
+                            select(v-model="sourceId")
                                 option(disabled selected value="") Choose a Fact Source 
-                                option(v-for="source in sources" :key="source.id" :value="source") {{ `${source.name}` }}
+                                option(v-for="source in sources" :key="source.id" :value="source.id") {{ `${source.name}` }}
             .field.is-horizontal 
                 .field-label.is-normal 
                     label.label Group
@@ -172,8 +142,8 @@ async function createOperation() {
                 .field-body
                     .control
                         .select 
-                            select(v-model="selectedPlanner")
-                                option(v-for="planner in coreStore.planners" :key="planner.id" :value="planner") {{ `${planner.name}` }}
+                            select(v-model="plannerId")
+                                option(v-for="planner in coreStore.planners" :key="planner.id" :value="planner.id") {{ `${planner.name}` }}
             .field.is-horizontal
                 .field-label
                     label.label Obfuscators 

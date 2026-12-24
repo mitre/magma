@@ -27,10 +27,18 @@ test("starts with the first agent when it is opened for none", async () => {
   expect((await show(agents)).executor).toBe("first-sh");
 });
 
+test("starts with an executor of its agent when it is opened again for another one", async () => {
+  const { wrapper } = await show(agents, { agent: agents[0] });
+  await wrapper.setProps({ active: false });
+  await wrapper.setProps({ active: true, agent: agents[1] });
+  await flushPromises();
+  expect(wrapper.findAll("select").find((select) => select.text().includes("Select an executor")).element.value).toBe("second-sh");
+});
+
 test("opens when the server has no agent", async () => {
   const { $api, executor } = await show([]);
   expect(executor).toBe("");
-  expect($api.get).toHaveBeenCalledWith("/api/v2/sources");
+  expect($api.get).toHaveBeenCalledWith("/api/v2/abilities");
 });
 
 test("a potential link gets the chosen agent and its executor", async () => {

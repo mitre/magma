@@ -1,6 +1,9 @@
 import { defineStore } from "pinia";
 import { useAbilityStore as abilityStore } from "./abilityStore";
-import { readSteps, toSteps, writeSteps } from "@/utils/profileSteps";
+import { nameRows, readSteps, toSteps, writeSteps } from "@/utils/profileSteps";
+import { serverList } from "@/utils/serverList";
+
+const adversaries = serverList("adversaries", ({ adversary_id }) => adversary_id);
 
 export const useAdversaryStore = defineStore("adversaryStore", {
   state: () => {
@@ -11,6 +14,8 @@ export const useAdversaryStore = defineStore("adversaryStore", {
       // Its steps, see profileSteps.js
       selectedAdversaryRows: [],
       savedProfile: "",
+      // The chosen profile as the server has sent it last
+      sentProfile: "",
       // Why the list could not be read, if so
       adversariesError: null,
     };
@@ -31,8 +36,7 @@ export const useAdversaryStore = defineStore("adversaryStore", {
   actions: {
     async getAdversaries($api) {
       try {
-        const response = await $api.get("/api/v2/adversaries");
-        this.adversaries = response.data;
+        await adversaries.read(this, () => $api.get("/api/v2/adversaries"));
         this.adversariesError = null;
       } catch (error) {
         console.error("Error fetching adversaries", error);
@@ -49,7 +53,7 @@ export const useAdversaryStore = defineStore("adversaryStore", {
           atomic_ordering: [],
         }
       );
-      this.adversaries.push(response.data);
+      adversaries.keep(this, response.data);
       this.adversaries.sort((a, b) => a.name > b.name);
       this.selectAdversary(response.data);
     },
@@ -63,27 +67,19 @@ export const useAdversaryStore = defineStore("adversaryStore", {
       if (response.status != 200) {
         throw new Error(`The server answered with code ${response.status}.`);
       }
-      const index = this.adversaries.findIndex(
-        (adversary) => adversary.adversary_id === adversary_id
-      );
-      this.adversaries[index] = response.data;
+      adversaries.keep(this, response.data);
       // The user may have opened another profile in the meantime
       if (this.selectedAdversary.adversary_id === adversary_id) {
         this.savedProfile = JSON.stringify(profile);
+        this.sentProfile = JSON.stringify(response.data);
       }
     },
     async deleteAdversary($api) {
       try {
-        const response = await $api.delete(
-          `/api/v2/adversaries/${this.selectedAdversary.adversary_id}`
-        );
-        const index = this.adversaries.findIndex(
-          (adversary) =>
-            adversary.adversary_id === this.selectedAdversary.adversary_id
-        );
-        this.selectedAdversary = {};
-        this.selectedAdversaryRows = [];
-        this.adversaries.splice(index, 1);
+        const { adversary_id } = this.selectedAdversary;
+        await $api.delete(`/api/v2/adversaries/${adversary_id}`);
+        this.closeAdversary();
+        adversaries.drop(this, adversary_id);
       } catch (error) {
         console.error("Error deleting adversary", error);
       }
@@ -95,15 +91,24 @@ export const useAdversaryStore = defineStore("adversaryStore", {
         abilityStore().abilities
       );
       this.savedProfile = JSON.stringify(this.editedProfile);
+      this.sentProfile = JSON.stringify(adversary);
+    },
+    closeAdversary() {
+      this.selectedAdversary = {};
+      this.selectedAdversaryRows = [];
+    },
+    // After the list was read again: a profile without changes of this user follows it, so that saving it later does not undo
+    // what somebody else has saved. A changed one stays as it is.
+    followList() {
+      const { adversary_id } = this.selectedAdversary;
+      if (!adversary_id || this.hasUnsavedChanges) return;
+      const adversary = this.adversaries.find((known) => known.adversary_id === adversary_id);
+      if (!adversary) this.closeAdversary();
+      else if (JSON.stringify(adversary) !== this.sentProfile) this.selectAdversary(adversary);
     },
     // After an ability was changed, created or deleted
     updateSelectedAdversaryAbilities() {
-      this.selectedAdversaryRows = this.selectedAdversaryRows.map((row) => {
-        const ability = abilityStore().abilities.find(
-          (known) => known.ability_id === row.ability_id
-        );
-        return { ...row, ability, known: Boolean(ability) };
-      });
+      this.selectedAdversaryRows = nameRows(this.selectedAdversaryRows, abilityStore().abilities);
     },
   },
 });

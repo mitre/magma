@@ -11,6 +11,7 @@ import ObjectiveForm from "@/components/objectives/ObjectiveForm.vue";
 import ObjectiveSummary from "@/components/objectives/ObjectiveSummary.vue";
 import { describeError } from "@/utils/errorUtil";
 import { listFacts } from "@/utils/factNames";
+import { useReturn } from "@/utils/freshLists";
 import { objectiveName } from "@/utils/objective";
 import { andMore } from "@/utils/utils";
 
@@ -28,6 +29,12 @@ const NEW = "new";
 const MOST_NAMES = 5;
 // The id of the objective in the form, NEW for a new one
 const editedId = ref("");
+// The form stays with everything in it, also when the list comes back without its objective
+const edited = ref(null);
+const shownObjectives = computed(() => {
+    const isMissing = edited.value && !objectives.value.some(({ id }) => id === edited.value.id);
+    return isMissing ? [...objectives.value, edited.value] : objectives.value;
+});
 const isSaving = ref(false);
 const error = ref("");
 const status = ref("");
@@ -54,17 +61,20 @@ function describeUse({ id }) {
     return `Used by ${names.slice(0, MOST_NAMES).join(", ")}${andMore(names.length, MOST_NAMES)}`;
 }
 
+const readLists = () => Promise.all([
+    objectiveStore.getObjectives($api),
+    adversaryStore.getAdversaries($api),
+    abilityStore.getAbilities($api),
+    sourceStore.getSources($api),
+]);
+useReturn(readLists);
+
 onMounted(async () => {
     // The adversary page opens the form with ?edit=new or with the id of an objective.
     // The router scrolls to the top after a change of the address, so this comes before the form.
     const { edit: id } = route.query;
     if (id) await router.replace({ query: {} });
-    await Promise.all([
-        objectiveStore.getObjectives($api),
-        adversaryStore.getAdversaries($api),
-        abilityStore.getAbilities($api),
-        sourceStore.getSources($api),
-    ]);
+    await readLists();
     isLoaded.value = true;
     if (!id || objectivesError.value) return;
     if (id === NEW || objectives.value.some((objective) => objective.id === id)) edit(id);
@@ -73,6 +83,7 @@ onMounted(async () => {
 
 function edit(id) {
     editedId.value = id;
+    edited.value = objectives.value.find((objective) => objective.id === id) ?? null;
     isGone.value = false;
     error.value = "";
     status.value = "";
@@ -81,6 +92,7 @@ function edit(id) {
 // The keyboard goes on where it was
 async function close(id) {
     editedId.value = "";
+    edited.value = null;
     await nextTick();
     (editButtons[id] ?? newButton.value).focus();
 }
@@ -119,7 +131,7 @@ div(role="alert")
 
 ObjectiveForm(v-if="editedId === NEW" :facts="facts" :knowsAbilities="!abilityStore.abilitiesError" :knowsLimits="knowsLimits" :error="error" :isSaving="isSaving" @save="save" @cancel="close()")
 
-template(v-for="objective in objectives" :key="objective.id")
+template(v-for="objective in shownObjectives" :key="objective.id")
     ObjectiveForm(v-if="editedId === objective.id" :objective="objective" :facts="facts" :knowsAbilities="!abilityStore.abilitiesError" :knowsLimits="knowsLimits" :error="error" :isSaving="isSaving" @save="save" @cancel="close(objective.id)")
     section.box(v-else :aria-label="objectiveName(objective)")
         .is-flex.is-justify-content-space-between.is-align-items-flex-start

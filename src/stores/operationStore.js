@@ -1,6 +1,9 @@
 import { defineStore } from "pinia";
 import { toCsv } from "../utils/csv";
+import { serverList } from "../utils/serverList";
 import { b64DecodeUnicode } from "../utils/utils";
+
+const operations = serverList("operations", ({ id }) => id);
 
 export const useOperationStore = defineStore("operationStore", {
   state: () => {
@@ -17,22 +20,20 @@ export const useOperationStore = defineStore("operationStore", {
     },
   },
   actions: {
-    async getOperations($api) {
+    // `isArriving` when the page opens. Later the chosen operation stays on the page, also when somebody else has deleted it:
+    // a command can be half typed there.
+    async getOperations($api, isArriving = false) {
       try {
-        const response = await $api.get("/api/v2/operations");
         // TODO: Sort operations
-        for (const operation of response.data) {
-          this.operations[operation.id] = operation;
-        }
+        await operations.read(this, () => $api.get("/api/v2/operations"), (id) => !isArriving && id === this.selectedOperationID);
+        if (isArriving && !this.currentOperation) this.selectedOperationID = "";
       } catch (error) {
         console.error("Error fetching operations", error);
       }
     },
     async getOperation($api, operationID) {
         try {
-          const response = await $api.get(`/api/v2/operations/${operationID}`);
-          let operation = response.data;
-          this.operations[operation.id] = operation;
+          await operations.readOne(this, operationID, () => $api.get(`/api/v2/operations/${operationID}`));
         } catch (error) {
           console.error("Error fetching operations", error);
         }
@@ -40,14 +41,14 @@ export const useOperationStore = defineStore("operationStore", {
     // Throws the error of the request, the caller shows it
     async createOperation($api, operation) {
       const response = await $api.post("/api/v2/operations", operation);
-      this.operations[response.data.id] = response.data;
+      operations.keep(this, response.data);
       this.selectedOperationID = response.data.id;
     },
     async deleteOperation($api, operationID) {
       try {
         await $api.delete(`/api/v2/operations/${operationID}`);
-        delete this.operations[operationID];
         this.selectedOperationID = "";
+        operations.drop(this, operationID);
         this.getOperations($api);
       } catch (error) {
         console.error("Error deleting operation", error);
@@ -55,13 +56,7 @@ export const useOperationStore = defineStore("operationStore", {
     },
     async updateOperationChain($api) {
       try {
-        const response = await $api.get(
-          `/api/v2/operations/${this.selectedOperationID}`
-        );
-        if (this.selectedOperationID != response.data.id) {
-          return;
-        }
-        operations[this.selectedOperationID] = response.data;
+        await operations.readOne(this, this.selectedOperationID, () => $api.get(`/api/v2/operations/${this.selectedOperationID}`));
       } catch (error) {
         console.error("Error updating operation chain", error);
       }
@@ -94,8 +89,7 @@ export const useOperationStore = defineStore("operationStore", {
         ? newOp.name.replace(stringToReplace, date)
         : `${newOp.name} ${date}`;
       try {
-        const response = await $api.post("/api/v2/operations", newOp);
-        this.selectedOperationID = response.data.id;
+        await this.createOperation($api, newOp);
         this.getOperations($api);
       } catch (error) {
         console.error("Error rerunning operation", error);

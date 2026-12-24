@@ -1,10 +1,11 @@
 <script setup>
-import { ref, reactive, computed, inject, onMounted } from 'vue';
+import { reactive, ref, computed, inject } from 'vue';
 import { storeToRefs } from "pinia";
 
 import { useAbilityStore } from "@/stores/abilityStore";
 import CreateEditAbility from "@/components/abilities/CreateEditAbility.vue";
 import AutoSuggest from "@/components/core/AutoSuggest.vue";
+import { useFreshLists } from "@/utils/freshLists";
 
 const props = defineProps({ 
     active: Boolean,
@@ -17,14 +18,16 @@ const $api = inject("$api");
 const abilityStore = useAbilityStore();
 const { abilities, tactics, techniqueIds, techniqueNames } = storeToRefs(abilityStore);
 
-let filters = reactive({
+const filters = reactive({
     searchQuery: "",
     tactic: "",
     techniqueId: "",
-    techniqueName: ""
+    techniqueName: "",
+    isShown: false
 });
-let showFilters = ref(false);
 let showCreateAbilityModal = ref(false);
+// Stays the same object while somebody fills in the form, else the form would start anew
+const newAbility = ref({});
 
 const filteredAbilities = computed(() => {
     return abilities.value.filter((ability) => (
@@ -39,9 +42,7 @@ const hasFiltersApplied = computed(() => {
     return filters.searchQuery || filters.tactic || filters.techniqueId || filters.techniqueName;
 });
 
-onMounted(async () => {
-    await abilityStore.getAbilities($api);
-});
+useFreshLists(() => abilityStore.getAbilities($api), () => props.active);
 
 function clearFilters() {
     filters.searchQuery = "";
@@ -51,6 +52,7 @@ function clearFilters() {
 }
 
 function createAbility() {
+    newAbility.value = {};
     showCreateAbilityModal.value = true;
 }
 </script>
@@ -68,20 +70,20 @@ function createAbility() {
                         input.input(v-model="filters.searchQuery" type="text" placeholder="Search for an ability...")
                         span.icon.is-left
                             font-awesome-icon(icon="fas fa-search")
-                .field(v-if="showFilters")
+                .field(v-if="filters.isShown")
                     label.label Tactic
                     .control
                         AutoSuggest(v-model="filters.tactic" :items="tactics" placeholder="Tactic")
-                .field(v-if="showFilters")
+                .field(v-if="filters.isShown")
                     label.label Technique ID
                     .control
                         AutoSuggest(v-model="filters.techniqueId" :items="techniqueIds" placeholder="Technique ID")
-                .field(v-if="showFilters")
+                .field(v-if="filters.isShown")
                     label.label Technique Name
                     .control
                         AutoSuggest(v-model="filters.techniqueName" :items="techniqueNames" placeholder="Technique Name")
             .is-flex.is-justify-content-space-between.mt-2
-                a(@click="showFilters = !showFilters") {{ showFilters ? "Hide" : "Show" }} filters
+                a(@click="filters.isShown = !filters.isShown") {{ filters.isShown ? "Hide" : "Show" }} filters
                 a(v-if="hasFiltersApplied" @click="clearFilters()") Clear filters
             hr.mt-3
             .card.p-3.mb-2.pointer(v-for="ability in filteredAbilities" @click="emit('select', ability)")
@@ -98,7 +100,7 @@ function createAbility() {
             button.button(@click="emit('close')") Close
 
 //- Modals
-CreateEditAbility(v-if="props.canCreate" :ability="{}" :active="showCreateAbilityModal" :creating="true" @close="showCreateAbilityModal = false")
+CreateEditAbility(v-if="props.canCreate" :ability="newAbility" :active="showCreateAbilityModal" :creating="true" @close="showCreateAbilityModal = false")
 </template>
 
 <style scoped>

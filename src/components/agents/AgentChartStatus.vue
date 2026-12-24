@@ -1,6 +1,7 @@
 <script setup>
 import { inject, ref, onMounted, onBeforeUnmount, watch } from "vue";
 import * as echarts from "echarts";
+import { useReturn } from "@/utils/freshLists";
 import { storeToRefs } from "pinia";
 
 import { useAgentStore } from "@/stores/agentStore";
@@ -22,9 +23,8 @@ onBeforeUnmount(() => {
   window.removeEventListener("resize", resizeChart);
 });
 
-watch(agents, () => {
-  setChartOption();
-});
+watch(() => agentStore.agents, setChartOption);
+useReturn(() => agentStore.getAgents($api));
 
 async function initChart() {
   chart.value = echarts.init(agentChartStatus.value);

@@ -1,5 +1,5 @@
 <script setup>
-import { ref, inject } from "vue";
+import { ref, inject, watch } from "vue";
 import { storeToRefs } from "pinia";
 import { toast } from "bulma-toast";
 
@@ -14,6 +14,8 @@ const sourceStore = useSourceStore();
 const { selectedSource } = storeToRefs(sourceStore);
 
 let factIndexToEdit = ref(-1);
+// The row belongs to the source that was there before
+watch(selectedSource, () => (factIndexToEdit.value = -1));
 let showAbilitySelection = ref(false);
 let showAddFromAdversary = ref(false);
 

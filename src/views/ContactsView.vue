@@ -1,7 +1,8 @@
 <script setup>
-import { inject, onMounted } from "vue";
+import { inject } from "vue";
 import { useCoreStore } from "../stores/coreStore";
 import { storeToRefs } from "pinia";
+import { useFreshLists } from "@/utils/freshLists";
 
 const $api = inject("$api");
 
@@ -9,7 +10,7 @@ const coreStore = useCoreStore();
 const { contacts } = storeToRefs(coreStore);
 const { availableContacts } = storeToRefs(coreStore);
 
-onMounted(async () => {
+useFreshLists(async () => {
   await coreStore.getContacts($api);
   await coreStore.getAvailableContacts($api);
 });

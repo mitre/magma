@@ -1,10 +1,11 @@
 <script setup>
-import { inject, onMounted, computed } from "vue";
+import { inject, computed } from "vue";
 import { storeToRefs } from "pinia";
 
 import { useCoreDisplayStore } from "@/stores/coreDisplayStore";
 import UploadModal from "@/components/payloads/UploadModal.vue";
 import { useAbilityStore } from "@/stores/abilityStore";
+import { useFreshLists } from "@/utils/freshLists";
 
 const $api = inject("$api");
 
@@ -39,9 +40,7 @@ const nonPluginStructuredPayloads = computed(() => {
   return structuredPayloads.value.filter(payload => !payload.belongsToAPlugin);
 });
 
-onMounted(async () => {
-    await abilityStore.getPayloads($api, true, false, true);
-});
+useFreshLists(() => abilityStore.getPayloads($api, true, false, true));
 
 </script>
 

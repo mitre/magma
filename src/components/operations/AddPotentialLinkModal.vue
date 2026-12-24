@@ -1,13 +1,12 @@
  <script setup>
-import { inject, ref, onMounted, reactive, computed, watch } from "vue";
-import { storeToRefs } from "pinia";
+import { inject, reactive, ref, computed, watch } from "vue";
 import { toast } from 'bulma-toast'
 
 import CodeEditor from "@/components/core/CodeEditor.vue";
 import { useOperationStore } from '@/stores/operationStore';
 import { useAgentStore } from "@/stores/agentStore";
 import { useAbilityStore } from "@/stores/abilityStore";
-import { useSourceStore } from "@/stores/sourceStore";
+import { readAll, useFreshLists } from "@/utils/freshLists";
 import { cartesian } from "@/utils/utils";
 
 const props = defineProps({ 
@@ -25,27 +24,30 @@ const $api = inject("$api");
 const operationStore = useOperationStore();
 const agentStore = useAgentStore();
 const abilityStore = useAbilityStore();
-const sourceStore = useSourceStore();
-const { sources } = storeToRefs(sourceStore);
 
 let selectedPotentialLink = ref({});
+// The agent and the executor of this link, also when the list of agents changes in the meantime
+let selectedTarget = ref({});
 let selectedPotentialLinkFacts = ref({});
 let potentialLinkCommand = ref("");
 let potentialLinkFields = ref([]);
-let filters = reactive({
+const filters = reactive({
     searchQuery: "",
     tactic: "",
     technique: "",
     executor: "",
-    agent: ""
+    paw: ""
 });
+
+const canSelectAgent = computed(() => !props.agent || !props.agent.paw);
+const agent = computed(() => (canSelectAgent.value ? agentStore.agents.find(({ paw }) => paw === filters.paw) : props.agent));
 
 const filteredAbilities = computed(() => {
     return abilityStore.abilities.filter((ability) => (
         (ability.name.toLowerCase().includes(filters.searchQuery.toLowerCase()))
         && (!filters.tactic || ability.tactic === filters.tactic)
         && (!filters.technique || `${ability.technique_id} | ${ability.technique_name}` === filters.technique)
-        && (!filters.executor || ability.executors.some((ex) => ex.platform === filters.agent.platform && filters.executor === ex.name))
+        && (!filters.executor || ability.executors.some((ex) => ex.platform === agent.value?.platform && filters.executor === ex.name))
     ));
 });
 
@@ -60,15 +62,12 @@ const potentialLinksToAdd = computed(() => {
         }
     });
     combinations = cartesian(combinations);
-    let executor;
-    if (selectedPotentialLink.value.executors) {
-        executor = selectedPotentialLink.value.executors.find((e) => filters.executor === e.name && filters.agent.platform === e.platform);
-    }
+    const { paw, executor } = selectedTarget.value;
 
     if (!combinations.length) {
         links.push({
             ability: selectedPotentialLink.value,
-            paw: filters.agent.paw,
+            paw,
             executor: {
                 ...executor,
                 command: potentialLinkCommand.value
@@ -86,7 +85,7 @@ const potentialLinksToAdd = computed(() => {
 
         links.push({
             ability: selectedPotentialLink.value,
-            paw: filters.agent.paw,
+            paw,
             facts: factGroup.map((fact) => { 
                 let split = fact.split('|');
                 return { trait: split[0], value: '1' };
@@ -103,21 +102,20 @@ const potentialLinksToAdd = computed(() => {
 // A window that is opened again starts at the list. Else its button would add once more what the server has taken already.
 watch(() => props.active, (isActive) => { if (!isActive) selectedPotentialLink.value = ""; });
 
-const canSelectAgent = computed(() => !props.agent || !props.agent.paw);
-
 const operationSourceFacts = computed(() => props.operation?.source?.facts || []);
 
-onMounted(async () => {
-    await agentStore.getAgents($api);
+useFreshLists(async (isOpening) => {
+    await readAll(agentStore.getAgents($api), abilityStore.getAbilities($api));
+    // The agent of the last time may be gone, or be one with other executors
+    if (isOpening && !agent.value) filters.paw = "";
+    if (isOpening && !agent.value?.executors?.includes(filters.executor)) filters.executor = "";
     // Without an agent both fields stay on "Select ..."
-    filters.agent = (canSelectAgent.value ? agentStore.agents[0] : props.agent) ?? "";
-    filters.executor = filters.agent.executors?.[0] ?? "";
-    await abilityStore.getAbilities($api);
-    await sourceStore.getSources($api);
-});
+    filters.paw ||= agentStore.agents[0]?.paw ?? "";
+    filters.executor ||= agent.value?.executors?.[0] ?? "";
+}, () => props.active);
 
 const selectPotentialLink = async (link) => {
-    const executor = link.executors.find((e) => filters.executor === e.name && filters.agent.platform === e.platform);
+    const executor = link.executors.find((e) => filters.executor === e.name && agent.value?.platform === e.platform);
     if (!executor) {
         toast({
             message: "Select an agent and an executor first.",
@@ -131,6 +129,7 @@ const selectPotentialLink = async (link) => {
     }
 
     selectedPotentialLink.value = link;
+    selectedTarget.value = { paw: agent.value.paw, executor };
     selectedPotentialLinkFacts.value = {};
     if (!selectedPotentialLink.value.ability_id) return;
 
@@ -183,9 +182,9 @@ const selectPotentialLink = async (link) => {
                     .field
                         .control(v-if="canSelectAgent")
                             .select.is-fullwidth
-                                select(v-model="filters.agent")
+                                select(v-model="filters.paw")
                                     option(disabled default value="") Select an agent
-                                    option(v-for="agent in agentStore.agents" :key="agent.paw" :value="agent") {{ agent.display_name }} - {{ agent.paw }}
+                                    option(v-for="agent in agentStore.agents" :key="agent.paw" :value="agent.paw") {{ agent.display_name }} - {{ agent.paw }}
                         .control(v-else)
                             p.pt-2 {{ props.agent.display_name }} - {{ props.agent.paw }}
             .field.is-horizontal
@@ -197,7 +196,7 @@ const selectPotentialLink = async (link) => {
                             .select.is-fullwidth
                                 select(v-model="filters.executor")
                                     option(disabled default value="") Select an executor
-                                    option(v-if="filters.agent" v-for="executor in filters.agent.executors" :key="executor" :value="executor") {{ executor }}
+                                    option(v-for="executor in agent?.executors ?? []" :key="executor" :value="executor") {{ executor }}
             .field.is-horizontal
                 .field-label.is-normal 
                     label.label Search

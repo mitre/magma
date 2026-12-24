@@ -1,5 +1,5 @@
 <script setup>
-import { inject, reactive, ref, onMounted, computed } from "vue";
+import { inject, reactive, ref, computed } from "vue";
 import { storeToRefs } from "pinia";
 import { toast } from "bulma-toast";
 
@@ -10,6 +10,7 @@ import DetailsTable from "@/components/adversaries/DetailsTable.vue";
 import { useCoreDisplayStore } from "@/stores/coreDisplayStore";
 import ImportModal from "@/components/adversaries/ImportModal.vue";
 import { describeError } from "@/utils/errorUtil";
+import { readAll, useFreshLists } from "@/utils/freshLists";
 
 const $api = inject("$api");
 
@@ -21,22 +22,24 @@ const abilityStore = useAbilityStore();
 const objectiveStore = useObjectiveStore();
 
 let isAdversaryDropdownOpen = ref(false);
-let adversarySearchQuery = ref("");
+const filters = reactive({ searchQuery: "" });
 
 let filteredAdversaries = computed(() => {
-    return adversaries.value.filter((adversary) => adversary.name.toLowerCase().includes(adversarySearchQuery.value.toLowerCase()));
+    return adversaries.value.filter((adversary) => adversary.name.toLowerCase().includes(filters.searchQuery.toLowerCase()));
 });
 
-onMounted(async () => {
-    await abilityStore.getAbilities($api);
-    await adversaryStore.getAdversaries($api);
-    await objectiveStore.getObjectives($api);
-});
+const readAgain = useFreshLists(() => readAll(abilityStore.getAbilities($api), adversaryStore.getAdversaries($api), objectiveStore.getObjectives($api)));
+
+function openDropdown() {
+    if (isAdversaryDropdownOpen.value) return;
+    isAdversaryDropdownOpen.value = true;
+    readAgain();
+}
 
 function selectAdversary(adversary) {
     adversaryStore.selectAdversary(adversary);
     isAdversaryDropdownOpen.value = false;
-    adversarySearchQuery.value = "";
+    filters.searchQuery = "";
 }
 
 async function createAdversary() {
@@ -66,16 +69,16 @@ hr
 
 //- Adversary Selection
 #select-adversary.is-flex.is-align-items-center.mb-4
-    .dropdown.searchable.is-flex-grow-1.mr-2(:class="{ 'is-active': isAdversaryDropdownOpen }" @mouseenter="isAdversaryDropdownOpen = true" @mouseleave="isAdversaryDropdownOpen = false" @keydown.esc="isAdversaryDropdownOpen = false")
+    .dropdown.searchable.is-flex-grow-1.mr-2(:class="{ 'is-active': isAdversaryDropdownOpen }" @mouseenter="openDropdown()" @mouseleave="isAdversaryDropdownOpen = false" @keydown.esc="isAdversaryDropdownOpen = false")
         .dropdown-trigger
-            button.button.is-fullwidth(type="button" aria-controls="adversary-list" :aria-expanded="isAdversaryDropdownOpen" @click="isAdversaryDropdownOpen = true")
+            button.button.is-fullwidth(type="button" aria-controls="adversary-list" :aria-expanded="isAdversaryDropdownOpen" @click="openDropdown()")
                 span {{ selectedAdversary.name || 'Select an adversary' }} 
                 span.icon.is-small
                     font-awesome-icon(icon="fas fa-angle-down" aria-hidden="true")
         #adversary-list.dropdown-menu.is-fullwidth
             .dropdown-content
                 .dropdown-item 
-                    input.input(v-model="adversarySearchQuery" placeholder="Search for an adversary..." aria-label="Search for an adversary")
+                    input.input(v-model="filters.searchQuery" placeholder="Search for an adversary..." aria-label="Search for an adversary")
                 .dropdown-divider
                 button.dropdown-item(type="button" v-for="adversary in filteredAdversaries" @click="selectAdversary(adversary)" :class="{ 'is-active': adversary.adversary_id === selectedAdversary.adversary_id }") {{ adversary.name }}
                 p.has-text-centered(v-if="!filteredAdversaries.length") No results

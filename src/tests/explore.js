@@ -41,7 +41,8 @@ function makeAnswers(order) {
     },
   });
   const steps = [use("a", order.filter((system) => system !== "darwin")), use("b", order)];
-  const adversary = { ...operationAnswer.adversary, adversary_id: "p-1", name: "Zones", atomic_ordering: steps };
+  const objective = { ...operationAnswer.objective, id: "o-1", name: "Goal" };
+  const adversary = { ...operationAnswer.adversary, adversary_id: "p-1", name: "Zones", objective: objective.id, atomic_ordering: steps };
   const agents = SYSTEMS.map((platform, index) => ({ ...operationAnswer.host_group[0], platform, paw: `paw${index}`, host: `host${index}` }));
   const chain = operationAnswer.chain.map((link, index) => ({ ...link, output: "True", ...(index === 1 && { status: -1, finish: null, collect: "" }) }));
   const operation = { ...operationAnswer, state: "running", adversary, host_group: agents, chain };
@@ -62,9 +63,11 @@ function makeAnswers(order) {
     [/\/operations$/, [operation]],
     [/\/result$/, { result: btoa(JSON.stringify({ stdout: "UTC", stderr: "" })) }],
     [/\/facts\//, { found: ["UTC", "CET"].map((value) => ({ name: "demo.zone", trait: "demo.zone", value, origin_type: "LEARNED" })) }],
-    [/\/objectives$/, [{ ...operationAnswer.objective, id: "o-1", name: "Goal" }]],
+    [/\/objectives$/, [objective]],
     [/\/planners$/, [{ id: "atomic", name: "atomic", description: "One by one" }]],
     [/\/obfuscators$/, [{ name: "plain-text", description: "None" }]],
+    [/\/contactlist$/, [{ name: "http", description: "Agents ask over HTTP" }]],
+    [/\/contacts$/, ["HTTP"]],
     [/\/sources$/, [source]],
     [/\/sources\//, source],
     [/\/schedules$/, [{ id: "c-1", schedule: "0 1 * * *", task: { ...operation, source: { id: source.id }, planner: { id: "atomic" } } }]],
@@ -244,6 +247,8 @@ export async function explore(view, look, order = SYSTEMS, options = {}) {
   async function readAgain(value) {
     isLater = value;
     for (const action of repeated.values()) await action();
+    // Somebody comes back from another window
+    window.dispatchEvent(new Event("focus"));
     await flushPromises();
   }
   async function tryLater(isNewPart) {
@@ -280,12 +285,12 @@ export async function explore(view, look, order = SYSTEMS, options = {}) {
     await press(list ?? next, getAction(next));
     if (isFilledIn) await pressBesideNewFields(next);
     // The buttons may have closed the new part. It is opened again to find what is behind it.
-    if (repeated.size && shown.size > before.size) {
+    if (later && shown.size > before.size) {
       await tryLater((file) => !before.has(file));
       done.delete(next);
     }
   }
-  if (repeated.size && !isOnlyOpened) await tryLater(() => true);
+  if (later && !isOnlyOpened) await tryLater(() => true);
   wrapper.unmount();
   if (later) vi.unstubAllGlobals();
   document.body.innerHTML = "";

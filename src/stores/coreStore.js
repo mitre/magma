@@ -1,4 +1,12 @@
 import { defineStore } from "pinia";
+import { makeTurns, serverList } from "@/utils/serverList";
+
+const planners = serverList("planners", ({ id }) => id);
+const obfuscators = serverList("obfuscators", ({ name }) => name);
+const contacts = serverList("contacts", ({ name }) => name);
+const availableContacts = serverList("availableContacts", (name) => name);
+const availablePlugins = serverList("availablePlugins", ({ name }) => name);
+const takeConfigTurn = makeTurns();
 
 const DEFAULT_USER_SETTINGS = {
   collapseNavigation: false,
@@ -28,20 +36,16 @@ export const useCoreStore = defineStore("coreStore", {
   },
   actions: {
     async getMainConfig($api) {
+      const isLast = takeConfigTurn();
       try {
         const response = await $api.get("/api/v2/config/main");
-        this.mainConfig = response.data;
+        if (isLast()) this.mainConfig = response.data;
       } catch (error) {
         console.error("Error fetching main config", error);
       }
     },
     async getAvailablePlugins($api, options) {
-      try {
-        const response = await $api.get("/api/v2/plugins", options);
-        this.availablePlugins = response.data;
-      } catch (error) {
-        throw error;
-      }
+      await availablePlugins.read(this, () => $api.get("/api/v2/plugins", options));
     },
     // Caldera answers when the change is done. The browser stops waiting before that if a plugin hangs.
     async switchPlugin($api, name, enabled) {
@@ -58,6 +62,7 @@ export const useCoreStore = defineStore("coreStore", {
           prop: key,
           value: value,
         });
+        takeConfigTurn();
         this.mainConfig[key] = value;
       } catch (error) {
         throw error;
@@ -65,32 +70,28 @@ export const useCoreStore = defineStore("coreStore", {
     },
     async getPlanners($api) {
       try {
-        const response = await $api.get("/api/v2/planners");
-        this.planners = response.data;
+        await planners.read(this, () => $api.get("/api/v2/planners"));
       } catch (error) {
         console.error("Error getting planners", error);
       }
     },
     async getObfuscators($api) {
       try {
-        const response = await $api.get("/api/v2/obfuscators");
-        this.obfuscators = response.data;
+        await obfuscators.read(this, () => $api.get("/api/v2/obfuscators"));
       } catch (error) {
         console.error("Error getting obfuscators", error);
       }
     },
     async getContacts($api) {
       try {
-        const response = await $api.get("/api/v2/contactlist");
-        this.contacts = response.data;
+        await contacts.read(this, () => $api.get("/api/v2/contactlist"));
       } catch (error) {
         console.error("Error getting list of contacts", error);
       }
     },
     async getAvailableContacts($api, contact) {
       try {
-        const response = await $api.get("/api/v2/contacts");
-        this.availableContacts = response.data;
+        await availableContacts.read(this, () => $api.get("/api/v2/contacts"));
       } catch (error) {
         console.error("Error getting contacts", error);
       }

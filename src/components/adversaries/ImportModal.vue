@@ -5,6 +5,7 @@ import { storeToRefs } from "pinia";
 import { useAdversaryStore } from "../../stores/adversaryStore";
 import { useDialog } from "@/utils/dialog";
 import { describeError } from "@/utils/errorUtil";
+import { useFreshLists } from "@/utils/freshLists";
 import { importProfile } from "@/utils/profileSteps";
 
 const $api = inject("$api");
@@ -16,6 +17,7 @@ const { modals } = storeToRefs(coreDisplayStore);
 
 const card = ref(null);
 useDialog(card, () => modals.value.adversaries.showImport, close);
+useFreshLists(() => adversaryStore.getAdversaries($api), () => modals.value.adversaries.showImport);
 
 let fileName = ref("");
 let profile = ref(null);

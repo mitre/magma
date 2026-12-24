@@ -1,8 +1,9 @@
 <script setup>
-import { ref, inject, onMounted, watch } from "vue";
+import { computed, ref, inject } from "vue";
 import { useAgentStore } from '../../stores/agentStore';
 import { useAbilityStore } from '../../stores/abilityStore';
 import { useCoreDisplayStore } from "../../stores/coreDisplayStore";
+import { readAll, useFreshLists } from "@/utils/freshLists";
 import { getSystemName } from "@/utils/abilityUtil";
 import { storeToRefs } from "pinia";
 import { toast } from "bulma-toast";
@@ -16,8 +17,10 @@ const { abilities } = storeToRefs(abilityStore);
 const coreDisplayStore = useCoreDisplayStore();
 const { modals } = storeToRefs(coreDisplayStore);
 
-let deployableAbilities = ref([]);
-let selectedDeployableAbility = ref("");
+const deployableAbilities = computed(() => (
+    (agentConfig.value.deployments ?? []).map((id) => abilities.value.find(({ ability_id }) => ability_id === id)).filter(Boolean)
+));
+let selectedAbilityId = ref("");
 let platforms = ref([]);
 let selectedPlatform = ref("");
 let deployCommands = ref([]);
@@ -25,33 +28,17 @@ let agentFieldConfig = ref({});
 let agentFields = ref([]);
 let filteredCommands = ref([]);
 
-onMounted(async () => {
-    await abilityStore.getAbilities($api);
-});
-
-watch(agentConfig, () => {
-    findDeployableAbilities();
-});
-
-async function findDeployableAbilities() {
-    await abilityStore.getAbilities($api);
-    deployableAbilities.value = [];
-    if (!agentConfig.value.deployments) return;
-    agentConfig.value.deployments.forEach((abilityId) => {
-        const match = abilities.value.find((ability) => ability.ability_id === abilityId);
-        if (match) deployableAbilities.value.push(match);
-    });
-}
+useFreshLists(() => readAll(abilityStore.getAbilities($api), agentStore.getAgentConfig($api)), () => modals.value.agents.showDeploy);
 
 async function selectDeployableAbility() {
-    // selectedDeployableAbility.value = deployableAbilities.value.find((ability) => ability.ability_id === selectedDeployableAbility.value.ability_id);
-    platforms.value = [...new Set(selectedDeployableAbility.value.executors.map((executor) => executor.platform))];
+    const { executors } = deployableAbilities.value.find(({ ability_id }) => ability_id === selectedAbilityId.value);
+    platforms.value = [...new Set(executors.map((executor) => executor.platform))];
     if (!platforms.value.includes(selectedPlatform.value)) {
         selectedPlatform.value = "";
     }
 
     try {
-        const response = await $api.get(`/api/v2/deploy_commands/${selectedDeployableAbility.value.ability_id}`);
+        const response = await $api.get(`/api/v2/deploy_commands/${selectedAbilityId.value}`);
         deployCommands.value = response.data.abilities;
         agentFieldConfig.value = response.data.app_config;
         filterAbilityPlatforms();
@@ -117,10 +104,10 @@ function copyCommandToClipboard(command) {
                     label.label Agent 
                     .control 
                         .select 
-                            select(v-model="selectedDeployableAbility" @change="selectDeployableAbility()")
+                            select(v-model="selectedAbilityId" @change="selectDeployableAbility()")
                                 option(disabled selected value="") Choose an agent 
-                                option(v-for="ability in deployableAbilities" :key="ability.ability_id" :value="ability") {{ `${ability.name} | ${ability.description}` }}
-                .field(v-if="selectedDeployableAbility.ability_id")
+                                option(v-for="ability in deployableAbilities" :key="ability.ability_id" :value="ability.ability_id") {{ `${ability.name} | ${ability.description}` }}
+                .field(v-if="selectedAbilityId")
                     label.label Platform 
                     .control.is-flex.is-justify-content-center
                         .has-text-centered.platform(v-if="selectedPlatform" :class="{ 'selected': selectedPlatform === 'all' }" @click="changePlatform('all')")

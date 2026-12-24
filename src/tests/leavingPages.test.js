@@ -59,9 +59,9 @@ afterEach(() => {
 });
 const findRunning = () => [...running.timers].map(() => "a timer").concat(running.listeners.map(([, name]) => `a listener for ${name}`));
 
-// The pages below are older than this test: they start their timer when an answer comes, also after they were left. An entry
+// The page below is older than this test: it starts its timer when an answer comes, also after it was left. An entry
 // has to go when its page is repaired.
-const older = { AgentsView: ["a timer"], OperationsView: ["a timer"] };
+const older = { OperationsView: ["a timer"] };
 
 const visited = {};
 test.each(Object.keys(views))("%s ends what it has started", async (file) => {

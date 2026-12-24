@@ -1,6 +1,7 @@
 <script setup>
 import { inject, ref, onMounted, onBeforeUnmount, watch } from "vue";
 import * as echarts from "echarts";
+import { useReturn } from "@/utils/freshLists";
 import { storeToRefs } from "pinia";
 
 import { useAdversaryStore } from "@/stores/adversaryStore";
@@ -21,9 +22,8 @@ onBeforeUnmount(() => {
   window.removeEventListener("resize", resizeChart);
 });
 
-watch(adversaryStore.adversaries, () => {
-  setChartOption();
-});
+watch(() => adversaryStore.adversaries, setChartOption);
+useReturn(() => adversaryStore.getAdversaries($api));
 
 async function initChart() {
   chart.value = echarts.init(adversaryChartStatus.value);

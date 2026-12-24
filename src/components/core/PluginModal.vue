@@ -77,6 +77,7 @@ async function loadPlugins() {
   isLoading.value = true;
   try {
     await coreStore.getAvailablePlugins($api, { timeout: 10000, signal });
+    if (signal.aborted) return false;
     isListOld.value = false;
     [...turnedOff].filter((name) => !enabledPlugins.value.includes(name)).forEach(leavePage);
     // Somebody else has changed it since, so the reasons are no longer true

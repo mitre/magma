@@ -1,4 +1,7 @@
 import { defineStore } from "pinia";
+import { makeTurns } from "@/utils/serverList";
+
+const takeTurn = makeTurns();
 
 export const useExfilledStore = defineStore("exfilledStore", {
   state: () => ({
@@ -11,11 +14,13 @@ export const useExfilledStore = defineStore("exfilledStore", {
       this.exfilDir = dir;
     },
     async loadFiles($api, operationID) {
+      const isLast = takeTurn();
       try {
         const response = await $api.post("/api/rest", {
           index: "exfil_files",
           operation_id: operationID,
         });
+        if (!isLast()) return;
         this.files = response.data;
         this.numFiles = 0;
         if (this.selectedOperationId) {

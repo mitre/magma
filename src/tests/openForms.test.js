@@ -30,10 +30,11 @@ async function write(field) {
   return flushPromises();
 }
 // What the pages know, without what is open and which object is chosen
-const readStores = () => JSON.stringify(Object.entries(getActivePinia().state.value).filter(([name]) => name !== "coreDisplayStore"), (name, value) => (/^selected\w*ID$/.test(name) ? undefined : value));
+const NOT_SAVED = ["coreDisplayStore"];
+const readStores = () => JSON.stringify(Object.entries(getActivePinia().state.value).filter(([name]) => !NOT_SAVED.includes(name)), (name, value) => (/^selected\w*ID$/.test(name) ? undefined : value));
 
 // The forms below are older than this test: they write straight into the list of the page. An entry has to go when its form is repaired.
-const older = ["AgentDetailsModal", "ConfigModal", "DetailsModal"];
+const older = ["AgentDetailsModal", "DetailsModal"];
 
 const cancelled = new Set();
 const kept = new Set();
@@ -103,5 +104,5 @@ test.each(Object.keys(views))("%s leaves a field alone while somebody writes in 
 
 test("the fields were found", () => {
   // As many as today. Lower it only with a reason.
-  expect(typed.size).toBeGreaterThanOrEqual(5);
+  expect(typed.size).toBeGreaterThanOrEqual(22);
 });

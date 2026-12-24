@@ -107,7 +107,8 @@ test.each(Object.keys(views))("%s changes nothing when a form is only opened and
         await click(button);
         for (const { method, url, body } of sent.filter(({ method }) => ["PUT", "PATCH"].includes(method))) {
           const id = decodeURIComponent(url.split("/").at(-1));
-          const before = saved.findLast((item) => isObject(item) && Object.values(item).includes(id));
+          // A profile names its objective, too
+          const before = saved.findLast((item) => isObject(item) && Object.entries(item).some(([name, value]) => value === id && name !== "objective"));
           forms.add(partOf(button, file));
           if (!before) changed.add(`${method} ${url}: not found`);
           for (const [name, [was, is]] of Object.entries(compare(before ?? {}, body))) {

@@ -1,0 +1,371 @@
+import { flushPromises, mount } from "@vue/test-utils";
+import { createTestingPinia } from "@pinia/testing";
+import * as echarts from "echarts";
+import { h } from "vue";
+import { vi } from "vitest";
+
+import operationAnswer from "./fixtures/operationAnswer.json";
+import AbilitiesView from "../views/AbilitiesView.vue";
+import AdversariesView from "../views/AdversariesView.vue";
+import AgentsView from "../views/AgentsView.vue";
+import ExfilledFilesView from "../views/ExfilledFilesView.vue";
+import FactSourcesView from "../views/FactSourcesView.vue";
+import HomeView from "../views/HomeView.vue";
+import OperationsView from "../views/OperationsView.vue";
+import SchedulesView from "../views/SchedulesView.vue";
+import SettingsView from "../views/SettingsView.vue";
+import { useAbilityStore } from "../stores/abilityStore";
+import { useAdversaryStore } from "../stores/adversaryStore";
+import { useOperationStore } from "../stores/operationStore";
+
+const messages = [];
+vi.mock("bulma-toast", () => ({ toast: ({ message }) => messages.push(message.textContent ?? message) }));
+vi.mock("echarts", () => ({ init: vi.fn() }));
+
+// Two people work on one server. What one of them saves or deletes shows up for the other one, but never takes away what that
+// one has typed, chosen or saved.
+
+const ability = (id, name = id) => ({
+  ability_id: id, name, description: "", tactic: "discovery", technique_id: "T1", technique_name: "One", plugin: "", requirements: [],
+  executors: [{ platform: "linux", name: "sh", command: "ls", cleanup: [], parsers: [], payloads: [] }],
+});
+const profile = (id, steps, name = id) => ({ adversary_id: id, name, description: "A profile", objective: "o-1", tags: [], plugin: "", atomic_ordering: steps });
+const source = (id, value = "UTC") => ({ id, name: id, facts: [{ trait: "demo.zone", value, score: 1 }], rules: [], relationships: [] });
+const agent = (paw) => ({ paw, host: "h", group: "red", platform: "linux", executors: ["sh"], display_name: paw, last_seen: "2026-12-22T12:00:00Z", status: "alive", trusted: true });
+
+// `gate` can hold an answer back that was made already
+let server, sent, answers, gate, wrapper;
+const listOf = (url) => ({
+  "/api/v2/abilities": "abilities", "/api/v2/adversaries": "adversaries", "/api/v2/agents": "agents", "/api/v2/sources": "sources", "/api/v2/operations": "operations",
+  "/api/v2/objectives": "objectives", "/api/v2/planners": "planners", "/api/v2/obfuscators": "obfuscators", "/api/v2/config/main": "settings", "/api/v2/config/agents": "agentConfig",
+  "/api/v2/schedules": "schedules",
+}[url]);
+
+beforeEach(() => {
+  server = {
+    abilities: [ability("a-1"), ability("a-2")],
+    adversaries: [profile("p-1", ["a-1", "a-2"]), profile("p-2", ["a-2"])],
+    agents: [agent("one"), agent("two")],
+    sources: [source("basic"), source("mine")],
+    operations: [{ ...operationAnswer, state: "running" }],
+    objectives: [{ id: "o-1", name: "Goal", goals: [] }],
+    planners: [{ id: "atomic", name: "atomic" }, { id: "batch", name: "batch" }],
+    obfuscators: [{ name: "plain-text" }],
+    schedules: [],
+    settings: { app_name: "First", reports_dir: "/tmp", plugins: [] },
+    agentConfig: { sleep_min: 30, sleep_max: 60, watchdog: 0, untrusted_timer: 90, implant_name: "splunkd", bootstrap_abilities: [], deadman_abilities: [], deployments: ["a-1"] },
+  };
+  sent = [];
+  answers = {};
+  gate = async () => {};
+  messages.length = 0;
+  vi.spyOn(console, "error").mockImplementation(() => {});
+});
+afterEach(() => {
+  wrapper.unmount();
+  document.body.innerHTML = "";
+});
+
+const send = (method) => async (url, body) => {
+  sent.push({ method, url, body: structuredClone(JSON.parse(JSON.stringify(body ?? null))) });
+  if (answers[method]) return answers[method](url, body);
+  return { status: 200, data: { ...body } };
+};
+async function open(view, before = () => {}) {
+  const $api = {
+    get: async (url) => {
+      const data = structuredClone(server[listOf(url)] ?? []);
+      await gate();
+      return { data };
+    },
+    ...Object.fromEntries(["post", "put", "patch", "delete"].map((method) => [method, send(method)])),
+  };
+  const pinia = createTestingPinia({ createSpy: vi.fn, stubActions: false });
+  before();
+  wrapper = mount({ render: () => h("div", h(view)) }, {
+    attachTo: document.body,
+    global: { plugins: [pinia], provide: { $api }, stubs: { "font-awesome-icon": true, "v-network-graph": true }, directives: { tooltip: {} } },
+  });
+  await flushPromises();
+}
+// The other person has done something, and this one comes back to the window
+async function comeBack() {
+  window.dispatchEvent(new Event("focus"));
+  await flushPromises();
+}
+const find = (text, parent = document.body) => [...parent.querySelectorAll("button, a, option")].find((element) => [element.textContent.trim(), element.getAttribute("aria-label")].includes(text));
+const shown = () => [...document.body.querySelectorAll(".modal.is-active")].at(-1);
+async function click(element) {
+  // Vue ignores an event on its way up that is not newer than the part
+  await new Promise((resolve) => { setTimeout(resolve, 2); });
+  element.click();
+  await flushPromises();
+}
+async function type(field, text) {
+  field.value = text;
+  field.dispatchEvent(new Event(field.matches("select") ? "change" : "input", { bubbles: true }));
+  await flushPromises();
+}
+const refused = () => { throw Object.assign(new Error("refused"), { response: { status: 400, data: { error: "Not like this" } } }); };
+
+describe("a profile", () => {
+  const steps = () => [...document.body.querySelectorAll(".step-name")].map((name) => name.textContent.trim());
+  const choose = async (id) => {
+    useAdversaryStore().selectAdversary(useAdversaryStore().adversaries.find(({ adversary_id }) => adversary_id === id));
+    await flushPromises();
+  };
+
+  test("keeps the step of an ability that is no longer there, and saves it", async () => {
+    await open(AdversariesView);
+    await choose("p-1");
+    server.abilities = [ability("a-2")];
+    await comeBack();
+    expect(steps()).toEqual(["Undefined Ability", "a-2"]);
+    await type(document.querySelector("#profile-objective"), "o-1");
+    useAdversaryStore().selectedAdversary.name = "Mine";
+    await useAdversaryStore().saveSelectedAdversary({ patch: send("patch") });
+    expect(sent.at(-1).body.atomic_ordering).toEqual(["a-1", "a-2"]);
+  });
+
+  test("shows what somebody else has saved, as long as nothing is changed here", async () => {
+    await open(AdversariesView);
+    await choose("p-1");
+    server.adversaries = [profile("p-1", ["a-2"], "Changed"), profile("p-2", ["a-2"])];
+    await comeBack();
+    expect(steps()).toEqual(["a-2"]);
+    expect(useAdversaryStore().selectedAdversary.name).toBe("Changed");
+    expect(useAdversaryStore().hasUnsavedChanges).toBe(false);
+  });
+
+  test("with changes stays as it is, also when somebody else has deleted it", async () => {
+    await open(AdversariesView);
+    await choose("p-1");
+    useAdversaryStore().selectedAdversaryRows.pop();
+    server.adversaries = [profile("p-2", ["a-2"])];
+    await comeBack();
+    expect(steps()).toEqual(["a-1"]);
+    expect(useAdversaryStore().hasUnsavedChanges).toBe(true);
+  });
+
+  test("waits with the news until the form of a step is closed", async () => {
+    server.abilities[0].executors[0].command = "ls #{dir.path}";
+    await open(AdversariesView);
+    await choose("p-1");
+    await click(document.body.querySelector(".step-name").closest("tr").querySelector("[aria-label^=Edit], .step-name"));
+    const field = document.body.querySelector("[aria-labelledby=step-form-title] .use-values input");
+    await type(field, "/etc");
+    server.adversaries = [profile("p-1", ["a-2"], "Changed")];
+    await comeBack();
+    expect(field.isConnected && field.value).toBe("/etc");
+    await click(find("Done", field.closest(".modal")));
+    expect(steps()).toEqual(["a-1", "a-2"]);
+    expect(JSON.stringify(useAdversaryStore().editedProfile)).toContain("/etc");
+  });
+});
+
+describe("a fact source", () => {
+  const list = () => document.body.querySelector("select");
+  const values = () => [...document.body.querySelectorAll("tbody tr")].map((row) => row.textContent + [...row.querySelectorAll("input")].map(({ value }) => value)).join();
+
+  test("follows the server until somebody types in it", async () => {
+    await open(FactSourcesView);
+    await type(list(), "mine");
+    server.sources = [source("basic"), source("mine", "CET")];
+    await comeBack();
+    expect(values()).toContain("CET");
+    await click(document.body.querySelector("tbody button"));
+    await type([...document.body.querySelectorAll("tbody input")].find(({ value }) => value === "CET"), "Mars");
+    server.sources = [source("basic")];
+    await comeBack();
+    expect(values()).toContain("Mars");
+  });
+
+  test("still has the typed text after a look at another source", async () => {
+    await open(FactSourcesView);
+    await type(list(), "mine");
+    await click(document.body.querySelector("tbody button"));
+    await type([...document.body.querySelectorAll("tbody input")].find(({ value }) => value === "UTC"), "Mars");
+    await type(list(), "basic");
+    expect(values()).not.toContain("Mars");
+    await comeBack();
+    await type(list(), "mine");
+    expect(values()).toContain("Mars");
+  });
+});
+
+describe("the window for a new operation", () => {
+  const field = (label) => [...shown().querySelectorAll(".field")].find((part) => part.querySelector("label")?.textContent.trim() === label).querySelector("select, input");
+
+  test.each([["an operation", OperationsView, "New Operation", "Operation Name", "Start"], ["a schedule", SchedulesView, "Create Schedule", "Task Name", "Create"]])("for %s keeps every choice", async (what, view, opener, name, start) => {
+    await open(view);
+    await click([...document.body.querySelectorAll("button")].find((button) => /^(new|create)/i.test(button.textContent.trim())));
+    expect(field("Fact Source").selectedOptions[0].textContent.trim()).toBe("basic");
+    expect(field("Planner").selectedOptions[0].textContent.trim()).toBe("atomic");
+    await type(field(name), "Mine");
+    if (what === "a schedule") await type(field("Schedule"), "0 1 * * *");
+    for (const [label, text] of [["Adversary", "p-2"], ["Fact Source", "mine"], ["Planner", "batch"]]) {
+      await type(field(label), [...field(label).options].find((option) => option.textContent.trim() === text).value);
+    }
+    server.adversaries = [profile("p-2", [], "p-2 renamed"), profile("p-3", [])];
+    server.sources = [source("mine", "CET"), source("new")];
+    await comeBack();
+    expect(field(name).value).toBe("Mine");
+    expect(["Adversary", "Fact Source", "Planner"].map((label) => field(label).selectedOptions[0]?.textContent.trim())).toEqual(["p-2 renamed", "mine", "batch"]);
+    // The server would take another profile or source without a word
+    server.adversaries = [];
+    server.sources = [source("basic")];
+    await comeBack();
+    await click(find(start, shown()));
+    expect(sent).toEqual([]);
+    expect(document.body.textContent + messages).toContain("The chosen adversary profile and the chosen fact source cannot be found any more.");
+  });
+});
+
+test("a command that is written for an agent goes to this agent, also when the list no longer has it", async () => {
+  await open(OperationsView, () => { useOperationStore().selectedOperationID = operationAnswer.id; });
+  await click(find("Potential Link"));
+  await click(shown().querySelector(".ability"));
+  server.agents = [];
+  server.abilities = [];
+  await comeBack();
+  await click(find("Add 1 Potential Link", shown()));
+  expect(sent[0].body).toMatchObject({ paw: "one", executor: { name: "sh", platform: "linux", command: "ls" } });
+});
+
+test("the choices for the steps of an operation stay with this operation", async () => {
+  const other = { ...operationAnswer, id: "other", name: "Other" };
+  server.operations.push(other);
+  await open(OperationsView, () => { useOperationStore().selectedOperationID = operationAnswer.id; });
+  const rows = () => document.body.querySelectorAll("#link-table tbody tr").length;
+  const all = rows();
+  await click(find("Filters"));
+  await click(shown().querySelector("input[type=checkbox]"));
+  expect(rows()).toBeLessThan(all);
+  await type(document.body.querySelector(".operations-header select"), "other");
+  expect(rows()).toBe(all);
+});
+
+test("an operation that somebody else has deleted stays on the page until it is left", async () => {
+  await open(OperationsView, () => { useOperationStore().selectedOperationID = operationAnswer.id; });
+  server.operations = [];
+  await comeBack();
+  expect(document.body.querySelector("#link-table")).not.toBeNull();
+  const { operations, selectedOperationID } = useOperationStore();
+  wrapper.unmount();
+  await open(OperationsView, () => Object.assign(useOperationStore(), { operations, selectedOperationID }));
+  expect(useOperationStore().selectedOperationID).toBe("");
+  expect(document.body.querySelector("#link-table")).toBeNull();
+});
+
+test("settings follow the server, except the ones that somebody has typed in", async () => {
+  await open(SettingsView);
+  const fields = () => [...document.body.querySelectorAll("input")].map(({ value }) => value);
+  await type(document.body.querySelector("input"), "Mine");
+  server.settings = { app_name: "Second", reports_dir: "/var", plugins: [] };
+  await comeBack();
+  expect(fields()).toEqual(["Mine", "/var"]);
+  await click(find("Update"));
+  server.settings.app_name = "Third";
+  await comeBack();
+  expect(fields()).toEqual(["Third", "/var"]);
+});
+
+test("the configuration of the agents keeps what is typed, also when the server refuses it", async () => {
+  await open(AgentsView);
+  await click(find("Configuration"));
+  const name = () => shown().querySelector("input[type=text]");
+  await type(name(), "mine");
+  server.agentConfig = { ...server.agentConfig, watchdog: 5, implant_name: "other" };
+  await comeBack();
+  expect([name().value, shown().querySelectorAll("input[type=number]")[2].value]).toEqual(["mine", "5"]);
+  answers.patch = refused;
+  await click(find("Save", shown()));
+  expect(name().value).toBe("mine");
+  expect(messages.at(-1)).toContain("Not like this");
+  answers.patch = undefined;
+  await click(find("Save", shown()));
+  expect(shown()).toBeUndefined();
+  expect(sent.at(-1).body).toMatchObject({ watchdog: 5, implant_name: "mine" });
+  expect(sent.at(-1).body).not.toHaveProperty("deployments");
+});
+
+test("the form for a new ability keeps what is typed while the list behind it changes", async () => {
+  await open(AdversariesView);
+  useAdversaryStore().selectAdversary(server.adversaries[0]);
+  await flushPromises();
+  await click(find("Add Ability"));
+  await click(find("Create an Ability", shown()));
+  const field = [...document.body.querySelectorAll(".modal.is-active")].at(-1).querySelector("input[type=text], input:not([type])");
+  await type(field, "Mine");
+  server.abilities.push(ability("a-3"));
+  await comeBack();
+  expect(document.body.textContent).toContain("a-3");
+  expect(field.isConnected && field.value).toBe("Mine");
+});
+
+test.each([
+  ["to this window", () => window.dispatchEvent(new Event("focus"))],
+  // The address of the browser has the focus
+  ["to this tab", () => document.dispatchEvent(new Event("visibilitychange"))],
+])("somebody who comes back %s sees what is new", async (what, back) => {
+  await open(AbilitiesView);
+  server.abilities.push(ability("a-3"));
+  back();
+  await flushPromises();
+  expect(useAbilityStore().abilities).toHaveLength(3);
+});
+
+test("somebody who leaves and comes back while an answer is on its way gets a newer one", async () => {
+  const waiting = [];
+  await open(AbilitiesView);
+  gate = () => new Promise((resolve) => { waiting.push(resolve); });
+  await comeBack();
+  server.abilities.push(ability("a-3"));
+  await comeBack();
+  expect(waiting).toHaveLength(1);
+  window.dispatchEvent(new Event("blur"));
+  await comeBack();
+  waiting.reverse().forEach((resolve) => resolve());
+  await flushPromises();
+  expect(useAbilityStore().abilities.map(({ ability_id }) => ability_id)).toEqual(["a-1", "a-2", "a-3"]);
+});
+
+test("a page that was left asks for nothing", async () => {
+  await open(AbilitiesView);
+  gate = vi.fn();
+  wrapper.unmount();
+  await comeBack();
+  document.dispatchEvent(new Event("visibilitychange"));
+  expect(gate).not.toHaveBeenCalled();
+});
+
+test("the charts of the first page count what the server has now", async () => {
+  const titles = [];
+  echarts.init.mockImplementation(() => {
+    const index = titles.push("") - 1;
+    return { showLoading: vi.fn(), hideLoading: vi.fn(), resize: vi.fn(), setOption: ({ title }) => { titles[index] = title.text; } };
+  });
+  await open(HomeView);
+  expect(titles).toEqual(["2 Agents", "1 Operation", "2 Abilities", "2 Adversaries"]);
+  Object.assign(server, { agents: [agent("one")], operations: [], abilities: [ability("a-1")], adversaries: [] });
+  await comeBack();
+  expect(titles).toEqual(["1 Agent", "0 Operations", "1 Ability", "0 Adversaries"]);
+});
+
+test("the files from the agents are the ones of now, and a chosen one stays chosen", async () => {
+  let files = { "h-one": { op: { "a.txt": "/x/a.txt", "b.txt": "/x/b.txt" } } };
+  answers.post = async () => ({ data: files });
+  await open(ExfilledFilesView);
+  await click(document.body.querySelectorAll(".root span.icon")[1]);
+  await click(document.body.querySelectorAll(".root-child span.icon")[1]);
+  await click(document.body.querySelector(".agent-child input"));
+  files = { "h-one": { op: { "a.txt": "/x/a.txt", "c.txt": "/x/c.txt" } } };
+  await comeBack();
+  expect([...document.body.querySelectorAll(".agent-child label")].map((label) => [label.textContent.trim(), label.querySelector("input").checked])).toEqual([["a.txt", true], ["c.txt", false]]);
+});
+
+test("deleting an ability that the list no longer has takes no other one away", async () => {
+  await open(AbilitiesView);
+  await useAbilityStore().deleteAbility({ delete: send("delete") }, "gone");
+  expect(useAbilityStore().abilities.map(({ ability_id }) => ability_id)).toEqual(["a-1", "a-2"]);
+});

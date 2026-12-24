@@ -1,5 +1,5 @@
 <script setup>
-import { computed, inject, onMounted } from 'vue';
+import { computed, inject } from 'vue';
 import { storeToRefs } from "pinia";
 
 import CreateScheduleModal from "@/components/schedules/CreateScheduleModal.vue";
@@ -8,7 +8,7 @@ import { useScheduleStore } from "@/stores/schedulesStore";
 import { useAgentStore } from "@/stores/agentStore";
 import { useCoreDisplayStore } from "@/stores/coreDisplayStore";
 import { useCoreStore } from "@/stores/coreStore";
-import { useOperationStore } from '@/stores/operationStore';
+import { readAll, useFreshLists } from "@/utils/freshLists";
 
 const $api = inject("$api");
 
@@ -26,12 +26,7 @@ const handleClick = (id) => {
   scheduleStore.selectedScheduleID = id;
 };
 
-onMounted(async () => {
-  await scheduleStore.getSchedules($api);
-  await coreStore.getObfuscators($api);
-  await agentStore.getAgents($api);
-  agentStore.updateAgentGroups();
-});
+useFreshLists(() => readAll(scheduleStore.getSchedules($api), coreStore.getObfuscators($api), agentStore.getAgents($api)));
 </script>
 
 <template lang="pug">

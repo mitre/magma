@@ -1,17 +1,20 @@
 <script setup>
-import { ref, computed, watch } from "vue";
+import { ref, computed, inject, watch } from "vue";
 import { storeToRefs } from "pinia";
 
 import { useAdversaryStore } from "@/stores/adversaryStore";
 import { useAbilityStore } from "@/stores/abilityStore";
 import StepValues from "@/components/adversaries/StepValues.vue";
 import { useDialog } from "@/utils/dialog";
+import { readAll, useFreshLists } from "@/utils/freshLists";
 import { copyStep, isListedBefore, readSteps, toSteps } from "@/utils/profileSteps";
 
 const props = defineProps({ 
     active: Boolean,
 });
 const emit = defineEmits(['select', 'close']);
+
+const $api = inject("$api");
 
 const adversaryStore = useAdversaryStore();
 const { adversaries } = storeToRefs(adversaryStore);
@@ -20,6 +23,7 @@ const { abilities } = storeToRefs(abilityStore);
 
 const card = ref(null);
 useDialog(card, () => props.active, () => emit('close'));
+useFreshLists(() => readAll(abilityStore.getAbilities($api), adversaryStore.getAdversaries($api)), () => props.active);
 
 const adversaryId = ref("");
 const steps = ref([]);

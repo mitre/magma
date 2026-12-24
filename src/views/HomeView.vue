@@ -6,17 +6,12 @@ import AdversaryChartStatus from "@/components/adversaries/AdversaryChartStatus.
 import CodeEditor from "@/components/core/CodeEditor.vue";
 import { useCoreStore } from "@/stores/coreStore";
 import { storeToRefs } from "pinia";
-import { onMounted, inject } from "vue";
+import { inject } from "vue";
+import { useFreshLists } from "@/utils/freshLists";
 
 const coreStore = useCoreStore();
 const $api = inject("$api");
-onMounted(async () => {
-  try {
-    await coreStore.getMainConfig($api);
-  } catch (error) {
-    console.error(error);
-  }
-});
+useFreshLists(() => coreStore.getMainConfig($api));
 </script>
 
 <template lang="pug">

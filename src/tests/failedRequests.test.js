@@ -47,7 +47,7 @@ const silentAbility = ["CreateEditAbility: DELETE abilities/*", "CreateEditAbili
 const silentChanges = {
   AbilitiesView: silentAbility,
   AdversariesView: [...silentAbility, "DeleteAdversaryConfirmationModal: DELETE adversaries/*"],
-  AgentsView: ["ConfigModal: PATCH config/*", "DELETE agents/*", "DetailsModal: PATCH agents/*", "DetailsModal: POST agents-kill/*", "POST agents-kill/*"],
+  AgentsView: ["DELETE agents/*", "DetailsModal: PATCH agents/*", "DetailsModal: POST agents-kill/*", "POST agents-kill/*"],
   // Logging out leaves the page in any case
   App: ["Navigation: POST logout"],
   // This one only asks for the list of files
@@ -67,21 +67,33 @@ const silentChanges = {
   SchedulesView: ["DeleteScheduleModal: DELETE schedules/*"],
 };
 const silentLists = {
-  AbilitiesView: ["GET abilities", "GET payloads"],
+  AbilitiesView: ["GET abilities"],
   AdversariesView: ["GET abilities", "GET adversaries", "GET objectives"],
-  AgentsView: ["GET abilities", "GET agents", "GET config/*"],
+  AgentsView: ["GET agents"],
   App: ["GET config/*", "GET health", "GET plugins"],
   ContactsView: ["GET contactlist", "GET contacts"],
   ExfilledFilesView: ["GET config/*", "GET operations", "POST api/*"],
   FactSourcesView: ["GET sources"],
   HomeView: ["GET abilities", "GET adversaries", "GET agents", "GET config/*", "GET operations"],
   ObfuscatorsView: ["GET obfuscators"],
-  OperationsView: ["GET abilities", "GET adversaries", "GET agents", "GET obfuscators", "GET objectives", "GET operations", "GET planners", "GET sources"],
+  OperationsView: ["GET agents", "GET obfuscators", "GET operations"],
   PayloadsView: ["GET payloads"],
   PlannersView: ["GET planners"],
   PluginView: ["GET plugin/*/gui"],
-  SchedulesView: ["GET adversaries", "GET agents", "GET obfuscators", "GET objectives", "GET planners", "GET schedules", "GET sources"],
+  SchedulesView: ["GET agents", "GET obfuscators", "GET schedules"],
   SettingsView: ["GET config/*"],
+};
+
+const silentWindows = {
+  AbilitiesView: ["GET abilities", "GET payloads"],
+  AdversariesView: ["GET abilities", "GET adversaries", "GET objectives", "GET payloads"],
+  AgentsView: ["GET abilities", "GET config/*"],
+  App: ["GET plugins"],
+  OperationsView: [
+    "GET abilities", "GET adversaries", "GET agents", "GET obfuscators", "GET objectives", "GET operations", "GET operations/*/links/*/result",
+    "GET operations/*/steps", "GET planners", "GET sources",
+  ],
+  SchedulesView: ["GET adversaries", "GET agents", "GET obfuscators", "GET objectives", "GET planners", "GET sources"],
 };
 
 const changes = new Set();
@@ -136,6 +148,31 @@ test.each(Object.keys(views))("%s says which list it could not read", async (fil
   expect(silent.sort()).toEqual(silentLists[nameOf(file)] ?? []);
 }, 300000);
 
+// The windows of a page ask for their lists when they open
+const opened = new Set();
+test.each(Object.keys(views))("%s says which list of a window it could not read", async (file) => {
+  const silent = new Set();
+  let isPageOpen = false;
+  let refused = [];
+  const refuse = (method, url) => {
+    if (!isPageOpen || method !== "GET") return undefined;
+    const { reason, error } = makeError();
+    refused.push({ request: nameRequest(method, url), reason });
+    return error;
+  };
+  await explore(views[file], (element) => {
+    if (element && document.body.querySelector(".modal.is-active")) {
+      refused.forEach(({ request, reason }) => {
+        opened.add(`${nameOf(file)} ${request}`);
+        if (!isShown(reason)) silent.add(request);
+      });
+    }
+    refused = [];
+    isPageOpen = true;
+  }, undefined, { refuse });
+  expect([...silent].sort()).toEqual(silentWindows[nameOf(file)] ?? []);
+}, 300000);
+
 test("every change that the pages can ask for was sent", () => {
   const patterns = [...new Set(written)];
   const wasSent = (pattern) => [...sent].some((request) => new RegExp(`^${pattern.split("*").map((part) => part.replace(/[/.?]/g, "\\$&")).join("[^/]*")}$`).test(request));
@@ -149,6 +186,8 @@ test("every change that the pages can ask for was sent", () => {
 test("the requests were found", () => {
   // As many as today. Lower it only with a reason.
   expect(changes.size).toBeGreaterThanOrEqual(46);
-  expect(lists.size).toBeGreaterThanOrEqual(46);
+  // 46 when closed windows asked for their lists, too. Now these are counted when their window is open.
+  expect(lists.size).toBeGreaterThanOrEqual(34);
+  expect(opened.size).toBeGreaterThanOrEqual(26);
   expect([...changes]).toContain("OperationsView POST operations/*/potential-links");
 });

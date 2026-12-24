@@ -1,9 +1,10 @@
 <script setup>
-import { reactive, ref, inject, onMounted, watch } from "vue";
+import { reactive, ref, inject } from "vue";
 import { storeToRefs } from "pinia";
 import { useCoreStore } from "@/stores/coreStore";
 import { useOperationStore } from "@/stores/operationStore";
 import { useExfilledStore } from "@/stores/exfilledStore";
+import { useFreshLists } from "@/utils/freshLists";
 
 const $api = inject("$api");
 const coreStore = useCoreStore();
@@ -18,14 +19,14 @@ const folderState = reactive({
   exfilDir: false,
 });
 
-onMounted(async () => {
+useFreshLists(async () => {
   await coreStore.getMainConfig($api);
   exfilStore.setExfilDir(mainConfig.value.exfil_dir);
   await operationStore.getOperations($api);
-  exfilStore.loadFiles($api, selectedOperationId.value);
+  await exfilStore.loadFiles($api, selectedOperationId.value);
   // Add folders to folder state (open close)
   Object.keys(files.value).forEach((agentName) => {
-    folderState[agentName] = false;
+    folderState[agentName] ??= false;
   });
 });
 

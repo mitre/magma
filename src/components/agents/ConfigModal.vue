@@ -1,11 +1,11 @@
 <script setup>
-import { ref, reactive, inject} from "vue";
+import { ref, reactive, inject, watch } from "vue";
 import { useAgentStore } from "../../stores/agentStore";
 import { useAbilityStore } from "../../stores/abilityStore";
 import { useCoreDisplayStore } from "../../stores/coreDisplayStore";
 import { storeToRefs } from "pinia";
-
-
+import { describeError, showError } from "@/utils/errorUtil";
+import { keepTyped, readAll, useFreshLists } from "@/utils/freshLists";
 
 const $api = inject("$api");
 
@@ -15,6 +15,21 @@ const abilityStore = useAbilityStore();
 const { abilities } = storeToRefs(abilityStore);
 const coreDisplayStore = useCoreDisplayStore();
 const { modals } = storeToRefs(coreDisplayStore);
+
+// A copy, so that "Close" leaves everything as it was
+const config = ref({});
+// As the server has sent it last
+let received = {};
+const isSaving = ref(false);
+
+function fillIn(typed) {
+    const sent = JSON.parse(JSON.stringify(agentConfig.value));
+    config.value = keepTyped(typed, received, sent);
+    received = JSON.parse(JSON.stringify(sent));
+}
+watch(() => modals.value.agents.showConfig, (isOpen) => { if (isOpen) fillIn(received); }, { immediate: true });
+watch(agentConfig, () => fillIn(config.value));
+useFreshLists(() => readAll(abilityStore.getAbilities($api), agentStore.getAgentConfig($api)), () => modals.value.agents.showConfig);
 
 let isAddingBootstrapAbility = ref(false);
 let isAddingDeadmanAbility = ref(false);
@@ -28,33 +43,33 @@ let validation = reactive({
     implantName: ""
 });
 
-function validateAndSave() {
+async function validateAndSave() {
     // Validate beacon timers
-    if (agentConfig.value.sleep_min > agentConfig.value.sleep_max) {
+    if (config.value.sleep_min > config.value.sleep_max) {
         validation.beaconTimer = "Beacon min must be less than or equal to beacon max";
-    } else if (agentConfig.value.sleep_min < 0) {
+    } else if (config.value.sleep_min < 0) {
         validation.beaconTimer = "Beacon min must be greater than or equal to 0";
-    } else if (agentConfig.value.sleep_max < 0) {
+    } else if (config.value.sleep_max < 0) {
         validation.beaconTimer = "Beacon max must be greater than or equal to 0";
-    } else if (!agentConfig.value.sleep_min || !agentConfig.value.sleep_max) {
+    } else if (!config.value.sleep_min || !config.value.sleep_max) {
         validation.beaconTimer = "Beacon min and max cannot be empty";
     } else {
         validation.beaconTimer = "";
     }
     // Validate watchdog
-    if ((agentConfig.value.watchdog !== 0 && !agentConfig.value.watchdog) || agentConfig.value.watchdog < 0) {
+    if ((config.value.watchdog !== 0 && !config.value.watchdog) || config.value.watchdog < 0) {
         validation.watchdogTimer = "Watchdog timer must be greater than or equal to 0";
     } else {
         validation.watchdogTimer = "";
     }
     // Validate untrusted
-    if ((agentConfig.value.untrusted_timer !== 0 && !agentConfig.value.untrusted_timer) || agentConfig.value.untrusted_timer < 0) {
+    if ((config.value.untrusted_timer !== 0 && !config.value.untrusted_timer) || config.value.untrusted_timer < 0) {
         validation.untrustedTimer = "Untrusted timer must be greater than or equal to 0";
     } else {
         validation.untrustedTimer = "";
     }
     // Implant name
-    if (!agentConfig.value.implant_name) {
+    if (!config.value.implant_name) {
         validation.implantName = "Implant name cannot be empty";
     } else {
         validation.implantName = "";
@@ -62,8 +77,17 @@ function validateAndSave() {
 
     // If there are no errors in inputs, save
     if (!validation.beaconTimer && !validation.watchdogTimer && !validation.untrustedTimer && !validation.implantName) {
-        agentStore.saveConfig($api);
-        modals.value.agents.showConfig = false;
+        if (isSaving.value) return;
+        isSaving.value = true;
+        try {
+            await agentStore.saveConfig($api, config.value);
+            modals.value.agents.showConfig = false;
+        } catch(error) {
+            // The window stays open with everything that was typed
+            console.error("Error saving the agent configuration", error);
+            showError(`The configuration was not saved. ${describeError(error)}`);
+        }
+        isSaving.value = false;
     }
 }
 
@@ -87,17 +111,17 @@ function searchAbilitiesByName(searchTerm, limit = 10) {
 }
 
 function addBootstrapAbility(id) {
-    agentConfig.value.bootstrap_abilities.push(id);
+    config.value.bootstrap_abilities.push(id);
     abilitySearchQuery.value = "";
     abilitySearchResults.value = [];
     isAddingBootstrapAbility.value = false;
 }
 
 function addDeadmanAbility(id) {
-    if (!agentConfig.value.deadman_abilities) {
-        agentConfig.value.deadman_abilities = [];
+    if (!config.value.deadman_abilities) {
+        config.value.deadman_abilities = [];
     }
-    agentConfig.value.deadman_abilities.push(id);
+    config.value.deadman_abilities.push(id);
     abilitySearchQuery.value = "";
     abilitySearchResults.value = [];
     isAddingDeadmanAbility.value = false;
@@ -120,34 +144,34 @@ function addDeadmanAbility(id) {
                         td
                             .is-flex.is-align-items-center 
                                 label.mr-3 min
-                                input.input.mr-4(v-model="agentConfig.sleep_min" type="number" placeholder="30" min="0" :max="agentConfig.sleep_max" :class="{ 'is-danger': validation.beaconTimer }")
+                                input.input.mr-4(v-model="config.sleep_min" type="number" placeholder="30" min="0" :max="config.sleep_max" :class="{ 'is-danger': validation.beaconTimer }")
                                 label.mr-3 max
-                                input.input(v-model="agentConfig.sleep_max" type="number" placeholder="60" :min="agentConfig.sleep_min" :class="{ 'is-danger': validation.beaconTimer }")
+                                input.input(v-model="config.sleep_max" type="number" placeholder="60" :min="config.sleep_min" :class="{ 'is-danger': validation.beaconTimer }")
                             p.help.has-text-danger(v-if="validation.beaconTimer") {{ validation.beaconTimer }}
                     tr
                         th Watchdog Timer (sec)
                         td
-                            input.input(v-model="agentConfig.watchdog" type="number" placeholder="0" min="0" :class="{ 'is-danger': validation.watchdogTimer }")
+                            input.input(v-model="config.watchdog" type="number" placeholder="0" min="0" :class="{ 'is-danger': validation.watchdogTimer }")
                             p.help.has-text-danger(v-if="validation.watchdogTimer") {{ validation.watchdogTimer }}
                     tr
                         th Untrusted Timer (sec) *
                         td
-                            input.input(v-model="agentConfig.untrusted_timer" type="number" placeholder="90" min="0" :class="{ 'is-danger': validation.untrustedTimer }")
+                            input.input(v-model="config.untrusted_timer" type="number" placeholder="90" min="0" :class="{ 'is-danger': validation.untrustedTimer }")
                             p.help.has-text-danger(v-if="validation.untrustedTimer") {{ validation.untrustedTimer }}
                     tr
                         th Implant Name
                         td
-                            input.input(v-model="agentConfig.implant_name" type="text" placeholder="splunkd" :class="{ 'is-danger': validation.implantName }")
+                            input.input(v-model="config.implant_name" type="text" placeholder="splunkd" :class="{ 'is-danger': validation.implantName }")
                             p.help.has-text-danger(v-if="validation.implantName") {{ validation.implantName }}
                     tr
                         th Bootstrap Abilities 
                                     img(src="../../assets/img/info-icon.png" alt="info-icon" style="width:10%; margin-left:10px;" title="For exact search start your search query with \"")
                         td
                             .field.is-grouped.is-grouped-multiline
-                                .control(v-for="(abilityId, index) of agentConfig.bootstrap_abilities")
+                                .control(v-for="(abilityId, index) of config.bootstrap_abilities")
                                     .tags.has-addons
                                         a.tag.is-info {{ getAbilityName(abilityId) }}
-                                        a.tag.is-delete(@click="agentConfig.bootstrap_abilities.splice(index, 1)")
+                                        a.tag.is-delete(@click="config.bootstrap_abilities.splice(index, 1)")
                                 .control 
                                     .tag.p-0
                                         a.tag.is-primary(v-if="!isAddingBootstrapAbility" @click="isAddingBootstrapAbility = true; isAddingDeadmanAbility = false;")
@@ -165,10 +189,10 @@ function addDeadmanAbility(id) {
                             img(src="../../assets/img/info-icon.png" alt="info-icon" style="width:10%; margin-left:10px;" title="For exact search start your search query with \"")
                         td
                             .field.is-grouped.is-grouped-multiline
-                                .control(v-for="(abilityId, index) of agentConfig.deadman_abilities")
+                                .control(v-for="(abilityId, index) of config.deadman_abilities")
                                     .tags.has-addons
                                         a.tag.is-info {{ getAbilityName(abilityId) }}
-                                        a.tag.is-delete(@click="agentConfig.deadman_abilities.splice(index, 1)")
+                                        a.tag.is-delete(@click="config.deadman_abilities.splice(index, 1)")
                                 .control 
                                     .tag.p-0
                                         a.tag.is-primary(v-if="!isAddingDeadmanAbility" @click="isAddingDeadmanAbility = true; isAddingBootstrapAbility = false;")

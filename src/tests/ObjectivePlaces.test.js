@@ -8,6 +8,7 @@ import { routeLocationKey, routerKey } from "vue-router";
 import operationAnswer from "./fixtures/operationAnswer.json";
 import recorded from "./fixtures/objectivesRecorded.json";
 import { useAdversaryStore } from "@/stores/adversaryStore";
+import { useCoreDisplayStore } from "@/stores/coreDisplayStore";
 import AdversariesView from "@/views/AdversariesView.vue";
 import ObjectivesView from "@/views/ObjectivesView.vue";
 import OperationsView from "@/views/OperationsView.vue";
@@ -121,6 +122,9 @@ describe("whoever starts a profile sees its objective", () => {
   test.each(windows)("%s", async (file) => {
     const modules = import.meta.glob(["../components/**/*.vue", "../views/*.vue"]);
     await open((await modules[file]()).default);
+    // A window asks for its lists when it opens
+    Object.values(useCoreDisplayStore().modals).forEach((windows) => { if ("showCreate" in windows) windows.showCreate = true; });
+    await flushPromises();
     expect(summary().text()).toMatch(/^Run Every Step \(Default\)/);
     const choice = wrapper.findAll("select").find((select) => select.text().includes("Find it"));
     const choose = (name) => choice.findAll("option").find((option) => option.text() === name).setSelected();

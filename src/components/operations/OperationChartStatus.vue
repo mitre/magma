@@ -1,6 +1,7 @@
 <script setup>
 import { inject, ref, onMounted, onBeforeUnmount, watch } from "vue";
 import * as echarts from "echarts";
+import { useReturn } from "@/utils/freshLists";
 import { storeToRefs } from "pinia";
 
 import { useOperationStore } from "@/stores/operationStore";
@@ -26,9 +27,8 @@ onBeforeUnmount(() => {
   window.removeEventListener("resize", resizeChart);
 });
 
-watch(operationStore.operations, () => {
-  setChartOption();
-});
+watch(() => operationStore.operations, setChartOption);
+useReturn(() => operationStore.getOperations($api));
 
 async function initChart() {
   chart.value = echarts.init(operationChartStatus.value);

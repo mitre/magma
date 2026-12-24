@@ -1,8 +1,9 @@
 <script setup>
 import { storeToRefs } from "pinia";
-import { reactive, ref, inject, onMounted, computed } from "vue";
+import { reactive, ref, inject, computed } from "vue";
 import { useRoute } from "vue-router";
 import { useAbilityStore } from "@/stores/abilityStore";
+import { useFreshLists } from "@/utils/freshLists";
 import { getAbilityPlatforms, getSystemName } from "@/utils/abilityUtil.js";
 import CreateEditAbility from "@/components/abilities/CreateEditAbility.vue";
 
@@ -12,7 +13,7 @@ const route = useRoute();
 const abilityStore = useAbilityStore();
 const { abilities, tactics, techniques, plugins, platforms } = storeToRefs(abilityStore);
 
-let filters = reactive({
+const filters = reactive({
     searchQuery: "",
     tactic: "",
     technique: "",
@@ -34,10 +35,13 @@ const filteredAbilities = computed(() => {
     ));
 });
 
-onMounted(async () => {
-    await abilityStore.getAbilities($api);
-    filters.plugin = route.query.plugin || "";
-});
+// Another page has sent the user here to see the abilities of one plugin
+if (route.query.plugin) {
+    clearFilters();
+    filters.plugin = route.query.plugin;
+}
+
+useFreshLists(() => abilityStore.getAbilities($api));
 
 function clearFilters() {
     Object.keys(filters).forEach((k) => filters[k] = "");

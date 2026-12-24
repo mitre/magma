@@ -1,11 +1,12 @@
 <script setup>
-import { ref, inject, onMounted } from "vue";
+import { computed, ref, inject, watch } from "vue";
 import { storeToRefs } from "pinia";
 
 import { useSourceStore } from "@/stores/sourceStore.js";
 import FactTable from "@/components/sources/FactTable.vue";
 import RelationshipTable from "@/components/sources/RelationshipTable.vue";
 import RuleTable from "@/components/sources/RuleTable.vue";
+import { useFreshLists } from "@/utils/freshLists";
 
 const $api = inject("$api");
 
@@ -15,8 +16,21 @@ const { sources, selectedSource } = storeToRefs(sourceStore);
 let isEditingName = ref(false);
 let newSourceName = ref("");
 
-onMounted(() => {
-  sourceStore.getSources($api);
+const readAgain = useFreshLists(() => sourceStore.getSources($api));
+
+const selectedId = computed({
+  get: () => selectedSource.value.id ?? "",
+  set: (id) => {
+    const source = sources.value.find((known) => known.id === id);
+    if (!source) return;
+    isEditingName.value = false;
+    sourceStore.selectSource(source);
+  },
+});
+
+// Not while somebody types a new name: the form belongs to the source
+watch([sources, isEditingName], () => {
+  if (!isEditingName.value) sourceStore.followList();
 });
 
 function saveSource() {
@@ -28,7 +42,7 @@ function saveSource() {
 async function createSource(duplicate) {
   const newSource = await sourceStore.createSource($api, duplicate);
   // Nothing came back: the server refused it, and the chosen source stays
-  if (newSource) selectedSource.value = newSource;
+  if (newSource) sourceStore.selectSource(newSource);
 }
 
 async function deleteSource() {
@@ -64,9 +78,9 @@ function downloadSource() {
         .is-flex.is-justify-content-center.is-flex-wrap-wrap
             .control.mr-2
                 .select
-                    select.has-text-centered(v-model="selectedSource")
+                    select.has-text-centered(v-model="selectedId" @mouseenter="readAgain()" @focus="readAgain()")
                         option(disabled selected value="") Select a source 
-                        option(v-for="source in sources" :value="source") {{ source.name }}
+                        option(v-for="source in sources" :key="source.id" :value="source.id") {{ source.name }}
             button.button.is-primary.mr-2(type="button" @click="createSource(false)") 
                 span.icon
                     font-awesome-icon(icon="fas fa-plus") 

@@ -1,6 +1,9 @@
 import { defineStore } from "pinia";
 import { describeError } from "@/utils/errorUtil";
 import { findDefault } from "@/utils/objective";
+import { serverList } from "@/utils/serverList";
+
+const objectives = serverList("objectives", ({ id }) => id);
 
 const PROBLEMS = {
     403: "You cannot see this objective.",
@@ -23,8 +26,7 @@ export const useObjectiveStore = defineStore("objectiveStore", {
     actions: {
         async getObjectives($api) {
             try {
-                const response = await $api.get("/api/v2/objectives")
-                this.objectives = response.data
+                await objectives.read(this, () => $api.get("/api/v2/objectives"))
                 this.objectivesError = null
             } catch(error) {
                 console.error("Error fetching objectives", error)
@@ -49,9 +51,7 @@ export const useObjectiveStore = defineStore("objectiveStore", {
             return response.data
         },
         keepObjective(objective) {
-            const index = this.objectives.findIndex(({ id }) => id === objective.id)
-            if (index < 0) this.objectives.push(objective)
-            else this.objectives[index] = objective
+            objectives.keep(this, objective)
         },
     },
 });

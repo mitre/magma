@@ -8,6 +8,7 @@ import DeployModal from '@/components/agents/DeployModal.vue';
 import ConfigModal from '@/components/agents/ConfigModal.vue';
 import DetailsModal from "@/components/agents/DetailsModal.vue";
 import { getAgentStatus } from "@/utils/agentUtil.js";
+import { useFreshLists } from "@/utils/freshLists";
 import { getSystemName } from "@/utils/abilityUtil";
 
 const $api = inject("$api");
@@ -19,12 +20,9 @@ const { modals } = storeToRefs(coreDisplayStore);
 
 let agentRefreshInterval = ref(null);
 
-onMounted(async () => {
-    await agentStore.getAgents($api);
-    await agentStore.getAgentConfig($api);
-    agentRefreshInterval.value = setInterval(async () => {
-        await agentStore.getAgents($api);
-    }, 3000);
+useFreshLists(() => agentStore.getAgents($api));
+onMounted(() => {
+    agentRefreshInterval.value = setInterval(() => agentStore.getAgents($api), 3000);
 });
 
 onBeforeUnmount(() => {
@@ -32,15 +30,15 @@ onBeforeUnmount(() => {
 })
 
 function removeDeadAgents() {
-    agents.value.forEach((agent, index) => {
+    agents.value.forEach((agent) => {
         if (getAgentStatus(agent) === "dead") {
-            agentStore.deleteAgent($api, agent.paw, index);
+            agentStore.deleteAgent($api, agent.paw);
         }
     });
 }
 
 function removeAllAgents() {
-    agents.value.forEach((agent, index) => agentStore.deleteAgent($api, agent.paw, index));
+    agents.value.forEach((agent) => agentStore.deleteAgent($api, agent.paw));
 }
 
 function killAllAgents() {
@@ -103,7 +101,7 @@ table.table.is-striped.is-hoverable.is-fullwidth(v-if="agents.length")
             th last seen
             th
     tbody
-        tr(v-for="(agent, index) in agents" :key="agent.paw" @click="selectedAgent = agent; modals.agents.showDetails = true")
+        tr(v-for="agent in agents" :key="agent.paw" @click="selectedAgent = agent; modals.agents.showDetails = true")
             td {{ agent.paw }}
             td {{ agent.host }}
             td {{ agent.group }}
@@ -117,7 +115,7 @@ table.table.is-striped.is-hoverable.is-fullwidth(v-if="agents.length")
                 span(:class="{ 'has-text-warning': !agent.trusted, 'has-text-success': agent.trusted }") {{ agent.trusted ? 'trusted' : 'untrusted' }}
             td {{ new Date(agent.last_seen).toLocaleString() }}
             td.has-text-centered 
-                button.delete.is-white(@click.stop="agentStore.deleteAgent($api, agent.paw, index)")
+                button.delete.is-white(@click.stop="agentStore.deleteAgent($api, agent.paw)")
 .has-text-centered.content(v-if="!agents.length")
     p No deployed agents
 

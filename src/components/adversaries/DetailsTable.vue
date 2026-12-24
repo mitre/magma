@@ -17,6 +17,7 @@ import StepForm from "@/components/adversaries/StepForm.vue";
 import StepValues from "@/components/adversaries/StepValues.vue";
 import { getSystemIcon, getSystemName } from "@/utils/abilityUtil";
 import { describeError } from "@/utils/errorUtil";
+import { oneAtATime } from "@/utils/freshLists";
 import { objectiveName } from "@/utils/objective";
 import { copyStep, exportProfile, findDependencies, isListedBefore, moveStep, newRow, replaceStep, unknownFields } from "@/utils/profileSteps";
 
@@ -24,7 +25,7 @@ const $api = inject("$api");
 const router = useRouter();
 
 const adversaryStore = useAdversaryStore();
-const { selectedAdversary, selectedAdversaryRows, selectedAdversarySteps, hasUnsavedChanges } = storeToRefs(adversaryStore);
+const { adversaries, selectedAdversary, selectedAdversaryRows, selectedAdversarySteps, hasUnsavedChanges } = storeToRefs(adversaryStore);
 const abilityStore = useAbilityStore();
 const { abilities } = storeToRefs(abilityStore);
 const objectiveStore = useObjectiveStore();
@@ -71,6 +72,13 @@ watch(() => selectedAdversary.value.adversary_id, () => {
 
 // The entries of the list change when an ability is changed, created or deleted
 watch(() => [...abilities.value], () => adversaryStore.updateSelectedAdversaryAbilities());
+
+// Not while somebody has a step in the form or under the mouse: it would no longer be in the profile
+watch([adversaries, selectedStep, dragIndex], () => {
+    if (!selectedStep.value && dragIndex.value === null) adversaryStore.followList();
+});
+
+const readObjectives = oneAtATime(() => objectiveStore.getObjectives($api));
 
 function getExecutorDetail(detail, ability) {
     const executorNameMap = new Map([
@@ -300,7 +308,7 @@ form.mb-4(v-else)
     .is-flex.is-align-items-center
         label.label.mb-0.mr-2(for="profile-objective") Objective
         .select.is-small.objective-select.mr-2
-            select#profile-objective(v-model="selectedAdversary.objective")
+            select#profile-objective(v-model="selectedAdversary.objective" @mouseenter="readObjectives()" @focus="readObjectives()")
                 option(v-for="objective in objectives" :key="objective.id" :value="objective.id") {{ objectiveName(objective) }}
         button.button.mr-2(type="button" aria-label="Edit Objective" v-tooltip="'Edit Objective'" :disabled="!objectives.some(({ id }) => id === selectedAdversary.objective)" @click="router.push({ name: 'objectives', query: { edit: selectedAdversary.objective } })")
             span.icon

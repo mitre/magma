@@ -1,15 +1,16 @@
 <script setup>
-import { ref, inject, onMounted, watch } from "vue";
+import { computed, ref, inject, watch } from "vue";
 import { storeToRefs } from "pinia";
 import { toast } from "bulma-toast";
-import { describeError } from "@/utils/errorUtil";
+import { describeError, showError } from "@/utils/errorUtil";
+import { useFreshLists } from "@/utils/freshLists";
+import { NO_ADVERSARY, useOperationChoices } from "@/utils/operationChoices";
 
 import { useCoreDisplayStore } from "@/stores/coreDisplayStore";
 import { useScheduleStore } from "@/stores/schedulesStore";
 import { useAdversaryStore } from "@/stores/adversaryStore";
 import { useCoreStore } from "@/stores/coreStore";
 import { useAgentStore } from "@/stores/agentStore";
-import { useSourceStore } from "@/stores/sourceStore";
 import { useObjectiveStore } from "@/stores/objectiveStore";
 import ObjectiveSummary from "@/components/objectives/ObjectiveSummary.vue";
 
@@ -23,17 +24,15 @@ const adversaryStore = useAdversaryStore();
 const scheduleStore = useScheduleStore();
 const coreStore = useCoreStore();
 const agentStore = useAgentStore();
-const sourceStore = useSourceStore();
 const objectiveStore = useObjectiveStore();
-const { sources } = storeToRefs(sourceStore);
+const { sources, adversaryId, sourceId, plannerId, adversary, source: selectedSource, chooseDefaults, readChoices, describeMissing } = useOperationChoices($api);
+// A schedule has its own copy of the profile
+const selectedAdversary = computed(() => (adversaryId.value ? adversary.value ?? scheduleStore.currentSchedule?.task.adversary : undefined));
 
 let schedule = ref("");
 let taskName = ref("");
-let selectedAdversary = ref({});
-let selectedSource = ref({});
 let selectedGroup = ref("");
 let selectedObfuscator = ref({ name: "plain-text" });
-let selectedPlanner = ref();
 let isAuto = ref(true);
 let isDefParser = ref(true);
 let isAutoClose = ref(false);
@@ -46,16 +45,6 @@ let validation = ref({
   name: "",
 });
 
-onMounted(async () => {
-  await agentStore.getAgents($api);
-  agentStore.updateAgentGroups();
-  await adversaryStore.getAdversaries($api);
-  await objectiveStore.getObjectives($api);
-  await getSources();
-  await coreStore.getObfuscators($api);
-  await getPlanners();
-});
-
 watch(
   () => modals.value.schedules.showCreate,
   (newValue) => {
@@ -64,6 +53,7 @@ watch(
     }
   }
 );
+useFreshLists(readChoices, () => modals.value.schedules.showCreate);
 
 function resetFields() {
   validation.value.schedule = "";
@@ -73,19 +63,11 @@ function resetFields() {
   if (currentSchedule) {
     schedule.value = currentSchedule.schedule;
     taskName.value = currentSchedule.task.name;
-    selectedAdversary.value =
-      currentSchedule.task.adversary.adversary_id === "ad-hoc"
-        ? ""
-        : currentSchedule.task.adversary;
-    selectedSource.value =
-      sources.value.find(
-        (source) => source.id === currentSchedule.task.source.id
-      ) || null;
+    const { adversary_id } = currentSchedule.task.adversary;
+    adversaryId.value = adversary_id === NO_ADVERSARY ? "" : adversary_id;
+    sourceId.value = currentSchedule.task.source.id;
     selectedGroup.value = currentSchedule.task.group;
-    selectedPlanner.value =
-      coreStore.planners.find(
-        (planner) => planner.id === currentSchedule.task.planner.id
-      ) || null;
+    plannerId.value = currentSchedule.task.planner.id;
     selectedObfuscator.value = { name: currentSchedule.task.obfuscator };
     isAuto.value = Boolean(currentSchedule.task.autonomous);
     isDefParser.value = currentSchedule.task.use_learning_parsers;
@@ -97,11 +79,11 @@ function resetFields() {
   } else {
     schedule.value = "";
     taskName.value = "";
-    selectedAdversary.value = "";
-    selectedSource.value =
-      sources.value.find((source) => source.name === "basic") || null;
+    adversaryId.value = "";
+    sourceId.value = "";
     selectedGroup.value = "";
-    selectedPlanner.value = coreStore.planners[0] || null;
+    plannerId.value = "";
+    chooseDefaults();
     selectedObfuscator.value = { name: "plain-text" };
     isAuto.value = true;
     isDefParser.value = true;
@@ -116,26 +98,6 @@ function resetFields() {
 function closeModal() {
   modals.value.schedules.showCreate = false;
   scheduleStore.selectedScheduleID = "";
-}
-
-async function getSources() {
-  try {
-    await sourceStore.getSources($api);
-    selectedSource.value = sources.value.find(
-      (source) => source.name === "basic"
-    );
-  } catch (error) {
-    console.error("Error getting sources", error);
-  }
-}
-
-async function getPlanners() {
-  try {
-    await coreStore.getPlanners($api);
-    selectedPlanner.value = coreStore.planners[0];
-  } catch (error) {
-    console.error("Error getting planners", error);
-  }
 }
 
 function createNewSchedule() {
@@ -156,8 +118,11 @@ function createNewSchedule() {
   }
   validation.value.name = "";
 
-  if (!selectedAdversary.value.adversary_id) {
-    selectedAdversary.value = { adversary_id: "ad-hoc" };
+  // The server keeps what an old schedule has, see its fields below
+  const missing = scheduleStore.currentSchedule ? "" : describeMissing();
+  if (missing) {
+    showError(missing);
+    return null;
   }
 
   return {
@@ -171,13 +136,9 @@ function createNewSchedule() {
       state: isPause.value ? "paused" : "running",
       visibility: visibility.value,
       obfuscator: selectedObfuscator.value.name,
-      source: { id: JSON.parse(JSON.stringify(selectedSource.value.id)) },
-      planner: { id: JSON.parse(JSON.stringify(selectedPlanner.value.id)) },
-      adversary: {
-        adversary_id: JSON.parse(
-          JSON.stringify(selectedAdversary.value.adversary_id)
-        ),
-      },
+      source: { id: sourceId.value },
+      planner: { id: plannerId.value },
+      adversary: { adversary_id: adversaryId.value || NO_ADVERSARY },
       group: selectedGroup.value,
     },
   };
@@ -277,23 +238,23 @@ async function callApi() {
         .field-body
           .control
             .select
-              select(v-model="selectedAdversary" :disabled="scheduleStore.currentSchedule")
+              select(v-model="adversaryId" :disabled="scheduleStore.currentSchedule")
                 option(selected value="") No Adversary (manual)
-                option(v-for="adversary in adversaryStore.adversaries" :key="adversary.id" :value="adversary") {{ `${adversary.name}` }}
+                option(v-for="adversary in adversaryStore.adversaries" :key="adversary.adversary_id" :value="adversary.adversary_id") {{ `${adversary.name}` }}
       .field.is-horizontal(v-if="objectiveStore.objectives.length")
         .field-label
           label.label Objective
         .field-body
-          ObjectiveSummary(:objectiveId="selectedAdversary.objective" :source="selectedSource || null")
+          ObjectiveSummary(:objectiveId="selectedAdversary?.objective" :source="selectedSource || null")
       .field.is-horizontal
         .field-label.is-normal
           label.label Fact Source
         .field-body
           .control
             .select
-              select(v-model="selectedSource" :disabled="scheduleStore.currentSchedule")
+              select(v-model="sourceId" :disabled="scheduleStore.currentSchedule")
                 option(disabled selected value="") Choose a Fact Source
-                option(v-for="source in sources" :key="source.id" :value="source") {{ `${source.name}` }}
+                option(v-for="source in sources" :key="source.id" :value="source.id") {{ `${source.name}` }}
       .field.is-horizontal
         .field-label.is-normal
           label.label Group
@@ -306,8 +267,8 @@ async function callApi() {
         .field-body
           .control
             .select
-              select(v-model="selectedPlanner" :disabled="scheduleStore.currentSchedule")
-                option(v-for="planner in coreStore.planners" :key="planner.id" :value="planner") {{ `${planner.name}` }}
+              select(v-model="plannerId" :disabled="scheduleStore.currentSchedule")
+                option(v-for="planner in coreStore.planners" :key="planner.id" :value="planner.id") {{ `${planner.name}` }}
       .field.is-horizontal
         .field-label
           label.label Obfuscators

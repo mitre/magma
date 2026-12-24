@@ -1,11 +1,12 @@
 <script setup>
-import { inject, ref, reactive, watch, onMounted } from "vue";
+import { inject, ref, reactive, watch } from "vue";
 import { storeToRefs } from "pinia";
 
 import { useAbilityStore } from "@/stores/abilityStore";
 import { getSystemName } from "@/utils/abilityUtil";
 import CodeEditor from "@/components/core/CodeEditor.vue";
 import AutoSuggest from "@/components/core/AutoSuggest.vue";
+import { readAll, useFreshLists } from "@/utils/freshLists";
 
 const props = defineProps({
   ability: Object,
@@ -31,10 +32,7 @@ let validation = reactive({
   executors: "",
 });
 
-onMounted(async () => {
-  await abilityStore.getAbilities($api);
-  await abilityStore.getPayloads($api);
-});
+useFreshLists(() => readAll(abilityStore.getAbilities($api), abilityStore.getPayloads($api)), () => props.active);
 
 watch(
   () => props.ability,

@@ -1,4 +1,8 @@
 import { defineStore } from "pinia";
+import { serverList } from "@/utils/serverList";
+
+const abilities = serverList("abilities", ({ ability_id }) => ability_id);
+const payloads = serverList("payloads", (name) => name);
 
 export const useAbilityStore = defineStore("abilityStore", {
     state: () => {
@@ -42,8 +46,7 @@ export const useAbilityStore = defineStore("abilityStore", {
     actions: {
         async getAbilities($api) {
             try {
-                const response = await $api.get("/api/v2/abilities");
-                this.abilities = response.data;
+                await abilities.read(this, () => $api.get("/api/v2/abilities"));
                 this.abilitiesError = null;
             } catch(error) {
                 console.error("Error fetching abilities", error);
@@ -54,11 +57,10 @@ export const useAbilityStore = defineStore("abilityStore", {
             try {
                 if (create) {
                     const response = await $api.post(`/api/v2/abilities`, ability);
-                    this.abilities.push(response.data);
+                    abilities.keep(this, response.data);
                 } else {
                     const response = await $api.patch(`/api/v2/abilities/${ability.ability_id}`, ability);
-                    const index = this.abilities.findIndex((a) => a.ability_id === response.data.ability_id);
-                    this.abilities[index] = response.data;
+                    abilities.keep(this, response.data);
                 }
             } catch(error) {
                 console.error("Error saving ability", error);
@@ -67,15 +69,14 @@ export const useAbilityStore = defineStore("abilityStore", {
         async deleteAbility($api, abilityId) {
             try {
                 await $api.delete(`/api/v2/abilities/${abilityId}`);
-                this.abilities.splice(this.abilities.findIndex((ability) => ability.ability_id === abilityId), 1);
+                abilities.drop(this, abilityId);
             } catch(error) {
                 console.error("Error fetching abilities", error);
             }
         },
         async getPayloads($api, sort=false, excludePlugins=false, addPath=false) {
             try {
-                const response = await $api.get("/api/v2/payloads", {params: {sort: sort, exclude_plugins: excludePlugins, add_path: addPath}});
-                this.payloads = response.data;
+                await payloads.read(this, () => $api.get("/api/v2/payloads", {params: {sort: sort, exclude_plugins: excludePlugins, add_path: addPath}}));
             } catch(error) {
                 console.error("Error fetching payloads", error);
             }
@@ -93,13 +94,9 @@ export const useAbilityStore = defineStore("abilityStore", {
                 if (addPath) {
                     name = "data/payloads/" + name;
                 }
-                let index = sort ?
+                const index = sort ?
                     this.payloads.findIndex((payload) => name.localeCompare(payload) < 0) : -1;
-                if (index === -1) {
-                    this.payloads.push(name);
-                } else {
-                    this.payloads.splice(index, 0, name);
-                }
+                payloads.keep(this, name, index === -1 ? undefined : index);
             } catch(error) {
                 console.error("Error uploading payload.", error);
             }
@@ -107,8 +104,8 @@ export const useAbilityStore = defineStore("abilityStore", {
         async deletePayload($api, payloadName, addPath=false) {
             try {
                 await $api.delete(`/api/v2/payloads/${payloadName}`);
-                this.payloads.splice(this.payloads.findIndex((payload) =>
-                    (addPath ? payload.replace(/^data\/payloads\//, '') : payload) === payloadName), 1);
+                payloads.drop(this, this.payloads.find((payload) =>
+                    (addPath ? payload.replace(/^data\/payloads\//, '') : payload) === payloadName));
             } catch(error) {
                 console.error("Error deleting payload.", error);
             }

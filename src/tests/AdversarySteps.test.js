@@ -38,12 +38,13 @@ const profile = {
   atomic_ordering: ["user", folderStep, "gone"],
 };
 
-let $api, store, wrapper;
+let $api, serverProfiles, store, wrapper;
 
 async function mountWithStores(component) {
   const pinia = createTestingPinia({ createSpy: vi.fn, stubActions: false });
+  serverProfiles = [profile];
   $api = {
-    get: vi.fn(async (url) => ({ data: url.endsWith("abilities") ? abilities : [] })),
+    get: vi.fn(async (url) => ({ data: { "/api/v2/abilities": abilities, "/api/v2/adversaries": serverProfiles }[url] ?? [] })),
     post: vi.fn(async (url, data) => ({ status: 200, data: { adversary_id: "new", ...data } })),
     patch: vi.fn(async (url, data) => ({ status: 200, data: { ...profile, ...data } })),
   };
@@ -227,14 +228,15 @@ describe("the steps of a profile", () => {
     expect(window().text()).toContain("/etc");
     await button("Close", window()).trigger("click");
     const changed = { ...folderStep, metadata: { step_id: "a", executor_facts: { linux: [{ trait: "dir.path", value: "/new" }] } } };
-    store.adversaries = [{ ...profile, atomic_ordering: [changed] }];
+    serverProfiles = [{ ...profile, atomic_ordering: [changed] }];
     await choose();
     expect(window().text()).not.toContain("/etc");
     await button("Select 1 Abilities", window()).trigger("click");
     await button("Save").trigger("click");
-    expect(sentSteps()).toHaveLength(4);
-    expect(sentSteps()[3].metadata.executor_facts).toEqual(changed.metadata.executor_facts);
-    expect(sentSteps()[3].metadata.step_id).not.toBe("a");
+    // The profile on the page, in which nobody had changed anything, is the one of now as well
+    expect(sentSteps()).toHaveLength(2);
+    expect(sentSteps()[1].metadata.executor_facts).toEqual(changed.metadata.executor_facts);
+    expect(sentSteps()[1].metadata.step_id).not.toBe("a");
   });
 
   test("an empty name is refused", async () => {

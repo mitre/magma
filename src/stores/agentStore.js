@@ -1,4 +1,8 @@
 import { defineStore } from "pinia";
+import { makeTurns, serverList } from "@/utils/serverList";
+
+const agents = serverList("agents", ({ paw }) => paw);
+const takeConfigTurn = makeTurns();
 
 export const useAgentStore = defineStore("agentStore", {
     state: () => {
@@ -6,37 +10,30 @@ export const useAgentStore = defineStore("agentStore", {
             agents: [],
             agentConfig: {},
             selectedAgent: {},
-            agentGroups: []
         };
+    },
+
+    getters: {
+        agentGroups: (state) => [...new Set(state.agents.map((agent) => agent.group))],
     },
 
     actions: {
         async getAgents($api) {
-            try {
-                const response = await $api.get("/api/v2/agents");
-                // Sort agents so most recently seen is the first index
-                this.agents = response.data.sort((a, b) => new Date(b.last_seen).getTime() - new Date(a.last_seen).getTime());
-            } catch(error) {
-                throw error;
-            }
+            await agents.read(this, () => $api.get("/api/v2/agents"));
+            // Sort agents so most recently seen is the first index
+            this.agents.sort((a, b) => new Date(b.last_seen).getTime() - new Date(a.last_seen).getTime());
         },
         async getAgentConfig($api) {
-            try {
-                const response = await $api.get("/api/v2/config/agents");
-                this.agentConfig = response.data;
-            } catch(error) {
-                throw error;
-            }
+            const isLast = takeConfigTurn();
+            const response = await $api.get("/api/v2/config/agents");
+            if (isLast()) this.agentConfig = response.data;
         },
-        async saveConfig($api) {
-            let reqBody = this.agentConfig;
-            delete reqBody.deployments;
-            try {
-                const response = await $api.patch("/api/v2/config/agents", reqBody);
-                return response.data;
-            } catch(error) {
-                throw error;
-            }
+        // Throws the error of the request, the caller shows it
+        async saveConfig($api, { deployments, ...config }) {
+            const response = await $api.patch("/api/v2/config/agents", config);
+            takeConfigTurn();
+            Object.assign(this.agentConfig, config);
+            return response.data;
         },
         async saveSelectedAgent($api) {
             try {
@@ -47,10 +44,10 @@ export const useAgentStore = defineStore("agentStore", {
                 throw error;
             }
         },
-        async deleteAgent($api, agentPaw, index) {
+        async deleteAgent($api, agentPaw) {
             try {
                 const response = await $api.delete(`/api/v2/agents/${agentPaw}`);
-                this.agents.splice(index, 1);
+                agents.drop(this, agentPaw);
                 return response.data;
             } catch(error) {
                 throw error;
@@ -64,9 +61,5 @@ export const useAgentStore = defineStore("agentStore", {
                 throw error;
             }
         },
-        updateAgentGroups() {
-            if (!this.agents) return;
-            this.agentGroups = [...new Set(this.agents.map((agent) => agent.group))];
-        }
     },
 });
