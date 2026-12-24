@@ -1,6 +1,9 @@
 import { mount, flushPromises } from "@vue/test-utils";
+import { h, ref } from "vue";
 import { createPinia, setActivePinia } from "pinia";
 import OutputModal from "../components/operations/OutputModal.vue";
+import OutputPopup from "../components/operations/OutputPopup.vue";
+import { useCoreDisplayStore } from "../stores/coreDisplayStore";
 
 const encode = (stdout) =>
   Buffer.from(JSON.stringify({ stdout, stderr: "" })).toString("base64");
@@ -25,10 +28,10 @@ function controlledApi() {
   return { api, pending };
 }
 
-function mountModal(api, firstLink) {
+function mountModal(api, firstLink, component = OutputModal) {
   const pinia = createPinia();
   setActivePinia(pinia);
-  return mount(OutputModal, {
+  return mount(component, {
     props: { link: firstLink },
     global: { plugins: [pinia], provide: { $api: api } },
   });
@@ -128,4 +131,85 @@ test("a late failure for a previous link does not change the open link's text", 
   pending.whoami.fail();
   await flushPromises();
   expect(emptyTexts(wrapper)).toEqual(["Loading…", "Loading…"]);
+});
+
+// The window as the operations page uses it: opening a link sets the link and
+// shows the window together, and closing it leaves the window mounted.
+function mountPage(api) {
+  const pinia = createPinia();
+  setActivePinia(pinia);
+  const modals = useCoreDisplayStore().modals;
+  const selected = ref(null);
+  const wrapper = mount(
+    {
+      render: () => selected.value && h(OutputModal, { link: selected.value }),
+    },
+    { global: { plugins: [pinia], provide: { $api: api } } }
+  );
+  return {
+    wrapper,
+    open: async (nextLink) => {
+      selected.value = nextLink;
+      modals.operations.showOutput = true;
+      await flushPromises();
+    },
+    close: async () => {
+      modals.operations.showOutput = false;
+      await flushPromises();
+    },
+  };
+}
+
+const requestedLinks = (api) =>
+  api.get.mock.calls.map(([url]) => url.match(/links\/([^/]+)\/result/)[1]);
+
+test("opening the same link again after a failed load asks again", async () => {
+  const { api, pending } = controlledApi();
+  const { wrapper, open, close } = mountPage(api);
+  const whoami = link("whoami");
+  await open(whoami);
+  pending.whoami.fail();
+  await close();
+
+  await open(whoami);
+  expect(requestedLinks(api)).toEqual(["whoami", "whoami"]);
+  expect(emptyTexts(wrapper)).toEqual(["Loading…", "Loading…"]);
+
+  pending.whoami.reply("zain");
+  await flushPromises();
+  expect(shownOutput(wrapper)).toBe("zain");
+
+  await close();
+  await open(whoami);
+  expect(requestedLinks(api)).toEqual(["whoami", "whoami"]);
+});
+
+test("opening another link after a failed load asks once, for the new link only", async () => {
+  const { api, pending } = controlledApi();
+  const { open, close } = mountPage(api);
+  await open(link("whoami"));
+  pending.whoami.fail();
+  await close();
+
+  await open(link("ipconfig"));
+  expect(requestedLinks(api)).toEqual(["whoami", "ipconfig"]);
+});
+
+test("the popup says when output could not be loaded, and asks again when it opens again", async () => {
+  const { api, pending } = controlledApi();
+  const wrapper = mountModal(api, link("whoami"), OutputPopup);
+  pending.whoami.fail();
+  await flushPromises();
+  expect(emptyTexts(wrapper)).toEqual([
+    "Could not be loaded",
+    "Could not be loaded",
+  ]);
+
+  wrapper.vm.retryIfFailed();
+  pending.whoami.reply("zain");
+  await flushPromises();
+  expect(shownOutput(wrapper)).toBe("zain");
+
+  wrapper.vm.retryIfFailed();
+  expect(requestedLinks(api)).toEqual(["whoami", "whoami"]);
 });

@@ -1,9 +1,8 @@
 <script setup>
-import { inject, computed, watch, ref, onMounted } from "vue";
+import { computed, watch, onMounted } from "vue";
 import { storeToRefs } from "pinia";
 
-import { useOperationStore } from "../../stores/operationStore";
-import { b64DecodeUnicode } from "@/utils/utils";
+import { useLinkOutput } from "@/utils/linkOutput";
 import { useCoreDisplayStore } from "../../stores/coreDisplayStore";
 const coreDisplayStore = useCoreDisplayStore();
 const { modals } = storeToRefs(coreDisplayStore);
@@ -12,59 +11,29 @@ const props = defineProps({
   link: Object,
 });
 
-const $api = inject("$api");
-
-const operationStore = useOperationStore();
-
 const facts = computed(() => props.link.facts);
 
-let stdout = ref("");
-let stderr = ref("");
-// "loading" or "failed" while there is no result to show, otherwise empty.
-let loadState = ref("");
-
-const emptyText = computed(() => {
-  if (loadState.value === "loading") return "Loading…";
-  if (loadState.value === "failed") return "Could not be loaded";
-  return "Nothing to show";
-});
+const { stdout, stderr, emptyText, getLinkOutput, retryIfFailed } =
+  useLinkOutput(() => props.link);
 
 watch(
   () => props.link,
   () => getLinkOutput()
 );
 
+// Opening the same link again after a failed load tries again. "post" runs this
+// after the link has changed, so opening another link only asks for that one.
+watch(
+  () => modals.value.operations.showOutput,
+  (isOpen) => {
+    if (isOpen) retryIfFailed();
+  },
+  { flush: "post" }
+);
+
 onMounted(() => {
   getLinkOutput();
 });
-
-async function getLinkOutput() {
-  // The modal is reused for every link: clear the previous link's output so it
-  // is never shown under this one while the result loads or if loading fails.
-  stdout.value = "";
-  stderr.value = "";
-  loadState.value = "";
-  const linkId = props.link.id;
-  if (props.link.output !== "True") return;
-  loadState.value = "loading";
-  try {
-    const response = await $api.get(
-      `/api/v2/operations/${operationStore.selectedOperationID}/links/${linkId}/result`
-    );
-    // Ignore a reply that arrives after another link was opened.
-    if (props.link.id !== linkId) return;
-    const result = JSON.parse(b64DecodeUnicode(response.data.result));
-    stdout.value = result.stdout;
-    stderr.value = result.stderr;
-    loadState.value = "";
-  } catch (error) {
-    console.error("Error getting link results", error);
-    // Ignore a failure for another link, or one that arrives after the result.
-    if (props.link.id === linkId && loadState.value === "loading") {
-      loadState.value = "failed";
-    }
-  }
-}
 </script>
 
 <template lang="pug">

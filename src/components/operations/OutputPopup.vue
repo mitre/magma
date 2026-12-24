@@ -1,39 +1,22 @@
 <script setup>
-import { inject, computed, watch, ref, onMounted } from "vue";
+import { computed, onMounted } from "vue";
 
-import { useOperationStore } from '../../stores/operationStore';
-import { b64DecodeUnicode } from "@/utils/utils";
+import { useLinkOutput } from "@/utils/linkOutput";
 
 const props = defineProps({
     link: Object
 });
 
-const $api = inject("$api");
-
-const operationStore = useOperationStore();
-
 const facts = computed(() => props.link.facts);
 
-let stdout = ref("");
-let stderr = ref("");
-
-watch(props.link, getLinkOutput);
+const { stdout, stderr, emptyText, getLinkOutput, retryIfFailed } = useLinkOutput(() => props.link);
 
 onMounted(() => {
     getLinkOutput();
 });
 
-async function getLinkOutput() {
-    if (props.link.output !== "True") return;
-    try {
-        const response = await $api.get(`/api/v2/operations/${operationStore.selectedOperationID}/links/${props.link.id}/result`);
-        const result = JSON.parse(b64DecodeUnicode(response.data.result));
-        stdout.value = result.stdout;
-        stderr.value = result.stderr;
-    } catch (error) {
-        console.error("Error getting link results", error);
-    }
-}
+// The table calls this each time the popup opens.
+defineExpose({ retryIfFailed });
 </script>
 
 <template lang="pug">
@@ -55,11 +38,11 @@ span.is-family-monospace.is-size-7(v-else) No facts collected
 label.label.mt-2 Standard Output
 .box.p-0(v-if="stdout")
     pre.m-0.pt-2.pb-2 {{ stdout }}
-span.is-family-monospace.is-size-7(v-else) Nothing to show
+span.is-family-monospace.is-size-7(v-else) {{ emptyText }}
 
 label.label.mt-2 Standard Error
 template
 .box.p-0(v-if="stderr")
     pre.m-0.pt-2.pb-2 {{ stderr }}
-span.is-family-monospace.is-size-7(v-else) Nothing to show
+span.is-family-monospace.is-size-7(v-else) {{ emptyText }}
 </template>
