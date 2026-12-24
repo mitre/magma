@@ -13,7 +13,8 @@ const sources = import.meta.glob(["../**/*.{vue,js}", "!../plugins/**", "!./**",
 const templates = Object.entries(sources).filter(([file]) => file.endsWith(".vue")).map(([file, source]) => [file, parse(source).descriptor.template?.content ?? ""]);
 
 test("every mail address is one of the project", () => {
-  const addresses = Object.entries({ ...sources, "index.html": html }).flatMap(([file, text]) => [...text.matchAll(/[\w.+-]+@([\w-]+(\.[\w-]+)+)/g)].map(([address, place]) => ({ file, address, place })));
+  // An address ends in letters. "canvas-confetti@1.9.2" is a package.
+  const addresses = Object.entries({ ...sources, "index.html": html }).flatMap(([file, text]) => [...text.matchAll(/[\w.+-]+@([\w-]+(\.[\w-]+)*\.[a-z]{2,})\b/gi)].map(([address, place]) => ({ file, address, place })));
   expect(addresses.filter(({ place }) => place !== PROJECT)).toEqual([]);
   // As many as today. Lower it only with a reason.
   expect(addresses.length).toBeGreaterThanOrEqual(1);
