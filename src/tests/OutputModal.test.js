@@ -195,6 +195,19 @@ test("opening another link after a failed load asks once, for the new link only"
   expect(requestedLinks(api)).toEqual(["whoami", "ipconfig"]);
 });
 
+test("opening the same link again after the list was refreshed keeps its output", async () => {
+  const { api, pending } = controlledApi();
+  const { wrapper, open, close } = mountPage(api);
+  await open(link("whoami"));
+  pending.whoami.reply("zain");
+  await close();
+
+  // A refresh replaces every link with a new object that has the same id.
+  await open(link("whoami"));
+  expect(shownOutput(wrapper)).toBe("zain");
+  expect(requestedLinks(api)).toEqual(["whoami"]);
+});
+
 test("the popup says when output could not be loaded, and asks again when it opens again", async () => {
   const { api, pending } = controlledApi();
   const wrapper = mountModal(api, link("whoami"), OutputPopup);
