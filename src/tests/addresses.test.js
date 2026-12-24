@@ -9,15 +9,21 @@ import operationAnswer from "./fixtures/operationAnswer.json";
 import stepsAnswer from "./fixtures/stepsAnswer.json";
 
 // Type: an id or a name with a sign such as "/", "?" or "#" changes the address that it is put into. The test finds the
-// addresses of the results, the objectives and the plugin menu in their sources.
-const sources = import.meta.glob(["../components/{core,objectives,operations/results}/*.vue", "../stores/objectiveStore.js", "../utils/*.js"], { query: "?raw", import: "default", eager: true });
-const addresses = Object.values(sources).flatMap((source) => [...source.matchAll(/`\/[^`]*\$\{[^`]*`/g)].map(([address]) => address));
+// addresses of the pages in their sources.
+const sources = import.meta.glob(["../**/*.{vue,js}", "!../plugins/**", "!./**"], { query: "?raw", import: "default", eager: true });
+const addresses = Object.entries(sources).flatMap(([file, source]) => [...source.matchAll(/`\/[^`]*\$\{[^`]*`/g)].map(([address]) => ({ file, address })));
+
+// These are older than this test. An entry has to go when its file is repaired.
+const older = [
+  "../components/agents/DeployModal.vue", "../stores/abilityStore.js", "../stores/adversaryStore.js", "../stores/agentStore.js", "../stores/coreStore.js",
+  "../stores/operationStore.js", "../stores/schedulesStore.js", "../stores/sourceStore.js", "../views/FactSourcesView.vue",
+];
 
 test("a value in an address stays one part of it", () => {
   // As many as today. Lower it only with a reason.
-  expect(addresses.length).toBeGreaterThanOrEqual(6);
-  const values = addresses.flatMap((address) => [...address.matchAll(/\$\{([^}]*)\}/g)].map(([, value]) => value));
-  expect(values.filter((value) => !value.startsWith("encodeURIComponent("))).toEqual([]);
+  expect(addresses.length).toBeGreaterThanOrEqual(36);
+  const wrong = addresses.filter(({ address }) => [...address.matchAll(/\$\{([^}]*)\}/g)].some(([, value]) => !value.startsWith("encodeURIComponent(")));
+  expect([...new Set(wrong.map(({ file }) => file))].sort()).toEqual(older);
 });
 
 const NAMES = ["a/b", "../b", "a?b=c", "a#b", "a %2F b", "é ü"];

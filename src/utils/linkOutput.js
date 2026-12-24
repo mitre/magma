@@ -31,7 +31,7 @@ export function useLinkOutput(getLink) {
     loadState.value = "loading";
     try {
       const response = await $api.get(
-        `/api/v2/operations/${operationStore.selectedOperationID}/links/${linkId}/result`
+        `/api/v2/operations/${encodeURIComponent(operationStore.selectedOperationID)}/links/${encodeURIComponent(linkId)}/result`
       );
       // Ignore a reply that arrives after another link was opened.
       if (getLink().id !== linkId) return;

@@ -4,12 +4,8 @@ import { storeToRefs } from "pinia";
 
 import { useLinkOutput } from "@/utils/linkOutput";
 import { useCoreDisplayStore } from "../../stores/coreDisplayStore";
-import { useDialog } from "@/utils/dialog";
 const coreDisplayStore = useCoreDisplayStore();
 const { modals } = storeToRefs(coreDisplayStore);
-
-const card = ref(null);
-useDialog(card, () => modals.value.operations.showOutput, () => { modals.value.operations.showOutput = false; });
 
 const props = defineProps({
   link: Object,
@@ -45,9 +41,9 @@ onMounted(() => {
 <template lang="pug">
 .modal(:class="{ 'is-active': modals.operations.showOutput }")
     .modal-background(@click="modals.operations.showOutput = false")
-    .modal-card(ref="card" role="dialog" aria-modal="true" aria-labelledby="link-output-title")
+    .modal-card
         header.modal-card-head
-            p#link-output-title.modal-card-title Link Output
+            p.modal-card-title Link Output
         .modal-card-body
           label.label Facts
           .box.p-0(v-if="facts.length")

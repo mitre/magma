@@ -64,7 +64,7 @@ async function loadComp() {
   if (!requestedPluginLoader) {
     try {
       // The page comes from this server, for a plugin that is installed there, so it may bring its own markup
-      const res = await $api.get(`/plugin/${props.pluginName}/gui`);
+      const res = await $api.get(`/plugin/${encodeURIComponent(props.pluginName)}/gui`);
       const html = res.data;
       const newElement = document.createElement("div");
       newElement.innerHTML = html;
