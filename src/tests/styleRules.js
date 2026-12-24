@@ -17,9 +17,11 @@ const flatten = (list) => [...list].flatMap((rule) => (rule.media && rule.cssRul
 // The more ids, classes and elements a selector names, the stronger it is
 const strengthOf = (selector) => [/#/g, /[.[]|(?<!:):(?!:|not|is|has)/g, /(?<![\w.#:[="-])[a-z]/g].reduce((sum, kind) => sum * 100 + (selector.match(kind) ?? []).length, 0);
 
-// One for each selector: { selector, read }. read("margin-left") is the value, or "". The last one that fits an element wins.
-export const rules = flatten(sheet.sheet.cssRules).filter(({ selectorText }) => selectorText).flatMap(({ selectorText, style }) => (
-  selectorText.split(/,(?![^(]*\))/).map((selector) => ({ selector: selector.trim(), read: (name) => style.getPropertyValue(name).trim() }))
+// One for each selector: { selector, read, media }. read("margin-left") is the value, or "". The last one that fits an element wins.
+export const rules = flatten(sheet.sheet.cssRules).filter(({ selectorText }) => selectorText).flatMap(({ selectorText, style, parentRule }) => (
+  selectorText.split(/,(?![^(]*\))/).map((selector) => ({
+    selector: selector.trim(), read: (name) => style.getPropertyValue(name).trim(), media: parentRule?.media?.mediaText ?? "",
+  }))
 )).map((rule) => ({ ...rule, strength: strengthOf(rule.selector) })).sort((one, other) => one.strength - other.strength);
 sheet.remove();
 

@@ -120,7 +120,7 @@ ul {
 li:first-child {
   margin-top: 0.5rem;
 }
-li span {
+li {
   white-space: nowrap;
 }
 </style>

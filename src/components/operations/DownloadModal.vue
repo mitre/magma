@@ -37,13 +37,16 @@ async function downloadOperation() {
                     label.label.checkbox
                         input(type="checkbox" v-model="isAgentOutput")
                         span.ml-2 Include agent output 
-                .field.is-horizontal
-                    input.is-checkradio(:checked="reportType == 0 ? true : false" type="radio" id="full" @click="reportType = 0")
-                    label.label.ml-3.mt-1(for="full") Full Report
-                    input.is-checkradio.ml-3(:checked="reportType == 1 ? true : false" type="radio" id="event" @click="reportType = 1")
-                    label.label.ml-3.mt-1(for="event") Event Logs
-                    input.is-checkradio.ml-3(:checked="reportType == 2 ? true : false" type="radio" id="csv" @click="reportType = 2")
-                    label.label.ml-3.mt-1(for="csv") CSV
+                .field.is-flex.is-flex-wrap-wrap
+                    label.label.mr-4
+                        input(:checked="reportType == 0 ? true : false" type="radio" @click="reportType = 0")
+                        span.ml-2 Full Report
+                    label.label.mr-4
+                        input(:checked="reportType == 1 ? true : false" type="radio" @click="reportType = 1")
+                        span.ml-2 Event Logs
+                    label.label.mr-4
+                        input(:checked="reportType == 2 ? true : false" type="radio" @click="reportType = 2")
+                        span.ml-2 CSV
         footer.modal-card-foot.has-text-right
             button.button(@click="modals.operations.showDownload = false") Cancel 
             button.button.is-primary(@click="downloadOperation()") 

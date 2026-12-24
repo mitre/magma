@@ -1,6 +1,6 @@
 import { vi } from "vitest";
 
-import { explore, prepare, views } from "./explore";
+import { explore, fileOf, prepare, views } from "./explore";
 import { describeElement, rules } from "./styleRules";
 
 // Parts that stand side by side go to the next line in a small window. There they start where the first line starts. So the
@@ -28,21 +28,53 @@ const older = {
   OperationsView: ["span.icon-text > span.icon.has-text-warning"],
 };
 
+// A box to tick or a radio button, and its words, stand on one line. The words go below it when they are a block or may not be
+// broken, unless something around both keeps them together.
+const CHOICES = "input[type=radio], input[type=checkbox]";
+const small = placed.filter(({ media }) => !/min-width/.test(media));
+const readStyle = (element, name) => small.findLast(({ selector, read }) => read(name) && element.matches(selector))?.read(name);
+const isUnbroken = (element) => Boolean(element) && /^(nowrap|pre)$/.test(readStyle(element, "white-space") ?? (isUnbroken(element.parentElement) ? "nowrap" : ""));
+function isBeside(words) {
+  const box = words.parentElement;
+  if (/flex/.test(readStyle(box, "display"))) return !box.matches(wrapping.join(",")) && !/column/.test(readStyle(box, "flex-direction"));
+  return (readStyle(words, "display") ?? getComputedStyle(words).display) !== "block" && (!isUnbroken(words) || isUnbroken(box));
+}
+
+// These are older than this test, too. Their rows are flexible in a wide window only.
+const olderWords = ["Auto close operation", "Keep open forever", "Pause on start", "Run immediately"];
+const olderChoices = {
+  OperationsView: olderWords.map((words) => `CreateModal: ${words}`),
+  SchedulesView: olderWords.map((words) => `CreateScheduleModal: ${words}`),
+};
+
+const nameOf = (file) => file.match(/(\w+)\.vue$/)[1];
 const found = new Set();
+const foundChoices = new Set();
 test.each(Object.keys(views))("%s starts every line at the same place", async (file) => {
   const wrong = new Set();
+  const wrongChoices = new Set();
   await explore(views[file], () => {
     for (const box of document.body.querySelectorAll(wrapping.join(","))) {
       const [, ...parts] = [...box.children].filter(isPlaced);
       if (parts.length) found.add(describeElement(box));
       parts.filter((part) => part.matches(indented.join(","))).forEach((part) => wrong.add(`${describeElement(box)} > ${describeElement(part)}`));
     }
+    for (const choice of document.body.querySelectorAll(CHOICES)) {
+      const words = choice.nextElementSibling;
+      // A switch is drawn beside its words, and its box is out of the line
+      if (!words?.textContent.trim() || readStyle(choice, "position") === "absolute") continue;
+      const name = `${nameOf(fileOf(choice) ?? file)}: ${words.textContent.trim()}`;
+      foundChoices.add(name);
+      if (!isBeside(words)) wrongChoices.add(name);
+    }
   });
-  expect([...wrong].sort()).toEqual(older[file.match(/(\w+)\.vue$/)[1]] ?? []);
+  expect([...wrong].sort()).toEqual(older[nameOf(file)] ?? []);
+  expect([...wrongChoices].sort(), "words below their box").toEqual(olderChoices[nameOf(file)] ?? []);
 }, 300000);
 
 test("the parts were found", () => {
   // As many as today. Lower it only with a reason.
   expect(found.size).toBeGreaterThanOrEqual(27);
   expect([...found]).toContain("fieldset.mark");
+  expect(foundChoices.size).toBeGreaterThanOrEqual(41);
 });
