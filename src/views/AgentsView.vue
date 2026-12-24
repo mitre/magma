@@ -7,7 +7,8 @@ import { useCoreDisplayStore } from "@/stores/coreDisplayStore";
 import DeployModal from '@/components/agents/DeployModal.vue';
 import ConfigModal from '@/components/agents/ConfigModal.vue';
 import DetailsModal from "@/components/agents/DetailsModal.vue";
-import { getAgentStatus } from "@/utils/agentUtil.js";
+import { useAuthStore } from "@/stores/authStore";
+import { explainTeam, getAgentStatus } from "@/utils/agentUtil.js";
 import { useFreshLists } from "@/utils/freshLists";
 import { getSystemName } from "@/utils/abilityUtil";
 
@@ -17,6 +18,7 @@ const agentStore = useAgentStore();
 const { agents, selectedAgent } = storeToRefs(agentStore);
 const coreDisplayStore = useCoreDisplayStore();
 const { modals } = storeToRefs(coreDisplayStore);
+const authStore = useAuthStore();
 
 let agentRefreshInterval = ref(null);
 
@@ -118,6 +120,7 @@ table.table.is-striped.is-hoverable.is-fullwidth(v-if="agents.length")
                 button.delete.is-white(@click.stop="agentStore.deleteAgent($api, agent.paw)")
 .has-text-centered.content(v-if="!agents.length")
     p No deployed agents
+p.has-text-centered(v-if="explainTeam(authStore.group)") {{ explainTeam(authStore.group) }}
 
 //- Modals
 DeployModal

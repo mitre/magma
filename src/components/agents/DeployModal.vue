@@ -2,7 +2,9 @@
 import { computed, ref, inject } from "vue";
 import { useAgentStore } from '../../stores/agentStore';
 import { useAbilityStore } from '../../stores/abilityStore';
+import { useAuthStore } from "../../stores/authStore";
 import { useCoreDisplayStore } from "../../stores/coreDisplayStore";
+import { explainTeam } from "@/utils/agentUtil";
 import { readAll, useFreshLists } from "@/utils/freshLists";
 import { getSystemName } from "@/utils/abilityUtil";
 import { storeToRefs } from "pinia";
@@ -16,6 +18,8 @@ const abilityStore = useAbilityStore();
 const { abilities } = storeToRefs(abilityStore);
 const coreDisplayStore = useCoreDisplayStore();
 const { modals } = storeToRefs(coreDisplayStore);
+
+const authStore = useAuthStore();
 
 const deployableAbilities = computed(() => (
     (agentConfig.value.deployments ?? []).map((id) => abilities.value.find(({ ability_id }) => ability_id === id)).filter(Boolean)
@@ -99,6 +103,7 @@ function copyCommandToClipboard(command) {
         header.modal-card-head 
             p.modal-card-title Deploy an agent 
         .modal-card-body 
+            p.mb-4(v-if="explainTeam(authStore.group)") {{ explainTeam(authStore.group) }}
             form.has-text-centered
                 .field
                     label.label Agent 

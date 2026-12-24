@@ -16,6 +16,7 @@ import SchedulesView from "../views/SchedulesView.vue";
 import SettingsView from "../views/SettingsView.vue";
 import { useAbilityStore } from "../stores/abilityStore";
 import { useAdversaryStore } from "../stores/adversaryStore";
+import { useAuthStore } from "../stores/authStore";
 import { useOperationStore } from "../stores/operationStore";
 
 const messages = [];
@@ -368,4 +369,14 @@ test("deleting an ability that the list no longer has takes no other one away", 
   await open(AbilitiesView);
   await useAbilityStore().deleteAbility({ delete: send("delete") }, "gone");
   expect(useAbilityStore().abilities.map(({ ability_id }) => ability_id)).toEqual(["a-1", "a-2"]);
+});
+
+test.each([["BLUE", true], ["RED", false]])("somebody of the team %s reads why agents can be missing: %s", async (team, isExplained) => {
+  server.agents = [];
+  await open(AgentsView, () => { useAuthStore().group = team; });
+  const explains = (element) => element.textContent.includes('was started with the group "blue"');
+  expect(explains(document.body)).toBe(isExplained);
+  expect(document.body.textContent).toContain("No deployed agents");
+  await click(find("Deploy an agent"));
+  expect(explains(shown())).toBe(isExplained);
 });
