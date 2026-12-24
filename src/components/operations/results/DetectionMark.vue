@@ -56,15 +56,16 @@ fieldset(ref="root")
 fieldset {
   display: flex;
   flex-wrap: wrap;
+  gap: 0 1rem;
   min-width: 0;
 }
 label {
   cursor: pointer;
 }
 /* No gap for the words that are not there */
-label ~ label,
-.saving:not(:empty) {
-  margin-left: 1rem;
+.saving:empty,
+.error:empty {
+  position: absolute;
 }
 .saving {
   color: var(--dim);
@@ -76,9 +77,6 @@ label ~ label,
   }
   .saving {
     order: -1;
-  }
-  .saving:not(:empty) {
-    margin: 0 1rem 0 0;
   }
 }
 .error {
