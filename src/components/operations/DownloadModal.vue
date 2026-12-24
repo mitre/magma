@@ -3,12 +3,16 @@ import { inject, ref } from "vue";
 import { storeToRefs } from "pinia";
 import { useCoreDisplayStore } from "../../stores/coreDisplayStore";
 import { useOperationStore } from "../../stores/operationStore";
+import { useDialog } from "@/utils/dialog";
 const $api = inject("$api");
 const coreDisplayStore = useCoreDisplayStore();
 const { modals } = storeToRefs(coreDisplayStore);
 const operationStore = useOperationStore();
 let reportType = ref(1);
 let isAgentOutput = ref(false);
+
+const card = ref(null);
+useDialog(card, () => modals.value.operations.showDownload, () => { modals.value.operations.showDownload = false; });
 
 async function downloadOperation() {
   await operationStore.downloadOperationInfo(
@@ -24,9 +28,9 @@ async function downloadOperation() {
 <template lang="pug">
 .modal(:class="{ 'is-active': modals.operations.showDownload }")
     .modal-background(@click="modals.operations.showDownload = false")
-    .modal-card
+    .modal-card(ref="card" role="dialog" aria-modal="true" aria-labelledby="download-report-title")
         header.modal-card-head 
-            p.modal-card-title Operation Reports
+            p#download-report-title.modal-card-title Operation Reports
         .modal-card-body
             form(@submit.prevent)
                 .field.is-horizontal 

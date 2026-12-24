@@ -1,11 +1,12 @@
 <script setup>
-import { inject, reactive } from "vue";
+import { inject, reactive, ref } from "vue";
 import { useAgentStore } from "../../stores/agentStore";
 import { useCoreDisplayStore } from "../../stores/coreDisplayStore";
 import { storeToRefs } from "pinia";
 import { tryChange, useOnce } from "@/utils/saving";
 import { getAgentStatus } from "@/utils/agentUtil.js";
 import { getSystemName } from "@/utils/abilityUtil";
+import { useDialog } from "@/utils/dialog";
 
 const $api = inject("$api");
 const { changeOnce } = useOnce();
@@ -14,6 +15,9 @@ const agentStore = useAgentStore();
 const { selectedAgent } = storeToRefs(agentStore);
 const coreDisplayStore = useCoreDisplayStore();
 const { modals } = storeToRefs(coreDisplayStore);
+
+const card = ref(null);
+useDialog(card, () => modals.value.agents.showDetails, () => { modals.value.agents.showDetails = false; });
 
 let validation = reactive({
     group: "",
@@ -64,9 +68,9 @@ async function killAgent() {
 <template lang="pug">
 .modal(:class="{ 'is-active': modals.agents.showDetails }")
     .modal-background(@click="modals.agents.showDetails = false")
-    .modal-card 
+    .modal-card(ref="card" role="dialog" aria-modal="true" aria-labelledby="agent-details-title")
         header.modal-card-head 
-            p.modal-card-title Agent Details
+            p#agent-details-title.modal-card-title Agent Details
         .modal-card-body 
             p.has-text-weight-bold.has-text-centered.mb-3 Settings 
             table

@@ -6,6 +6,7 @@ import { storeToRefs } from "pinia";
 import { tryChange, useOnce } from "@/utils/saving";
 import { getAgentStatus } from "@/utils/agentUtil.js";
 import { getSystemName } from "@/utils/abilityUtil";
+import { useDialog } from "@/utils/dialog";
 
 const $api = inject("$api");
 const { changeOnce } = useOnce();
@@ -22,6 +23,9 @@ let validation = reactive({
 });
 let showDetails = ref(false);
 let showActions = ref(false);
+
+const card = ref(null);
+useDialog(card, () => modals.value.operations.showAgentDetails, () => { modals.value.operations.showAgentDetails = false; });
 
 function saveAgent() {
   // Validate group
@@ -75,9 +79,9 @@ async function killAgent() {
 <template lang="pug">
 .modal(:class="{ 'is-active': modals.operations.showAgentDetails }")
     .modal-background(@click="modals.operations.showAgentDetails = false")
-    .modal-card 
+    .modal-card(ref="card" role="dialog" aria-modal="true" aria-labelledby="operation-agent-details-title")
         header.modal-card-head 
-            p.modal-card-title Agent Details
+            p#operation-agent-details-title.modal-card-title Agent Details
         .modal-card-body 
             p.has-text-weight-bold.has-text-centered.mb-3 Settings 
             table

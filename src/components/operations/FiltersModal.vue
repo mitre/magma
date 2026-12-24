@@ -1,11 +1,15 @@
 <script setup>
-import { inject, reactive, onMounted } from "vue";
+import { inject, reactive, ref, onMounted } from "vue";
 import { storeToRefs } from "pinia";
 import { useCoreDisplayStore } from "../../stores/coreDisplayStore";
 import { LINK_STATUSES } from "@/utils/operationUtil.js";
+import { useDialog } from "@/utils/dialog";
 const $api = inject("$api");
 const coreDisplayStore = useCoreDisplayStore();
 const { modals } = storeToRefs(coreDisplayStore);
+
+const card = ref(null);
+useDialog(card, () => modals.value.operations.showFilters, () => { modals.value.operations.showFilters = false; });
 
 const { filters, possibleFilters } = defineProps({
   filters: Object,
@@ -67,9 +71,9 @@ const clearFilters = () => {
 <template lang="pug">
 .modal(:class="{ 'is-active': modals.operations.showFilters }")
     .modal-background(@click="modals.operations.showFilters = false")
-    .modal-card
+    .modal-card(ref="card" role="dialog" aria-modal="true" aria-labelledby="filter-operation-title")
         header.modal-card-head
-            p.modal-card-title Filter Operation
+            p#filter-operation-title.modal-card-title Filter Operation
         .modal-card-body
           div.is-flex.is-flex-direction-row#filter-container
             ul Statuses

@@ -10,7 +10,12 @@ import { explore, fileOf, prepare, views } from "./explore";
 vi.mock("bulma-toast", () => ({ toast: () => {} }));
 beforeAll(prepare);
 
-const nameOf = (file) => file.match(/(\w+)\.vue$/)[1];
+// Two parts can have the same name. Then their folders tell them apart.
+const parts = Object.keys(import.meta.glob("../**/*.vue"));
+const nameOf = (file) => {
+  const [folder, name] = file.replace(".vue", "").split("/").slice(-2);
+  return parts.filter((part) => part.endsWith(`/${name}.vue`)).length > 1 ? `${folder}/${name}` : name;
+};
 const partOf = (element, file) => nameOf(fileOf(element) ?? file);
 const refuse = (method) => (method === "GET" ? undefined : new Error("refused"));
 const findWindows = () => [...document.body.querySelectorAll(".modal.is-active")];
@@ -26,9 +31,8 @@ const NO_ESCAPE = "stays open on Escape";
 const NO_RETURN = "does not give the keyboard back";
 // These windows are older than this test. An entry has to go when its window is repaired: useDialog() in dialog.js does most of it.
 const olderWindows = [
-  "AbilitySelection", "AddPotentialLinkModal", "AgentDetailsModal", "ConfigModal", "CreateEditAbility", "CreateModal", "CreateScheduleModal",
-  "DeleteAdversaryConfirmationModal", "DeleteModal", "DeleteScheduleModal", "DeployModal", "DetailsModal", "DownloadModal", "FiltersModal",
-  "OutputModal", "UploadModal",
+  "AbilitySelection", "AddPotentialLinkModal", "ConfigModal", "CreateEditAbility", "CreateModal", "CreateScheduleModal", "DeployModal",
+  "operations/DetailsModal",
 ];
 const known = Object.fromEntries(olderWindows.map((name) => [name, [NO_WINDOW, NO_NAME, NO_FOCUS, NO_ESCAPE]]));
 
@@ -86,11 +90,12 @@ const older = {
     "AgentsView: button.delete", "CodeEditor: textarea.prism-editor__textarea", "CreateEditAbility: button.delete-btn",
     "CreateEditAbility: input", "CreateEditAbility: select", "CreateEditAbility: select.select",
     "CreateEditAbility: textarea.textarea", "CreateModal: input", "CreateModal: select", "CreateScheduleModal: input",
-    "CreateScheduleModal: select", "DeployModal: input", "DeployModal: select", "DetailsModal: input", "DetailsModal: select",
+    "CreateScheduleModal: select", "DeployModal: input", "DeployModal: select",
     "FactSourcesView: button", "FactSourcesView: input", "FactSourcesView: select.has-text-centered", "FactTable: button",
     "FiltersModal: input", "Graph: button", "ManualCommand: select", "Navigation: button", "OperationsView: select",
     "OperationsView: select.has-text-centered", "PayloadsView: button.delete",
     "RelationshipTable: button", "RuleTable: button", "SettingsView: button", "SettingsView: input",
+    "agents/DetailsModal: input", "agents/DetailsModal: select",
   ],
   // In the menu, a plugin that is off can also be turned on with the button "Manage plugins". The graph is the one of explore.js
   mouseOnly: [

@@ -4,6 +4,7 @@ import { useAbilityStore } from "../../stores/abilityStore";
 import { useCoreDisplayStore } from "../../stores/coreDisplayStore";
 import { storeToRefs } from "pinia";
 import { useOnce } from "@/utils/saving";
+import { useDialog } from "@/utils/dialog";
 
 const $api = inject("$api");
 const { changeOnce, isSending } = useOnce();
@@ -16,6 +17,9 @@ const fileUploadPlaceholder = "No file selected.";
 const fileName = ref(fileUploadPlaceholder);
 const isFileSelected = ref(false);
 const input = ref(null);
+
+const card = ref(null);
+useDialog(card, () => modals.value.payloads.showUpload, () => { modals.value.payloads.showUpload = false; });
 
 async function updateFileName($event) {
     if ($event.target.files.length > 0) {
@@ -40,9 +44,9 @@ async function submitFile($event) {
 <template lang="pug">
 .modal(:class="{ 'is-active': modals.payloads.showUpload }")
     .modal-background(@click="modals.payloads.showUpload = false")
-    .modal-card
+    .modal-card(ref="card" role="dialog" aria-modal="true" aria-labelledby="upload-payload-title")
         header.modal-card-head
-            p.modal-card-title Upload a payload
+            p#upload-payload-title.modal-card-title Upload a payload
         .modal-card-body
             .file.has-name.is-fullwidth
                 label.file-label
