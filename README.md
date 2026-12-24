@@ -26,6 +26,8 @@ In the Caldera directory:
 
 You can reach the UI in your browser at [http://localhost:3000](http://localhost:3000)
 
+Its pages ask the Caldera server at `http://127.0.0.1:8888` for their data. If your server has another address, name it at the start: `CALDERA_URL=http://<address>:<port> python3 server.py --uidev localhost`.
+
 ### Code Quality
 Currently Linting is done manually by the developer. To do so:
 

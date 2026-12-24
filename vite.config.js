@@ -1,12 +1,35 @@
+import { readFileSync } from "fs";
 import { fileURLToPath, URL } from "url";
 
 import { defineConfig } from "vite";
 import vue from "@vitejs/plugin-vue";
 
+// The development server answers for the pages and the files that they are made of. For everything else the pages ask their
+// own address too, so it goes on to the Caldera server.
+const ownFiles = /^\/(@|__|src\/|node_modules\/|index\.html$)/;
+const routerFile = fileURLToPath(new URL("./src/router.js", import.meta.url));
+// Reads the router each time, so that a new page is known at once. Its last route is for all other addresses and no page here.
+function isPage(path) {
+  const pages = [...readFileSync(routerFile, "utf8").matchAll(/path: "([^"(]+)",\s*name:/g)].map(([, page]) => page.replace(/:\w+/g, "[^/]+"));
+  return new RegExp(`^(${pages.join("|")})/?$`, "i").test(path);
+}
+
 // https://vitejs.dev/config/
 export default defineConfig({
   plugins: [vue()],
   server: {
+    proxy: {
+      "/": {
+        target: process.env.CALDERA_URL || "http://127.0.0.1:8888",
+        // Caldera accepts a change only when the Host header names the address of the page
+        changeOrigin: false,
+        // What gets its address back is not passed on
+        bypass({ url }) {
+          const [path] = url.split("?");
+          return ownFiles.test(path) || isPage(path) ? url : undefined;
+        },
+      },
+    },
     fs: {
       allow: ["../"],
     },
