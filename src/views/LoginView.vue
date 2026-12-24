@@ -2,6 +2,9 @@
 import { ref, inject } from "vue";
 import { useAuthStore } from "../stores/authStore.js";
 import { useOnce } from "@/utils/saving";
+// The public mailing list of the project
+const FEEDBACK = "dev@caldera.apache.org";
+
 let username = ref("");
 let password = ref("");
 let loginError = ref("");
@@ -42,7 +45,7 @@ async function handleLogin() {
             p.mb-1.has-text-grey
                 | Help us improve Caldera! Let us know what you think.
                 | Send feedback to 
-                a(href="mailto:caldera@mitre.org") caldera@mitre.org
+                a(:href="`mailto:${FEEDBACK}`") {{ FEEDBACK }}
             p.has-text-grey
                 | For the latest information and support, join our 
                 a(href="https://discord.gg/mJsTuhZ88T" target="_blank" rel="noopener noreferrer") Discord Community
