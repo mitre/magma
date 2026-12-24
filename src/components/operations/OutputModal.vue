@@ -16,8 +16,10 @@ const facts = computed(() => props.link.facts);
 const { stdout, stderr, emptyText, getLinkOutput, retryIfFailed } =
   useLinkOutput(() => props.link);
 
+// Watch the id: while an operation runs, each list refresh replaces the link
+// object, and reopening the same link should keep the output already loaded.
 watch(
-  () => props.link,
+  () => props.link.id,
   () => getLinkOutput()
 );
 
