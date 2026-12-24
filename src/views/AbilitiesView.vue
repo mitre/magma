@@ -1,8 +1,9 @@
 <script setup>
 import { storeToRefs } from "pinia";
-import { reactive, ref, inject, computed } from "vue";
+import { ref, inject, computed } from "vue";
 import { useRoute } from "vue-router";
 import { useAbilityStore } from "@/stores/abilityStore";
+import { useFilters } from "@/utils/keptFilters";
 import { useFreshLists } from "@/utils/freshLists";
 import { getAbilityPlatforms, getSystemName } from "@/utils/abilityUtil.js";
 import CreateEditAbility from "@/components/abilities/CreateEditAbility.vue";
@@ -13,7 +14,7 @@ const route = useRoute();
 const abilityStore = useAbilityStore();
 const { abilities, tactics, techniques, plugins, platforms } = storeToRefs(abilityStore);
 
-const filters = reactive({
+const filters = useFilters("abilities", {
     searchQuery: "",
     tactic: "",
     technique: "",

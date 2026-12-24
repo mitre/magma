@@ -1,11 +1,12 @@
  <script setup>
-import { inject, reactive, ref, computed, watch } from "vue";
+import { inject, ref, computed, watch } from "vue";
 import { toast } from 'bulma-toast'
 
 import CodeEditor from "@/components/core/CodeEditor.vue";
 import { useOperationStore } from '@/stores/operationStore';
 import { useAgentStore } from "@/stores/agentStore";
 import { useAbilityStore } from "@/stores/abilityStore";
+import { useFilters } from "@/utils/keptFilters";
 import { readAll, useFreshLists } from "@/utils/freshLists";
 import { cartesian } from "@/utils/utils";
 
@@ -31,7 +32,7 @@ let selectedTarget = ref({});
 let selectedPotentialLinkFacts = ref({});
 let potentialLinkCommand = ref("");
 let potentialLinkFields = ref([]);
-const filters = reactive({
+const filters = useFilters("potential links", {
     searchQuery: "",
     tactic: "",
     technique: "",

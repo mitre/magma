@@ -1,10 +1,12 @@
 <script setup>
-import { reactive, ref, computed, inject } from 'vue';
+import { ref, computed, inject } from 'vue';
+import { useRoute } from "vue-router";
 import { storeToRefs } from "pinia";
 
 import { useAbilityStore } from "@/stores/abilityStore";
 import CreateEditAbility from "@/components/abilities/CreateEditAbility.vue";
 import AutoSuggest from "@/components/core/AutoSuggest.vue";
+import { useFilters } from "@/utils/keptFilters";
 import { useFreshLists } from "@/utils/freshLists";
 
 const props = defineProps({ 
@@ -18,7 +20,8 @@ const $api = inject("$api");
 const abilityStore = useAbilityStore();
 const { abilities, tactics, techniqueIds, techniqueNames } = storeToRefs(abilityStore);
 
-const filters = reactive({
+// The window is on several pages. Each one has its own filters.
+const filters = useFilters(`ability selection of ${useRoute().path}`, {
     searchQuery: "",
     tactic: "",
     techniqueId: "",

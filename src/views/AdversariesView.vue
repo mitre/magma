@@ -1,11 +1,12 @@
 <script setup>
-import { inject, reactive, ref, computed } from "vue";
+import { inject, ref, computed } from "vue";
 import { storeToRefs } from "pinia";
 import { toast } from "bulma-toast";
 
 import { useAdversaryStore } from "@/stores/adversaryStore";
 import { useAbilityStore } from "@/stores/abilityStore";
 import { useObjectiveStore } from "@/stores/objectiveStore";
+import { useFilters } from "@/utils/keptFilters";
 import DetailsTable from "@/components/adversaries/DetailsTable.vue";
 import { useCoreDisplayStore } from "@/stores/coreDisplayStore";
 import ImportModal from "@/components/adversaries/ImportModal.vue";
@@ -22,7 +23,7 @@ const abilityStore = useAbilityStore();
 const objectiveStore = useObjectiveStore();
 
 let isAdversaryDropdownOpen = ref(false);
-const filters = reactive({ searchQuery: "" });
+const filters = useFilters("adversaries", { searchQuery: "" });
 
 let filteredAdversaries = computed(() => {
     return adversaries.value.filter((adversary) => adversary.name.toLowerCase().includes(filters.searchQuery.toLowerCase()));

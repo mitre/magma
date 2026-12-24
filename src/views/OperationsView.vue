@@ -31,6 +31,7 @@ import { useOperationStore } from "@/stores/operationStore";
 import { useAgentStore } from "@/stores/agentStore";
 import { useCoreDisplayStore } from "@/stores/coreDisplayStore";
 import { useCoreStore } from "@/stores/coreStore";
+import { useFilters } from "@/utils/keptFilters";
 import {
   getHumanFriendlyTimeISO8601,
   b64DecodeUnicode,
@@ -58,7 +59,7 @@ const outputPopups = {};
 let showResults = ref(false);
 
 // START SORTING AND FILTERING
-const tableFilter = reactive({
+const tableFilter = useFilters("operations", {
   // The choices belong to the steps of one operation
   operationID: "",
   sortBy: "",

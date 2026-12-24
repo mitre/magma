@@ -29,8 +29,9 @@ async function write(field) {
   field.dispatchEvent(new Event(field.matches("select") ? "change" : "input", { bubbles: true }));
   return flushPromises();
 }
-// What the pages know, without what is open and which object is chosen
-const NOT_SAVED = ["coreDisplayStore"];
+// What the pages know, without what is open, which object is chosen, and what a list was shortened with: that stays on purpose,
+// see keptFilters.test.js
+const NOT_SAVED = ["coreDisplayStore", "filterStore"];
 const readStores = () => JSON.stringify(Object.entries(getActivePinia().state.value).filter(([name]) => !NOT_SAVED.includes(name)), (name, value) => (/^selected\w*ID$/.test(name) ? undefined : value));
 
 // The forms below are older than this test: they write straight into the list of the page. An entry has to go when its form is repaired.
