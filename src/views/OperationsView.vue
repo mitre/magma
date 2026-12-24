@@ -47,6 +47,8 @@ const { modals } = storeToRefs(coreDisplayStore);
 let updateInterval = ref();
 let showPotentialLinkModal = ref(false);
 let selectedOutputLink = ref(null);
+// The hover popup of each link with output, by link id.
+const outputPopups = {};
 
 // START SORTING AND FILTERING
 const tableFilter = reactive({
@@ -449,12 +451,12 @@ table.table.is-fullwidth.is-narrow.is-striped.mb-8#link-table(v-if="operationSto
                             CommandPopup(:link="link")
             td
                 //- button.button(v-if="link.output === 'True'" @click="handleViewOutput(link)") View Output
-                .dropdown.is-hoverable(v-if="link.output === 'True'")
+                .dropdown.is-hoverable(v-if="link.output === 'True'" @mouseenter="outputPopups[link.id]?.retryIfFailed()")
                     .dropdown-trigger
                         button.button(aria-haspopup="true" aria-controls="dropdown-menu" @click="handleViewOutput(link)") View Output
                     .dropdown-menu.command-popup(role="menu")
                         .dropdown-content
-                            OutputPopup(:link="link")
+                            OutputPopup(:link="link" :ref="(popup) => (outputPopups[link.id] = popup)")
                 span(v-else) No output
             td(v-if="operationStore.currentOperation.state === 'running'")
                 a.icon(@click="operationStore.rerunLink($api, link)" v-tooltip="'Re-run Link'")
