@@ -52,6 +52,7 @@ function makeAnswers(order) {
   const deployed = { name: "sh", executor: "sh", command, description: "In the background", variations: [{ command, description: "Another way" }] };
   const source = { id: "s-1", name: "Facts", facts: [{ trait: "demo.zone", value: "UTC", name: "demo.zone" }], rules: [], relationships: [] };
   return [
+    // Whole paths, because the first that fits is the answer
     [/\/v2\/agents$/, agents],
     [/\/v2\/agents\/[^/]+$/, agents[0]],
     [/\/config\/agents$/, { deployments: [ability.ability_id], bootstrap_abilities: [] }],

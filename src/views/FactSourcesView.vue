@@ -95,9 +95,9 @@ function downloadSource() {
 <template lang="pug">
 //- Header
 .columns.mb-0
-    .column.is-4.m-0.content
+    .column.is-narrow.m-0.content
         h2.m-0 Fact Sources
-    .column.is-4.m-0
+    .column.m-0
         .is-flex.is-justify-content-center.is-flex-wrap-wrap
             .control.mr-2
                 .select
@@ -108,7 +108,7 @@ function downloadSource() {
                 span.icon
                     font-awesome-icon(icon="fas fa-plus") 
                 span New Source
-    .column.is-4.m-0
+    .column.is-narrow.m-0
         .buttons.is-justify-content-right(v-if="selectedSource.id")
             button.button.mr-2(@click="downloadSource" type="button")
                 span.icon
@@ -155,3 +155,10 @@ hr.mt-2
                     RelationshipTable(v-model:row="openRows.relationships")
 
 </template>
+
+<style scoped>
+/* Two tables stand beside each other only when the usual names fit on one line */
+.tile.is-parent {
+    min-width: min(100%, 34rem);
+}
+</style>

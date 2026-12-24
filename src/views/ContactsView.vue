@@ -32,7 +32,7 @@ table.table.is-striped.is-fullwidth
     tbody
         template(v-for="(contact) of contacts" :key="contact.name")
             tr
-                th {{ contact.name }}
+                td.has-text-weight-bold {{ contact.name }}
                 td {{ contact.description }}
                 td
                     template(v-if="!availableContacts.includes(contact.name.toUpperCase())")

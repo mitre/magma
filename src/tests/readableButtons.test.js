@@ -1,12 +1,11 @@
-import { readFileSync } from "node:fs";
 import { vi } from "vitest";
-import { compileStyle, parse } from "vue/compiler-sfc";
 
 import { explore, prepare, views } from "./explore";
+import { findRule, readRules } from "./styleRules";
 
 // White text on the light grey that browsers give to a button cannot be read, and neither can dark text on a dark page.
 // The test finds every button and every list in all views, and works out their colours from the style sheets, also with
-// the mouse or the keyboard on them. (getComputedStyle of the test browser knows neither states nor which rule wins.)
+// the mouse or the keyboard on them.
 
 // The least contrast for text, from the accessibility guidelines (WCAG 2.1, 1.4.3)
 const LEAST_CONTRAST = 4.5;
@@ -20,53 +19,8 @@ const EXCEPTIONS = {
   ".button.is-danger.is-outlined": "The red of the theme is on many pages, and another red is a decision about the design",
 };
 
-const sources = import.meta.glob("../**/*.vue", { eager: true, query: "?raw", import: "default" });
-const components = import.meta.glob("../**/*.vue", { eager: true, import: "default" });
-
-// The style sheets as the build makes them
-function readStyles() {
-  return [readFileSync("src/assets/css/custom-bulma.css", "utf8"), ...Object.entries(sources).flatMap(([filename, source]) => (
-    parse(source, { filename }).descriptor.styles.map(({ content, scoped }) => (
-      compileStyle({ source: content, filename, scoped, id: components[filename].__scopeId ?? "" }).code
-    ))
-  ))].join("\n");
-}
-
-// How much a selector counts: names of elements, then classes and states, then ids
-function getWeight(selector) {
-  const count = (pattern) => (selector.match(pattern) ?? []).length;
-  return count(/(?<![\w.#:[\]"=-])[a-z][\w-]*/gi) + 1e3 * count(/\.[\w-]+|\[[^\]]+\]|:(?!not)[\w-]+/g) + 1e6 * count(/#[\w-]+/g);
-}
-
-// The rules that set a colour, the one that wins last, and the colours that have a name of their own
-function readRules() {
-  const element = document.head.appendChild(document.createElement("style"));
-  element.textContent = readStyles();
-  const flatten = (list) => Array.from(list).flatMap((rule) => (rule.media && rule.cssRules ? flatten(rule.cssRules) : rule));
-  const rules = [];
-  const names = {};
-  flatten(element.sheet.cssRules).filter(({ selectorText }) => selectorText).forEach(({ selectorText, style }) => {
-    Array.from(style).filter((name) => name.startsWith("--")).forEach((name) => { names[name] = style.getPropertyValue(name).trim(); });
-    // Browsers skip a rule with a word of another browser. A pressed button is not a state in which people read.
-    const selectors = selectorText.split(/,(?![^(]*\))/).filter((selector) => !/::|:-|:active/.test(selector));
-    ["color", "background-color", "background"].filter((name) => style.getPropertyValue(name)).forEach((name) => selectors.forEach((selector) => {
-      const last = selector.replace(/:not\([^)]*\)/g, "").trim().split(/[\s>+~]+/).at(-1);
-      rules.push({
-        name: name.replace(/^background$/, "background-color"),
-        value: style.getPropertyValue(name).replace("none", "transparent"),
-        weight: getWeight(selector) + (style.getPropertyPriority(name) ? 1e9 : 0),
-        // A state becomes a word that the test can write on an element
-        selector: selector.trim().replace(/:(hover|focus)(-visible|-within)?(?![\w-])/g, '[data-state~="$1"]'),
-        // For a quick look, because there are thousands of rules
-        tag: last.match(/^[a-z][\w-]*/i)?.[0],
-        classes: last.match(/(?<=\.)[\w-]+/g) ?? [],
-      });
-    }));
-  });
-  element.remove();
-  return { rules: rules.sort((a, b) => a.weight - b.weight), names };
-}
-const { rules, names } = readRules();
+const { rules: colours, names } = readRules(["color", "background-color", "background"]);
+const rules = colours.map((rule) => ({ ...rule, name: rule.name.replace(/^background$/, "background-color"), value: rule.value.replace("none", "transparent") }));
 
 // [red, green, blue, how opaque]
 function toNumbers(colour) {
@@ -82,10 +36,7 @@ const mix = (top, under) => under.map((value, i) => (i < 3 ? top[i] * top[3] + v
 
 function getColour(element, name) {
   if (element === document.body) return toNumbers(PAGE[name]);
-  const rule = rules.findLast((other) => (
-    other.name === name && (other.tag ?? element.localName) === element.localName
-      && other.classes.every((word) => element.classList.contains(word)) && element.matches(other.selector)
-  ));
+  const rule = findRule(rules, element, name);
   const value = (element.style?.getPropertyValue(name) || rule?.value || (element.tagName === "BUTTON" && BROWSER_BUTTON[name]) || "")
     .replace(/var\((--[\w-]+)\)/, (_, variable) => names[variable]);
   if (name === "color") return !value || value === "inherit" ? getColour(element.parentElement, name) : toNumbers(value);

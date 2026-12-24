@@ -170,7 +170,7 @@ function addDeadmanAbility(id) {
                             .field.is-grouped.is-grouped-multiline
                                 .control(v-for="(abilityId, index) of config.bootstrap_abilities")
                                     .tags.has-addons
-                                        a.tag.is-info {{ getAbilityName(abilityId) }}
+                                        a.tag.is-value.is-info {{ getAbilityName(abilityId) }}
                                         a.tag.is-delete(@click="config.bootstrap_abilities.splice(index, 1)")
                                 .control 
                                     .tag.p-0
@@ -191,7 +191,7 @@ function addDeadmanAbility(id) {
                             .field.is-grouped.is-grouped-multiline
                                 .control(v-for="(abilityId, index) of config.deadman_abilities")
                                     .tags.has-addons
-                                        a.tag.is-info {{ getAbilityName(abilityId) }}
+                                        a.tag.is-value.is-info {{ getAbilityName(abilityId) }}
                                         a.tag.is-delete(@click="config.deadman_abilities.splice(index, 1)")
                                 .control 
                                     .tag.p-0

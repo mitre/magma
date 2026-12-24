@@ -295,7 +295,7 @@ const eventHandlers = {
             td
               ul#agent-list
                 li(v-for="agent in nodes[selectedNodeId].agents" :key="agent.id")
-                  button.button.is-small(type="button" @click="openAgent(agent)" 
+                  button.button.is-value.is-small(type="button" @click="openAgent(agent)"
                     :class="{'agent-button-trusted': agent.trusted, 'agent-button-untrusted': !agent.trusted}" v-tooltip="getAgentTooltipText(agent)") {{agent.paw}}
       span(v-if="isSidebarOpen && isGraphOpen" :style="{opacity: !isSidebarOpen ? 0 : 1}") Recent Actions
       table.table.sidebar-table(v-if="isSidebarOpen && isGraphOpen" :style="{opacity: !isSidebarOpen ? 0 : 1}")
@@ -304,7 +304,7 @@ const eventHandlers = {
             th Status
             th Ability
           tr.host-action(v-for="action in previousHostActions" :key="action.id" @click="scrollToLink(action)")
-            td
+            td.is-whole
               .is-flex.is-align-items-center(style="border-bottom-width: 0px !important")
                 .link-status.mr-2(:style="{ color: getLinkStatus(action).color}")
                 span(:style="{ color: getLinkStatus(action).color}") {{ getLinkStatus(action).text }}
@@ -398,6 +398,7 @@ const eventHandlers = {
   transition: width 0.5s;
   display: flex;
   flex-direction: column;
+  overflow-y: auto;
 }
 
 .sidebar-table {
@@ -406,6 +407,7 @@ const eventHandlers = {
   border-radius: 8px;
   box-shadow: 0 0 5px #121212;
   width: 350px;
+  max-width: 100%;
   flex-grow: 1;
 }
 

@@ -474,8 +474,8 @@ table.table.is-fullwidth.is-narrow.is-striped.mb-8#link-table(v-if="operationSto
           th
     tbody
         tr(v-for="(link, idx) in filteredChain" :key="link.id" :id="`link-${idx}`")
-            td {{ getReadableTime(link.decide) }}
-            td
+            td.is-whole {{ getReadableTime(link.decide) }}
+            td.is-whole
                 .is-flex.is-align-items-center(style="border-bottom-width: 0px !important")
                     .link-status.mr-2(:style="{ color: getLinkStatus(link).color}") 
                     span(:style="{ color: getLinkStatus(link).color}") {{ getLinkStatus(link).text }}
@@ -483,7 +483,7 @@ table.table.is-fullwidth.is-narrow.is-striped.mb-8#link-table(v-if="operationSto
             td {{ link.ability.tactic }}
             td {{ link.paw }}
             td {{ link.host }}
-            td {{ link.pid ? link.pid : "N/A" }}
+            td.is-whole {{ link.pid ? link.pid : "N/A" }}
             td
                 //- button.button(v-tooltip="b64DecodeUnicode(link.command)" @click="handleViewCommand(link)") View Command
                 .dropdown.is-hoverable
@@ -559,10 +559,6 @@ OutputModal(v-if="selectedOutputLink" :link="selectedOutputLink")
   }
 }
 
-.operations-header .select select {
-  max-width: 22rem;
-}
-
 #link-table {
   border-radius: 10px;
   box-shadow: 0 -2px 10px rgba(0, 0, 0, 1);
@@ -591,6 +587,7 @@ OutputModal(v-if="selectedOutputLink" :link="selectedOutputLink")
   top: 0;
   left: initial;
   right: 90%;
+  width: max-content;
   max-width: 75vw;
   max-height: 300px;
   border-radius: 8px;

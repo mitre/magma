@@ -27,7 +27,7 @@ onMounted(() => {
     main
         PageTabs
 
-        .p-4#router
+        .p-4#router(:class="{ 'is-plugin': route.name === 'Plugin' }")
             router-view
 </template>
 
@@ -49,6 +49,45 @@ main {
 /* A long line scrolls inside its window. The window itself stays on the screen, with its buttons. */
 .modal-card {
     max-width: calc(100vw - 40px);
+}
+
+/* What users and agents write can be long, without a space. It breaks anywhere, so that the buttons beside it stay on the
+   screen. Our own words beside it stay whole. */
+td,
+li,
+h3,
+.checkbox {
+    overflow-wrap: anywhere;
+}
+th,
+label,
+.is-whole {
+    overflow-wrap: normal;
+}
+/* A plugin decides about its own page */
+:where(.is-plugin) td,
+:where(.is-plugin) li,
+:where(.is-plugin) h3 {
+    overflow-wrap: normal;
+}
+/* A button or a tag that shows such a value. It gets a second line only when there is no room for one. */
+.button.is-value,
+.tag.is-value:not(body) {
+    height: auto;
+    overflow-wrap: anywhere;
+    white-space: normal;
+}
+.button.is-value,
+.control {
+    max-width: 100%;
+}
+/* The buttons of a row stay beside each other */
+td .buttons {
+    flex-wrap: nowrap;
+}
+/* The open list still shows the whole name */
+.select:not(.is-fullwidth, .is-multiple) {
+    max-width: 22rem;
 }
 
 *::-webkit-scrollbar {

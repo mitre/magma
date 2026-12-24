@@ -85,13 +85,13 @@ tr(id="manual-input-command")
     td New Manual Command
     td(colspan="2")
         .control
-            .select
+            .select.is-fullwidth
                 select(v-model="manualCommand.paw")
                     option(v-if="!chosenAgent" disabled :value="manualCommand.paw") {{ operationStore.currentOperation.host_group.length ? "Choose an agent" : "This operation has no agent" }}
                     option(v-for="(agent, idx) in operationStore.currentOperation.host_group" :key="agent.paw" :value="agent.paw") {{ `${agent.display_name} - ${agent.paw}` }}
     td
         .control
-            .select 
+            .select.is-fullwidth
                 select(v-model="manualCommand.executor.name")
                     option(v-for="(executor) in getExecutors(chosenAgent)" :key="executor" :value="executor") {{`${executor}`}}
     td(colspan="3")

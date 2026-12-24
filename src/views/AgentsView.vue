@@ -114,13 +114,13 @@ table.table.is-striped.is-hoverable.is-fullwidth(v-if="agents.length" @mouseente
             td {{ agent.group }}
             td {{ getSystemName(agent.platform) }}
             td {{ agent.contact }}
-            td {{ agent.pid }}
+            td.is-whole {{ agent.pid }}
             td {{ agent.privilege }}
-            td 
+            td.is-whole
                 span(:class="{ 'has-text-warning': getAgentStatus(agent) === 'dead', 'has-text-success': getAgentStatus(agent) === 'alive', 'has-text-info': getAgentStatus(agent) === 'pending kill' }") {{ getAgentStatus(agent) }}
                 span , 
                 span(:class="{ 'has-text-warning': !agent.trusted, 'has-text-success': agent.trusted }") {{ agent.trusted ? 'trusted' : 'untrusted' }}
-            td {{ new Date(agent.last_seen).toLocaleString() }}
+            td.is-whole {{ new Date(agent.last_seen).toLocaleString() }}
             td.has-text-centered 
                 button.delete.is-white(@click.stop="removeAgent(agent)")
 .has-text-centered.content(v-if="!agents.length")
@@ -137,5 +137,11 @@ DetailsModal
 <style scoped>
 tr {
     cursor: pointer;
+}
+
+/* Ten columns, and the last one has the button */
+.table th,
+.table td {
+    padding: 0.5em 1em;
 }
 </style>

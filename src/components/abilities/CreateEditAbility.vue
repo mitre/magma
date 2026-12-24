@@ -211,7 +211,7 @@ async function deleteAbility() {
                             span.tag.is-light No payloads
                         .control(v-for="(payload, idx) in executor.payloads" class="ml-4")
                           .tags.has-addons
-                            span.tag.is-primary {{ payload }}
+                            span.tag.is-value.is-primary {{ payload }}
                             a.tag.is-delete(@click="executor.payloads.splice(idx, 1)")
                     .field
                         .control.mt-3

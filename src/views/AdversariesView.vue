@@ -57,7 +57,7 @@ hr
 #select-adversary.is-flex.is-align-items-center.mb-4
     .dropdown.searchable.is-flex-grow-1.mr-2(:class="{ 'is-active': isAdversaryDropdownOpen }" @mouseenter="openDropdown()" @mouseleave="isAdversaryDropdownOpen = false" @keydown.esc="isAdversaryDropdownOpen = false")
         .dropdown-trigger
-            button.button.is-fullwidth(type="button" aria-controls="adversary-list" :aria-expanded="isAdversaryDropdownOpen" @click="openDropdown()")
+            button.button.is-value.is-fullwidth(type="button" aria-controls="adversary-list" :aria-expanded="isAdversaryDropdownOpen" @click="openDropdown()")
                 span {{ selectedAdversary.name || 'Select an adversary' }} 
                 span.icon.is-small
                     font-awesome-icon(icon="fas fa-angle-down" aria-hidden="true")
