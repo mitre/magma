@@ -85,6 +85,12 @@ main {
     width: 100%;
 }
 
+/* The field for a file cannot be seen. Its button shows that the keyboard is there. */
+.file-input:focus-visible + .file-cta {
+    outline: 2px solid white;
+    outline-offset: -2px;
+}
+
 .pointer {
     cursor: pointer;
 }
