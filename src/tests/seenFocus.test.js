@@ -1,7 +1,7 @@
 import { vi } from "vitest";
 
 import { explore, prepare, views } from "./explore";
-import { describeElement, rules } from "./styleRules";
+import { describeElement, orderRules, rules } from "./styleRules";
 
 // Somebody without a mouse has to see what the keyboard is on. Browsers draw a line around it, unless a style takes the line
 // away or the control itself cannot be seen. Then the control, or a part beside it, has to look different in another way. The
@@ -24,12 +24,12 @@ function isSeen(value) {
 
 // The rules as they are while the keyboard is on a control, and what they change: the control itself, or a part beside it as in
 // "input:focus + label::before". ".results :focus" is anything inside of the results.
-const states = rules.map(({ selector, read }) => {
+const states = rules.map((rule) => {
   // The test browser takes a control with the keyboard for one that is being pressed
-  const [own, rest] = selector.replace(":not(:active)", "").split(FOCUS);
-  if (rest === undefined) return { selector, read, place: "always" };
+  const [own, rest] = rule.selector.replace(":not(:active)", "").split(FOCUS);
+  if (rest === undefined) return { ...rule, place: "always" };
   const place = /[+~]/.test(rest) ? "beside" : /[\s>]/.test(rest) ? "inside" : "itself";
-  return { selector: own.replace(/(^|[\s>+~])$/, "$1*") + (place === "beside" ? rest.replace(/::?(before|after)$/, "") : rest), read, place };
+  return { ...rule, selector: own.replace(/(^|[\s>+~])$/, "$1*") + (place === "beside" ? rest.replace(/::?(before|after)$/, "") : rest), place };
 });
 const invisible = states.filter(({ place, read }) => place === "always" && read("opacity") === "0");
 
@@ -37,7 +37,7 @@ const matches = (element) => ({ selector }) => !/::|:-|:active/.test(selector) &
 // The rule that decides how an element looks while the keyboard is there: the strongest one
 const lists = {};
 function findRule(element, changed, name) {
-  lists[changed + name] ??= states.filter(({ place, read }) => ["always", changed].includes(place) && read(name));
+  lists[changed + name] ??= orderRules(states.filter(({ place }) => ["always", changed].includes(place)), name);
   return lists[changed + name].findLast(matches(element));
 }
 const hasLine = (element) => LINE.every((name) => isSeen(findRule(element, "itself", name)?.read(name) ?? "auto"));

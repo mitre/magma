@@ -1,7 +1,7 @@
 import { vi } from "vitest";
 
 import { explore, fileOf, prepare, views } from "./explore";
-import { describeElement, rules } from "./styleRules";
+import { describeElement, orderRules, rules } from "./styleRules";
 
 // Parts that stand side by side go to the next line in a small window. There they start where the first line starts. So the
 // room between them comes from `gap`: a margin before a part goes with it to the next line. The test browser cannot place
@@ -32,7 +32,8 @@ const older = {
 // broken, unless something around both keeps them together.
 const CHOICES = "input[type=radio], input[type=checkbox]";
 const small = placed.filter(({ media }) => !/min-width/.test(media));
-const readStyle = (element, name) => small.findLast(({ selector, read }) => read(name) && element.matches(selector))?.read(name);
+const lists = {};
+const readStyle = (element, name) => (lists[name] ??= orderRules(small, name)).findLast(({ selector }) => element.matches(selector))?.read(name);
 const isUnbroken = (element) => Boolean(element) && /^(nowrap|pre)$/.test(readStyle(element, "white-space") ?? (isUnbroken(element.parentElement) ? "nowrap" : ""));
 function isBeside(words) {
   const box = words.parentElement;
