@@ -75,14 +75,15 @@ export const useAbilityStore = defineStore("abilityStore", {
                 throw error;
             }
         },
-        async importAbility($api, ability) {
+        // The server takes all abilities of the file or none
+        async importAbilities($api, file) {
+            const form = new FormData();
+            form.append("file", file);
             try {
-                const response = await $api.post("/api/v2/abilities", ability);
-                await this.getAbilities($api);
-                return response.data;
-            } catch(error) {
-                console.error("Error importing ability.", error);
-                throw error;
+                return (await $api.post("/api/v2/abilities/upload", form)).data;
+            } finally {
+                // Also after an error, because the server can have done it all the same. Nobody waits for the list.
+                this.getAbilities($api);
             }
         },
         async getPayloads($api, sort=false, excludePlugins=false, addPath=false) {

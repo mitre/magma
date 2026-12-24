@@ -1,10 +1,11 @@
 <script setup>
 import { ref, inject } from "vue";
-import { parseAllDocuments } from "yaml";
 import { toast } from "bulma-toast";
 import { useAbilityStore } from "../../stores/abilityStore";
 import { useCoreDisplayStore } from "../../stores/coreDisplayStore";
 import { storeToRefs } from "pinia";
+import { useDialog } from "@/utils/dialog";
+import { describeError, isRefused, showError } from "@/utils/errorUtil";
 
 const $api = inject("$api");
 
@@ -12,97 +13,67 @@ const abilityStore = useAbilityStore();
 const coreDisplayStore = useCoreDisplayStore();
 const { modals } = storeToRefs(coreDisplayStore);
 
-const fileUploadPlaceholder = "No file selected.";
-const fileName = ref(fileUploadPlaceholder);
-const isFileSelected = ref(false);
+const card = ref(null);
+const file = ref(null);
 const isImporting = ref(false);
-const input = ref(null);
+const importError = ref("");
 
-function updateFileName($event) {
-    if ($event.target.files.length > 0) {
-        fileName.value = $event.target.files[0].name;
-        isFileSelected.value = true;
-    } else {
-        isFileSelected.value = false;
-    }
+useDialog(card, () => modals.value.abilities.showImport, closeModal);
+
+function chooseFile({ target }) {
+    if (!target.files.length) return;
+    file.value = target.files[0];
+    importError.value = "";
+    // Choosing the same file again must read it again
+    target.value = "";
 }
 
-function readFileText(file) {
-    return new Promise((resolve, reject) => {
+function canBeRead(chosen) {
+    return new Promise((resolve) => {
         const reader = new FileReader();
-        reader.onload = (event) => resolve(event.target.result);
-        reader.onerror = () => reject(new Error("Unable to read ability file."));
-        reader.readAsText(file);
+        reader.onload = () => resolve(true);
+        reader.onerror = () => resolve(false);
+        reader.readAsArrayBuffer(chosen);
     });
 }
 
-function parseAbilityYaml(fileText) {
-    const documents = parseAllDocuments(fileText);
-    const errors = documents.flatMap((document) => document.errors);
-    if (errors.length) {
-        throw new Error(errors[0].message);
-    }
-
-    const parsedDocuments = documents
-        .map((document) => document.toJSON())
-        .filter((document) => document !== null && document !== undefined);
-    const entries = parsedDocuments.flatMap((document) => Array.isArray(document) ? document : [document]);
-    const abilities = entries.filter((entry) => entry && typeof entry === "object" && !Array.isArray(entry));
-    if (!abilities.length || abilities.length !== entries.length) {
-        throw new Error("Ability YAML must contain an ability object or a list of ability objects.");
-    }
-    return abilities;
-}
-
-function getErrorMessage(error) {
-    const responseData = error.response?.data;
-    if (responseData?.error) return responseData.error;
-    if (responseData?.details) {
-        return typeof responseData.details === "string" ? responseData.details : JSON.stringify(responseData.details);
-    }
-    return error.message || "Unable to import ability.";
-}
-
-function showToast(message, type) {
-    toast({
-        message,
-        position: "bottom-right",
-        type,
-        dismissible: true,
-        pauseOnHover: true,
-        duration: 3000,
-    });
+function explain(error, name, isReadable, most) {
+    if (isRefused(error)) return `${name} was not imported. ${describeError(error, most)}`;
+    const reason = isReadable ? describeError(error) : "The file cannot be read any more. Choose it again.";
+    return `It is not known whether ${name} was imported. Look at the list of abilities before you try again. ${reason}`;
 }
 
 async function submitFile() {
-    const file = input.value.files[0];
+    if (isImporting.value) return;
     isImporting.value = true;
+    importError.value = "";
+    const sent = file.value;
+    // Somebody can close the window in the meantime, and open it again for another file
+    const isStillHere = () => file.value === sent;
     try {
-        const fileText = await readFileText(file);
-        const abilities = parseAbilityYaml(fileText);
-        for (const ability of abilities) {
-            await abilityStore.importAbility($api, ability);
-        }
-        showToast(`Imported ${abilities.length} ${abilities.length === 1 ? "ability" : "abilities"}.`, "is-success");
-        closeModal();
+        const { length } = await abilityStore.importAbilities($api, sent);
+        toast({
+            message: document.createTextNode(`${length} ${length === 1 ? "ability was" : "abilities were"} imported.`),
+            position: "bottom-right",
+            type: "is-success",
+            dismissible: true,
+            pauseOnHover: true,
+            duration: 3000,
+        });
+        if (isStillHere()) closeModal();
     } catch(error) {
-        console.error("Error importing ability.", error);
-        showToast(getErrorMessage(error), "is-danger");
-    } finally {
-        isImporting.value = false;
+        console.error("Error importing abilities.", error);
+        // Without an answer it can also be the file: a browser cannot send one that was deleted after it was chosen
+        const isReadable = Boolean(error.response) || (await canBeRead(sent));
+        if (isStillHere()) importError.value = explain(error, sent.name, isReadable, Infinity);
+        else showError(explain(error, sent.name, isReadable));
     }
-}
-
-function resetFileInput() {
-    fileName.value = fileUploadPlaceholder;
-    isFileSelected.value = false;
-    if (input.value) {
-        input.value.value = "";
-    }
+    isImporting.value = false;
 }
 
 function closeModal() {
-    resetFileInput();
+    file.value = null;
+    importError.value = "";
     modals.value.abilities.showImport = false;
 }
 </script>
@@ -110,28 +81,31 @@ function closeModal() {
 <template lang="pug">
 .modal(:class="{ 'is-active': modals.abilities.showImport }")
     .modal-background(@click="closeModal")
-    .modal-card
+    .modal-card(ref="card" role="dialog" aria-modal="true" aria-labelledby="import-abilities-title")
         header.modal-card-head
-            p.modal-card-title Import Ability YAML
+            p#import-abilities-title.modal-card-title Import Abilities
         .modal-card-body
+            p.block Import the abilities of a YAML file. All of them are imported, or none if one of them is refused.
             .file.has-name.is-fullwidth
                 label.file-label
-                    input.file-input(type="file", ref="input", accept=".yml,.yaml", @change="updateFileName")
+                    input.file-input(type="file" accept=".yml,.yaml" @change="chooseFile")
                     span.file-cta
                         span.file-icon
                             font-awesome-icon(icon="fas fa-upload")
                         span.file-label Choose a file...
-                    span.file-name {{ fileName }}
+                    span.file-name {{ file ? file.name : "No file selected." }}
+            div(role="alert")
+                .notification.is-danger.mt-3(v-if="importError") {{ importError }}
         footer.modal-card-foot.is-flex.is-justify-content-flex-end
             button.button(@click="closeModal") Close
-            button.button.is-primary(:class="{ 'is-loading': isImporting }" :disabled="!isFileSelected || isImporting", @click="submitFile")
+            button.button.is-primary(:class="{ 'is-loading': isImporting }" :disabled="!file" @click="submitFile")
                 span.icon
                     font-awesome-icon(icon="fas fa-save")
                 span Import
 </template>
 
 <style scoped>
-.modal-card{
-    width: 70%;
+.notification {
+    overflow-wrap: anywhere;
 }
 </style>

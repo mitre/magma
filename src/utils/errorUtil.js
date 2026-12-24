@@ -13,13 +13,14 @@ export function showError(text) {
   });
 }
 
-// Says in plain words why a request failed. The result is text, never page code.
-export function describeError(error) {
+// Says in plain words why a request failed, with at most so many characters of the server. The result is text, never page code.
+export function describeError(error, most = 300) {
   if (!error.response) return error.request ? "The server does not answer." : error.message;
   const { status, data } = error.response;
   if (status === 401) return "You are not logged in any more.";
   const reasons = data !== null && typeof data === "object" ? collectText(data) : [];
-  const reason = reasons.join(" ").slice(0, 300);
+  const all = reasons.join(" ");
+  const reason = all.length > most ? `${all.slice(0, most)}…` : all;
   if (status === 403) return `The server refused this. ${reason}`.trim();
   return reason || `The server answered with error ${status}.`;
 }
