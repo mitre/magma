@@ -2,6 +2,7 @@ import { computed, inject, onMounted, ref, watch } from "vue";
 
 import { useOperationStore } from "@/stores/operationStore";
 import { limitTime, usePacedLoad } from "@/utils/liveUpdates";
+import { OUTPUT_TEXTS } from "@/utils/operationUtil";
 import { b64DecodeUnicode } from "@/utils/utils";
 
 /*
@@ -20,11 +21,7 @@ export function useLinkOutput(getLink, isShown) {
   // A request that is never answered has failed after a while.
   const limit = limitTime();
 
-  const emptyText = computed(() => {
-    if (loadState.value === "loading") return "Loading…";
-    if (loadState.value === "failed") return "Could not be loaded";
-    return "Nothing to show";
-  });
+  const emptyText = computed(() => OUTPUT_TEXTS[loadState.value]);
 
   async function getLinkOutput() {
     // The window is reused for every link: clear the previous link's output so it

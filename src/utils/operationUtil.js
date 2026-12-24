@@ -1,5 +1,8 @@
 export { getLinkStatus, LINK_STATUSES };
 
+// What stands in place of the output of a command, by the state of its request
+export const OUTPUT_TEXTS = { loading: "Loading…", failed: "Could not be loaded", "": "Nothing to show" };
+
 // The states of an operation: Operation.States of core, app/objects/c_operation.py
 const OPERATION_STATES = {
   running: "Running",
