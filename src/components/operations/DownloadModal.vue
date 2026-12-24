@@ -39,13 +39,13 @@ async function downloadOperation() {
                         span.ml-2 Include agent output 
                 .field.is-flex.is-flex-wrap-wrap
                     label.label.mr-4
-                        input(:checked="reportType == 0 ? true : false" type="radio" @click="reportType = 0")
+                        input.is-checkradio(:checked="reportType == 0 ? true : false" type="radio" @click="reportType = 0")
                         span.ml-2 Full Report
                     label.label.mr-4
-                        input(:checked="reportType == 1 ? true : false" type="radio" @click="reportType = 1")
+                        input.is-checkradio(:checked="reportType == 1 ? true : false" type="radio" @click="reportType = 1")
                         span.ml-2 Event Logs
                     label.label.mr-4
-                        input(:checked="reportType == 2 ? true : false" type="radio" @click="reportType = 2")
+                        input.is-checkradio(:checked="reportType == 2 ? true : false" type="radio" @click="reportType = 2")
                         span.ml-2 CSV
         footer.modal-card-foot.has-text-right
             button.button(@click="modals.operations.showDownload = false") Cancel 
