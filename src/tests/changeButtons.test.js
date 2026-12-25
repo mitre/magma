@@ -325,7 +325,16 @@ test("a choice that is on its way stays in its control when it is repeated", asy
   expect(changesSent()).toEqual([{ obfuscator: "base64" }, { autonomous: 0 }]);
 });
 
+test("the controls show what the next operation has, not what was chosen for the one before", async () => {
+  await openOperation();
+  for (const field of ["obfuscator", "autonomous"]) await choices[field][0](choices[field][1][0]);
+  useOperationStore().selectedOperationID = "another";
+  await flushPromises();
+  expect(["obfuscator", "autonomous"].map((field) => choices[field][2]())).toEqual(["plain-text", 1]);
+});
+
 test.each([
+  ["Manual", "patch", { state: "running" }],
   ["Stop", "patch", { state: "running" }],
   ["Re-run Operation", "post", { state: "finished" }],
 ])("%s goes to the operation that was chosen next, too", async (name, method, values) => {

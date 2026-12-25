@@ -418,6 +418,7 @@ Graph(@scroll="highlightLink")
                         option(v-for="(obf, idx) in coreStore.obfuscators" :key="idx" :value="obf.name") {{ `${obf.name}` }}
             .control(v-if="operationStore.isOperationRunning()")
                 input.switch(
+                    :key="operationStore.selectedOperationID"
                     :checked="operationStore.operations[operationStore.selectedOperationID].autonomous === 1" 
                     id="switchManual" 
                     type="checkbox" 
