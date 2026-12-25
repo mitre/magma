@@ -89,8 +89,10 @@ const silentWindows = {
   AgentsView: ["GET abilities", "GET config/*"],
   App: ["GET plugins"],
   OperationsView: [
-    "GET abilities", "GET adversaries", "GET agents", "GET obfuscators", "GET objectives", "GET operations", "GET operations/*/links/*/result",
-    "GET operations/*/steps", "GET planners", "GET sources",
+    "GET abilities", "GET adversaries", "GET agents", "GET obfuscators", "GET objectives", "GET operations",
+    // The graph, which reads its data again after each change of the operation. It only says that this did not work.
+    "GET operations/*",
+    "GET operations/*/links/*/result", "GET operations/*/steps", "GET planners", "GET sources",
   ],
   SchedulesView: ["GET adversaries", "GET agents", "GET obfuscators", "GET objectives", "GET planners", "GET sources"],
 };
