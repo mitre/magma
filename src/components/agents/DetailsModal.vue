@@ -3,10 +3,12 @@ import { inject, reactive } from "vue";
 import { useAgentStore } from "../../stores/agentStore";
 import { useCoreDisplayStore } from "../../stores/coreDisplayStore";
 import { storeToRefs } from "pinia";
+import { tryChange, useOnce } from "@/utils/saving";
 import { getAgentStatus } from "@/utils/agentUtil.js";
 import { getSystemName } from "@/utils/abilityUtil";
 
 const $api = inject("$api");
+const { changeOnce } = useOnce();
 
 const agentStore = useAgentStore();
 const { selectedAgent } = storeToRefs(agentStore);
@@ -47,8 +49,12 @@ function saveAgent() {
 
     // If all inputs pass validation, save
     if (!validation.group && !validation.beaconTimer && !validation.watchdogTimer) {
-        agentStore.saveSelectedAgent($api);
+        tryChange("agent", "saved", () => agentStore.saveSelectedAgent($api));
     }
+}
+
+async function killAgent() {
+    if (await changeOnce("agent", "killed", () => agentStore.killAgent($api, selectedAgent.value.paw))) modals.value.agents.showDetails = false;
 }
 </script>
 
@@ -155,7 +161,7 @@ function saveAgent() {
                         td {{ (selectedAgent.proxy_chain && selectedAgent.proxy_chain.length) ? selectedAgent.proxy_chain.join(', ') : 'Not using P2P agents to reach C2.' }}
         footer.modal-card-foot.is-flex.is-justify-content-flex-end 
             button.button(@click="modals.agents.showDetails = false") Close
-            button.button.is-danger.is-outlined(@click="agentStore.killAgent($api, selectedAgent.paw); modals.agents.showDetails = false;")
+            button.button.is-danger.is-outlined(@click="killAgent()")
                 span.icon 
                     font-awesome-icon(icon="fas fa-skull-crossbones") 
                 span Kill Agent

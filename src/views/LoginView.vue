@@ -1,13 +1,14 @@
 <script setup>
 import { ref, inject } from "vue";
 import { useAuthStore } from "../stores/authStore.js";
+import { useOnce } from "@/utils/saving";
 let username = ref("");
 let password = ref("");
 let loginError = ref("");
 const $api = inject("$api");
+const { once } = useOnce();
 
-async function handleLogin(e) {
-    e.preventDefault();
+async function handleLogin() {
     const authStore = useAuthStore();
     try {
         await authStore.login(username, password, $api);
@@ -34,7 +35,7 @@ async function handleLogin(e) {
                     input.input(v-model="password" type="password" placeholder="password")
                     span.icon.is-small.is-left
                         font-awesome-icon(icon="fas fa-lock")
-            button.button.fancy-button.is-fullwidth(type="submit" @click="handleLogin") Log In
+            button.button.fancy-button.is-fullwidth(type="submit" @click.prevent="once(handleLogin)") Log In
         .has-text-danger
             p {{ loginError }}
         .feedback-banner.has-text-centered.is-size-7.mt-5.pt-4

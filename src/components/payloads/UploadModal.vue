@@ -3,8 +3,10 @@ import { ref, inject} from "vue";
 import { useAbilityStore } from "../../stores/abilityStore";
 import { useCoreDisplayStore } from "../../stores/coreDisplayStore";
 import { storeToRefs } from "pinia";
+import { useOnce } from "@/utils/saving";
 
 const $api = inject("$api");
+const { changeOnce, isSending } = useOnce();
 
 const abilityStore = useAbilityStore();
 const coreDisplayStore = useCoreDisplayStore();
@@ -26,7 +28,8 @@ async function updateFileName($event) {
 
 async function submitFile($event) {
     const file = input.value.files[0];
-    await abilityStore.savePayload($api, file, true, true);
+    // After a refusal the window stays open with the chosen file
+    if (!(await changeOnce("payload", "uploaded", () => abilityStore.savePayload($api, file, true, true)))) return;
 
     fileName.value = fileUploadPlaceholder;
     isFileSelected.value = false;
@@ -51,7 +54,7 @@ async function submitFile($event) {
                     span.file-name {{ fileName }}
         footer.modal-card-foot.is-flex.is-justify-content-flex-end
             button.button(@click="modals.payloads.showUpload = false") Close
-            button.button.is-primary(:disabled="!isFileSelected", @click="submitFile($event)")
+            button.button.is-primary(:class="{ 'is-loading': isSending() }" :disabled="!isFileSelected", @click="submitFile($event)")
                 span.icon
                     font-awesome-icon(icon="fas fa-save")
                 span Upload

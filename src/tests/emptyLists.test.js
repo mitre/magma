@@ -29,8 +29,6 @@ async function findErrors(view, answer, more = {}) {
 
 // What goes wrong with full lists. This server refuses every change, so it also shows which page fails after a refusal.
 const expected = {
-  // Older than this test: the page does not say that the change was refused
-  "AgentsView.vue": ["AgentsView.vue: refused"],
   // The test browser has no clipboard and cannot draw the graph
   "OperationsView.vue": [
     "CommandPopup.vue: Cannot read properties of undefined (reading 'writeText')",

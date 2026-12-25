@@ -2,9 +2,15 @@
 import { ref, inject } from "vue";
 import { useCoreDisplayStore } from "../../stores/coreDisplayStore";
 import { storeToRefs } from "pinia";
+import { useOnce } from "@/utils/saving";
 import { useAdversaryStore } from "../../stores/adversaryStore";
 
 const $api = inject("$api");
+const { changeOnce, isSending } = useOnce();
+
+async function deleteAdversary() {
+    if (await changeOnce("adversary", "deleted", () => adversaryStore.deleteAdversary($api))) modals.value.adversaries.showDeleteConfirm = false;
+}
 
 const adversaryStore = useAdversaryStore();
 const coreDisplayStore = useCoreDisplayStore();
@@ -24,7 +30,7 @@ const { modals } = storeToRefs(coreDisplayStore);
 
         footer.modal-card-foot.is-flex.is-justify-content-flex-end 
             button.button(@click="modals.adversaries.showDeleteConfirm = false") Cancel
-            button.button.is-danger(@click="adversaryStore.deleteAdversary($api) && (modals.adversaries.showDeleteConfirm = false)")
+            button.button.is-danger(:class="{ 'is-loading': isSending() }" @click="deleteAdversary()")
                 span.icon
                     font-awesome-icon(icon="fas fa-trash")
                 span Delete

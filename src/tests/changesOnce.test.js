@@ -4,75 +4,72 @@ import { vi } from "vitest";
 import { explore, fileOf, prepare, views } from "./explore";
 
 // What a person asks for once has to happen once, and to the object that was chosen: a command that is sent twice runs twice.
-// The test finds the pages, their buttons and the requests itself. A second PUT, PATCH or DELETE changes nothing more, so
-// the first and the last test only look at POST.
+// The test finds the pages, their buttons and the requests itself.
 
 const { messages } = vi.hoisted(() => ({ messages: [] }));
 vi.mock("bulma-toast", () => ({ toast: ({ message }) => messages.push(message.textContent ?? message) }));
 beforeAll(prepare);
 
 const nameOf = (file) => file.match(/(\w+)\.vue$/)[1];
-const nameRequest = (url) => url.replace(/^\/(api\/v2\/)?/, "").replace(/(operations|agents\/kill)\/[^/]+/, "$1/*");
+const nameRequest = (url) => url.replace(/^\/(api\/v2\/)?/, "").replace("agents/kill", "agents-kill").split("/").map((word, index) => (index % 2 ? "*" : word)).join("/");
 const makeRefusal = () => Object.assign(new Error("refused"), { response: { status: 400, data: { error: "refused" } } });
 
 // The parts below are older than this test. An entry has to go when its part is repaired.
 const older = {
   twice: [
-    "AdversariesView: adversaries",
-    // Stops an agent that stops already
-    "AgentDetailsModal: agents/kill/*",
-    "AgentsView: agents/kill/*",
-    "CreateEditAbility: abilities",
-    "CreateModal: operations",
-    "CreateScheduleModal: schedules",
-    "DetailsModal: agents/kill/*",
-    // Only asks for a report
-    "DownloadModal: operations/*/event-logs",
-    "FactSourcesView: sources",
-    "LoginView: enter",
-    "Navigation: logout",
-    // A command that runs again
-    "OperationsView: operations/*/potential-links",
-    "UploadModal: payloads",
+    "CreateEditAbility: PATCH abilities/*",
+    "CreateEditAbility: POST abilities",
   ],
   // They say "was not created", for example
   claims: {
-    AdversariesView: ["AdversariesView: adversaries", "ImportModal: adversaries"],
+    AdversariesView: ["ImportModal: adversaries"],
     ObjectivesView: ["ObjectiveForm: objectives"],
-    OperationsView: ["CreateModal: operations"],
-    SchedulesView: ["CreateScheduleModal: schedules"],
   },
 };
 
+// These may go out twice
+const harmless = [
+  // Sets the same values once more, which changes nothing. What is typed in between must not be left out.
+  "AgentDetailsModal: PATCH agents/*",
+  "DetailsModal: PATCH agents/*",
+  "SettingsView: PATCH config/*",
+  // Only asks for a report
+  "DownloadModal: POST operations/*/event-logs",
+];
+
 const twice = new Set();
-const posts = new Set();
+const sent = new Set();
 test.each(Object.keys(views))("%s sends nothing twice after a double click", async (file) => {
-  for (const isFromTheEnd of [false, true]) {
+  // An operation that has ended has other buttons
+  for (const [state, isFromTheEnd] of ["running", "paused", "finished"].flatMap((state) => [[state, false], [state, true]])) {
+    const answer = (path, data) => JSON.parse(JSON.stringify(data), (key, value) => (key === "state" && value === "running" ? state : value));
     let waiting = [];
-    const refuse = (method, url) => (method === "GET" ? undefined : new Promise((resolve) => { waiting.push({ method, url, resolve }); }));
+    const refuse = (method, url, body) => (method === "GET" ? undefined : new Promise((resolve) => { waiting.push({ method, url, body: JSON.stringify(body), resolve }); }));
     const onAction = async (repeat, element) => {
       if (waiting.length) {
-        const first = waiting.length;
+        const first = [...waiting];
         await repeat();
-        waiting.forEach(({ method, url }, index) => {
-          if (method !== "POST") return;
-          const name = `${nameOf(fileOf(element) ?? file)}: ${nameRequest(url)}`;
-          posts.add(name);
-          if (index >= first) twice.add(name);
+        waiting.forEach((request, index) => {
+          const { method, url, body } = request;
+          const name = `${nameOf(fileOf(element) ?? file)}: ${method} ${nameRequest(url)}`;
+          sent.add(name);
+          // A switch that is clicked twice is on and off again. A new object can have the time in its name.
+          const isSame = (known) => known.method === method && known.url === url && (method === "POST" || known.body === body);
+          if (index >= first.length && first.some(isSame)) twice.add(name);
         });
       }
       waiting.forEach(({ resolve }) => resolve(makeRefusal()));
       waiting = [];
     };
-    await explore(views[file], () => {}, undefined, { refuse, onAction, isFilledIn: true, isFromTheEnd });
+    await explore(views[file], () => {}, undefined, { answer, refuse, onAction, isFilledIn: true, isFromTheEnd });
   }
 }, 300000);
 
 test("only the known parts send something twice after a double click", () => {
   // As many as today. Lower it only with a reason.
-  expect(posts.size).toBeGreaterThanOrEqual(16);
-  expect([...posts]).toContain("AddPotentialLinkModal: operations/*/potential-links");
-  expect([...twice].sort()).toEqual(older.twice);
+  expect(sent.size).toBeGreaterThanOrEqual(40);
+  expect([...sent]).toContain("AddPotentialLinkModal: POST operations/*/potential-links");
+  expect([...twice].sort()).toEqual([...older.twice, ...harmless].sort());
 });
 
 // The server takes the first change of a click and refuses the next one

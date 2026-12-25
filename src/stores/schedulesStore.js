@@ -43,6 +43,7 @@ export const useScheduleStore = defineStore("scheduleStore", {
         this.getSchedules($api);
       } catch (error) {
         console.error("Error deleting schedule", error);
+        throw error;
       }
     },
     async updateSchedule($api, newSchedule) {

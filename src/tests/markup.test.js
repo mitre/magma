@@ -31,7 +31,8 @@ const places = files.flatMap(([file, source]) => findMarkup(file, source).map(({
 
 test("the places that take page markup are found", () => {
   expect(files.length).toBeGreaterThanOrEqual(92);
-  expect(places.length).toBeGreaterThanOrEqual(19);
+  // 19 when some pages still wrote the pop-up of a failed change themselves, instead of showError
+  expect(places.length).toBeGreaterThanOrEqual(17);
 });
 
 test("a place that takes page markup gets only fixed text or a text node", () => {

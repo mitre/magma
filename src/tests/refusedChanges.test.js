@@ -5,22 +5,10 @@ import { vi } from "vitest";
 // The test finds the stores and their actions itself. An action that only writes to the console is listed here.
 const older = "older than this test, its page cannot tell yet";
 const silent = {
-  "abilityStore.deleteAbility": older,
-  "abilityStore.deletePayload": older,
   "abilityStore.saveAbility": older,
-  "abilityStore.savePayload": older,
-  "adversaryStore.deleteAdversary": older,
-  "authStore.logout": "leaves the page in any case",
   "exfilledStore.loadFiles": "reads a list, changes nothing",
-  "operationStore.deleteOperation": older,
   "operationStore.downloadOperationInfo": "reads a report, changes nothing",
   "operationStore.rerunOperation": older,
-  "operationStore.updateLink": older,
-  "operationStore.updateOperation": older,
-  "schedulesStore.deleteSchedule": older,
-  "sourceStore.createSource": older,
-  "sourceStore.deleteSource": older,
-  "sourceStore.saveSource": older,
 };
 
 const modules = import.meta.glob("../stores/*.js", { eager: true });

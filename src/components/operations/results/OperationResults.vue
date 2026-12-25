@@ -4,6 +4,7 @@ import { computed, inject, onBeforeUnmount, ref, shallowRef, watch } from "vue";
 import { useAbilityStore } from "@/stores/abilityStore";
 import { useCoreStore } from "@/stores/coreStore";
 import { useOperationStore } from "@/stores/operationStore";
+import { describeFailure } from "@/utils/errorUtil";
 import { MARKS, describeConflict, findWaiting, holdBack, isOver, readOperation, readSteps } from "@/utils/operationResults";
 import { resultsToCsv } from "@/utils/resultsCsv";
 import { saveInTurn } from "@/utils/saving";
@@ -78,12 +79,17 @@ function nameSteps() {
   abilityStore.getAbilities($api);
 }
 
-// Resolves to false if the server refused
+// Resolves to the reason when the server did not take it
 async function decide(command, isApproved) {
-  const link = await operationStore.updateLink($api, isApproved ? -3 : -2, null, { id: command.link_id });
   const action = isApproved ? "Approved" : "Skipped";
-  message.value = link ? `${action}: ${command.name} on ${command.host}` : "";
-  return Boolean(link);
+  message.value = "";
+  try {
+    await operationStore.updateLink($api, isApproved ? -3 : -2, null, { id: command.link_id });
+    message.value = `${action}: ${command.name} on ${command.host}`;
+    return "";
+  } catch (error) {
+    return describeFailure(error, "command", action.toLowerCase());
+  }
 }
 
 // Without the steps, only the times tell which mark is the later one

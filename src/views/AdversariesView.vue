@@ -1,7 +1,6 @@
 <script setup>
 import { inject, ref, computed } from "vue";
 import { storeToRefs } from "pinia";
-import { toast } from "bulma-toast";
 
 import { useAdversaryStore } from "@/stores/adversaryStore";
 import { useAbilityStore } from "@/stores/abilityStore";
@@ -10,10 +9,11 @@ import { useFilters } from "@/utils/keptFilters";
 import DetailsTable from "@/components/adversaries/DetailsTable.vue";
 import { useCoreDisplayStore } from "@/stores/coreDisplayStore";
 import ImportModal from "@/components/adversaries/ImportModal.vue";
-import { describeError } from "@/utils/errorUtil";
 import { readAll, useFreshLists } from "@/utils/freshLists";
+import { useOnce } from "@/utils/saving";
 
 const $api = inject("$api");
+const { changeOnce } = useOnce();
 
 const adversaryStore = useAdversaryStore();
 const { adversaries, selectedAdversary } = storeToRefs(adversaryStore);
@@ -43,22 +43,7 @@ function selectAdversary(adversary) {
     filters.searchQuery = "";
 }
 
-async function createAdversary() {
-    try {
-        await adversaryStore.createAdversary($api);
-    } catch(error) {
-        console.error("Error creating an adversary", error);
-        toast({
-            // As text, because it holds words of the server
-            message: document.createTextNode(`The profile was not created. ${describeError(error)}`),
-            type: "is-danger",
-            dismissible: true,
-            pauseOnHover: true,
-            duration: 8000,
-            position: "bottom-right",
-        });
-    }
-}
+const createAdversary = () => changeOnce("profile", "created", () => adversaryStore.createAdversary($api));
 </script>
 
 <template lang="pug">

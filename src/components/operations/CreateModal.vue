@@ -11,11 +11,13 @@ import { useCoreStore } from "@/stores/coreStore";
 import { useAgentStore } from "@/stores/agentStore";
 import { useObjectiveStore } from "@/stores/objectiveStore";
 import ObjectiveSummary from "@/components/objectives/ObjectiveSummary.vue";
-import { describeError } from "@/utils/errorUtil";
+import { describeFailure } from "@/utils/errorUtil";
 import { useFreshLists } from "@/utils/freshLists";
 import { NO_ADVERSARY, useOperationChoices } from "@/utils/operationChoices";
+import { useOnce } from "@/utils/saving";
 
 const $api = inject("$api");
+const { once, isSending } = useOnce();
 
 const coreDisplayStore = useCoreDisplayStore();
 const { modals } = storeToRefs(coreDisplayStore);
@@ -88,7 +90,7 @@ async function createOperation() {
     } catch(error) {
         // The window stays open, for example to choose another planner
         console.error("Error creating operation", error);
-        createError.value = `The operation was not created. ${describeError(error)}`;
+        createError.value = describeFailure(error, "operation", "created");
     }
 }
 
@@ -195,7 +197,7 @@ async function createOperation() {
             .notification.is-danger.is-radiusless(v-if="createError") {{ createError }}
         footer.modal-card-foot.is-justify-content-right
             button.button(@click="modals.operations.showCreate = false") Cancel
-            button.button.is-primary(@click="createOperation()") Start 
+            button.button.is-primary(:class="{ 'is-loading': isSending() }" @click="once(createOperation)") Start 
 </template>
 
 <style scoped>

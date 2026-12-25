@@ -1,4 +1,5 @@
-import { ref } from "vue";
+import { reactive, ref } from "vue";
+import { describeFailure, showError } from "@/utils/errorUtil";
 
 const SLOW = 1000;
 
@@ -22,6 +23,38 @@ export function saveInTurn(id, save) {
   });
   queues.set(id, end);
   return turn;
+}
+
+// Sends a change. When the server does not make it, the page says so and why: tryChange("operation", "deleted", () => ...)
+// Resolves to true only when the change was made.
+export async function tryChange(thing, done, send) {
+  try {
+    await send();
+    return true;
+  } catch (error) {
+    showError(describeFailure(error, thing, done));
+    return false;
+  }
+}
+
+// For a button whose change must not be made twice: another click does nothing until the answer is there. A part that
+// changes several objects gives each of them a `key`.
+export function useOnce() {
+  const keys = reactive(new Set());
+  async function once(send, key = "") {
+    if (keys.has(key)) return undefined;
+    keys.add(key);
+    try {
+      return await send();
+    } finally {
+      keys.delete(key);
+    }
+  }
+  return {
+    once,
+    changeOnce: (thing, done, send, key) => once(() => tryChange(thing, done, send), key),
+    isSending: (key = "") => keys.has(key),
+  };
 }
 
 // `isSlow` while one of the promises given to `watchSlow` takes longer than people wait without a sign

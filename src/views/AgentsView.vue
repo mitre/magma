@@ -11,8 +11,10 @@ import { useAuthStore } from "@/stores/authStore";
 import { explainTeam, getAgentStatus } from "@/utils/agentUtil.js";
 import { useFreshLists } from "@/utils/freshLists";
 import { getSystemName } from "@/utils/abilityUtil";
+import { useOnce } from "@/utils/saving";
 
 const $api = inject("$api");
+const { changeOnce } = useOnce();
 
 const agentStore = useAgentStore();
 const { agents, selectedAgent } = storeToRefs(agentStore);
@@ -31,21 +33,20 @@ onBeforeUnmount(() => {
     clearInterval(agentRefreshInterval.value);
 })
 
-function removeDeadAgents() {
-    agents.value.forEach((agent) => {
-        if (getAgentStatus(agent) === "dead") {
-            agentStore.deleteAgent($api, agent.paw);
-        }
-    });
+const removeAgent = ({ paw }) => changeOnce("agent", "removed", () => agentStore.deleteAgent($api, paw), paw);
+
+// One message when some of them stay
+function changeAll(chosen, done, change) {
+    return changeOnce("whole list of agents", done, async () => {
+        const results = await Promise.allSettled(chosen.map(({ paw }) => change($api, paw)));
+        const failure = results.find(({ status }) => status === "rejected");
+        if (failure) throw failure.reason;
+    }, done);
 }
 
-function removeAllAgents() {
-    agents.value.forEach((agent) => agentStore.deleteAgent($api, agent.paw));
-}
-
-function killAllAgents() {
-    agents.value.forEach((agent) => agentStore.killAgent($api, agent.paw));
-}
+const removeDeadAgents = () => changeAll(agents.value.filter((agent) => getAgentStatus(agent) === "dead"), "removed", agentStore.deleteAgent);
+const removeAllAgents = () => changeAll(agents.value, "removed", agentStore.deleteAgent);
+const killAllAgents = () => changeAll(agents.value, "killed", agentStore.killAgent);
 </script>
 
 <template lang="pug">
@@ -117,7 +118,7 @@ table.table.is-striped.is-hoverable.is-fullwidth(v-if="agents.length")
                 span(:class="{ 'has-text-warning': !agent.trusted, 'has-text-success': agent.trusted }") {{ agent.trusted ? 'trusted' : 'untrusted' }}
             td {{ new Date(agent.last_seen).toLocaleString() }}
             td.has-text-centered 
-                button.delete.is-white(@click.stop="agentStore.deleteAgent($api, agent.paw)")
+                button.delete.is-white(@click.stop="removeAgent(agent)")
 .has-text-centered.content(v-if="!agents.length")
     p No deployed agents
 p.has-text-centered(v-if="explainTeam(authStore.group)") {{ explainTeam(authStore.group) }}

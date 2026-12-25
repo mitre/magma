@@ -6,6 +6,7 @@ import { useCoreStore } from "@/stores/coreStore";
 import { useCoreDisplayStore } from "@/stores/coreDisplayStore.js";
 import { useAuthStore } from "@/stores/authStore.js";
 import { pluginPath } from "@/utils/pluginUtil";
+import { useOnce } from "@/utils/saving";
 import PluginModal from "./PluginModal.vue";
 
 const authStore = useAuthStore();
@@ -23,6 +24,7 @@ const menuPlugins = computed(() => availablePlugins.value.filter(({ name }) => n
 const router = useRouter();
 
 const $api = inject("$api");
+const { changeOnce } = useOnce();
 
 try {
   await coreStore.getAvailablePlugins($api);
@@ -34,7 +36,7 @@ try {
 
 function handleLogout() {
   coreDisplayStore.removeAllTabs();
-  authStore.logout($api);
+  changeOnce("session", "ended", () => authStore.logout($api));
 }
 
 function openPluginWindow(pluginName = "") {

@@ -97,7 +97,7 @@ test("signing out empties every store and opens the login page", async () => {
 });
 
 test("nothing changes when signing out has failed", async () => {
-  await act(() => page.auth.logout({ post: async () => { throw new Error("no answer"); } }));
+  await act(() => expect(page.auth.logout({ post: async () => { throw new Error("no answer"); } })).rejects.toThrow("no answer"));
   expect(findLeft().length).toBe(page.stores.length);
   expect(page.router.currentRoute.value.name).toBe("operations");
 });

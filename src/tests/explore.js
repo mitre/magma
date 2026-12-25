@@ -44,7 +44,7 @@ function makeAnswers(order) {
   const objective = { ...operationAnswer.objective, id: "o-1", name: "Goal" };
   const adversary = { ...operationAnswer.adversary, adversary_id: "p-1", name: "Zones", objective: objective.id, atomic_ordering: steps };
   const agents = SYSTEMS.map((platform, index) => ({ ...operationAnswer.host_group[0], platform, paw: `paw${index}`, host: `host${index}` }));
-  const chain = operationAnswer.chain.map((link, index) => ({ ...link, output: "True", ...(index === 1 && { status: -1, finish: null, collect: "" }) }));
+  const chain = operationAnswer.chain.map((link, index) => ({ ...link, output: "True", ...(index === 1 && { status: -1, finish: null, collect: "", output: "False" }) }));
   const operation = { ...operationAnswer, state: "running", adversary, host_group: agents, chain };
   const notRun = REASONS.map((text, index) => ({ paw: `paw${index}`, host: `host${index}`, code: "value_missing", text }));
   const hosts = Object.fromEntries(agents.map(({ host, platform }) => [host, { host, platform, reachable_hosts: [], host_ip_addrs: [] }]));

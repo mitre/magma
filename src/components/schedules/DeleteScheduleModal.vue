@@ -1,18 +1,20 @@
 <script setup>
 import { inject } from "vue";
 import { storeToRefs } from "pinia";
+import { useOnce } from "@/utils/saving";
 
 import { useCoreDisplayStore } from "@/stores/coreDisplayStore";
 import { useScheduleStore } from "@/stores/schedulesStore";
 
 const $api = inject("$api");
+const { changeOnce, isSending } = useOnce();
 
 const coreDisplayStore = useCoreDisplayStore();
 const { modals } = storeToRefs(coreDisplayStore);
 const scheduleStore = useScheduleStore();
 
 async function deleteSchedule() {
-  await scheduleStore.deleteSchedule($api, scheduleStore.selectedScheduleID);
+  if (!(await changeOnce("schedule", "deleted", () => scheduleStore.deleteSchedule($api, scheduleStore.selectedScheduleID)))) return;
   modals.value.schedules.showDelete = false;
   modals.value.schedules.showCreate = false;
 }
@@ -28,7 +30,7 @@ async function deleteSchedule() {
             p Are you sure you want to delete the schedule "{{ scheduleStore.currentSchedule.id }}"? This cannot be undone.
         footer.modal-card-foot.has-text-right
             button.button(@click="modals.schedules.showDelete = false") Cancel
-            button.button.is-danger(@click="deleteSchedule().then(() => {})")
+            button.button.is-danger(:class="{ 'is-loading': isSending() }" @click="deleteSchedule()")
                 span.icon
                     font-awesome-icon(icon="fa-trash")
                 span Delete

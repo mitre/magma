@@ -1,19 +1,21 @@
 <script setup>
 import { inject } from "vue";
 import { storeToRefs } from "pinia";
+import { useOnce } from "@/utils/saving";
 
 import { useCoreDisplayStore } from "../../stores/coreDisplayStore";
 import { useOperationStore } from '../../stores/operationStore';
 
 const $api = inject("$api");
+const { changeOnce, isSending } = useOnce();
 
 const coreDisplayStore = useCoreDisplayStore();
 const { modals } = storeToRefs(coreDisplayStore);
 const operationStore = useOperationStore();
 
 async function deleteOperation() {
-    await operationStore.deleteOperation($api, operationStore.selectedOperationID);
-    modals.value.operations.showDelete = false;
+    const isDeleted = await changeOnce("operation", "deleted", () => operationStore.deleteOperation($api, operationStore.selectedOperationID));
+    if (isDeleted) modals.value.operations.showDelete = false;
 }
 </script>
 
@@ -27,7 +29,7 @@ async function deleteOperation() {
             p Are you sure you want to delete the operation "{{ operationStore.currentOperation.name }}"? This cannot be undone.
         footer.modal-card-foot.has-text-right
             button.button(@click="modals.operations.showDelete = false") Cancel 
-            button.button.is-danger(@click="deleteOperation()") 
+            button.button.is-danger(:class="{ 'is-loading': isSending() }" @click="deleteOperation()") 
                 span.icon
                     font-awesome-icon(icon="fa-trash")
                 span Delete

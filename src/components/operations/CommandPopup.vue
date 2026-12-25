@@ -2,6 +2,7 @@
 import { inject, ref, computed } from "vue";
 
 import { useOperationStore } from "@/stores/operationStore";
+import { useOnce } from "@/utils/saving";
 import { b64DecodeUnicode } from "@/utils/utils";
 import { toast } from "bulma-toast";
 
@@ -10,6 +11,7 @@ const props = defineProps({
 });
 
 const $api = inject("$api");
+const { changeOnce } = useOnce();
 
 const operationStore = useOperationStore();
 
@@ -53,7 +55,7 @@ function copyCommand() {
 <template lang="pug">
 section(v-if="isLinkEditable(props.link)")
     p.is-size-5 Edit Command:
-    textarea.input(v-model="editableCommand")
+    textarea.input(v-model="editableCommand" aria-label="Command")
 .box.p-0.mb-2(v-else)
     div(v-if="isCommandObfuscated")
         label.label Obfuscated
@@ -67,8 +69,8 @@ section(v-if="isLinkEditable(props.link)")
         span Copy
     
 .buttons.p-2(v-if="isLinkEditable(props.link)")
-    button.button.is-primary(@click="operationStore.updateLink($api, -3, editableCommand, props.link)") Approve
-    button.button.is-danger.ml-auto(@click="operationStore.updateLink($api, -2, null, props.link)") Discard 
+    button.button.is-primary(@click="changeOnce('command', 'approved', () => operationStore.updateLink($api, -3, editableCommand, props.link))") Approve
+    button.button.is-danger.ml-auto(@click="changeOnce('command', 'discarded', () => operationStore.updateLink($api, -2, null, props.link))") Discard 
 </template>
 
 <style>

@@ -3,6 +3,7 @@ import { ref, inject, watch } from "vue";
 import { storeToRefs } from "pinia";
 
 import { useSourceStore } from "@/stores/sourceStore.js";
+import { tryChange } from "@/utils/saving";
 
 const $api = inject("$api");
 
@@ -29,7 +30,7 @@ function removeRule(ruleIndex) {
 
 async function saveRules() {
     ruleIndexToEdit.value = -1;
-    await sourceStore.saveSource($api);
+    await tryChange("fact source", "saved", () => sourceStore.saveSource($api));
 } 
 </script>
 

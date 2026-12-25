@@ -7,8 +7,10 @@ import FactTable from "@/components/sources/FactTable.vue";
 import RelationshipTable from "@/components/sources/RelationshipTable.vue";
 import RuleTable from "@/components/sources/RuleTable.vue";
 import { useFreshLists } from "@/utils/freshLists";
+import { tryChange, useOnce } from "@/utils/saving";
 
 const $api = inject("$api");
+const { changeOnce } = useOnce();
 
 const sourceStore = useSourceStore();
 const { sources, selectedSource } = storeToRefs(sourceStore);
@@ -35,19 +37,17 @@ watch([sources, isEditingName], () => {
 
 function saveSource() {
   selectedSource.value.name = newSourceName.value;
-  sourceStore.saveSource($api);
+  tryChange("fact source", "saved", () => sourceStore.saveSource($api));
   isEditingName.value = false;
 }
 
-async function createSource(duplicate) {
-  const newSource = await sourceStore.createSource($api, duplicate);
-  // Nothing came back: the server refused it, and the chosen source stays
-  if (newSource) sourceStore.selectSource(newSource);
+// When the server refuses, the chosen source stays
+function createSource(duplicate) {
+  changeOnce("fact source", "created", async () => sourceStore.selectSource(await sourceStore.createSource($api, duplicate)), duplicate);
 }
 
-async function deleteSource() {
-  // Clears the choice, except when the server refuses
-  await sourceStore.deleteSource($api);
+function deleteSource() {
+  changeOnce("fact source", "deleted", () => sourceStore.deleteSource($api));
 }
 
 function downloadSource() {

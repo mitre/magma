@@ -1,5 +1,7 @@
+import { flushPromises } from "@vue/test-utils";
 import { vi } from "vitest";
 
+import { useCoreDisplayStore } from "../stores/coreDisplayStore";
 import { explore, fileOf, prepare, views } from "./explore";
 
 // A person has to see when the server could not do something, and why. Otherwise a page says "done" after a refused change,
@@ -7,7 +9,7 @@ import { explore, fileOf, prepare, views } from "./explore";
 // It lets each request fail with a reason of its own and looks for this reason on the page.
 
 const { messages } = vi.hoisted(() => ({ messages: [] }));
-vi.mock("bulma-toast", () => ({ toast: ({ message }) => messages.push(message.textContent ?? message) }));
+vi.mock("bulma-toast", () => ({ toast: ({ message, type }) => messages.push(`${type}: ${message.textContent ?? message}`) }));
 
 // The charts of the home page do not wait for their requests, so nobody catches the error. The test sees that nothing is shown.
 const others = process.listeners("unhandledRejection");
@@ -43,28 +45,25 @@ const isShown = (reason) => [document.body.textContent, ...messages].some((text)
 
 // The pages below are older than this test and keep the reason for themselves. An entry has to go when its page is repaired.
 // "part: request" when the button is not in the file of the page itself.
-const silentAbility = ["CreateEditAbility: DELETE abilities/*", "CreateEditAbility: PATCH abilities/*", "CreateEditAbility: POST abilities"];
+const silentAbility = ["CreateEditAbility: PATCH abilities/*", "CreateEditAbility: POST abilities"];
 const silentChanges = {
   AbilitiesView: silentAbility,
-  AdversariesView: [...silentAbility, "DeleteAdversaryConfirmationModal: DELETE adversaries/*"],
-  AgentsView: ["DELETE agents/*", "DetailsModal: PATCH agents/*", "DetailsModal: POST agents-kill/*", "POST agents-kill/*"],
-  // Logging out leaves the page in any case
-  App: ["Navigation: POST logout"],
+  AdversariesView: silentAbility,
   // This one only asks for the list of files
   ExfilledFilesView: ["POST api/*"],
-  FactSourcesView: ["AbilitySelection: PUT sources/*", "DELETE sources/*", "FactTable: PUT sources/*", "POST sources", "PUT sources/*", "RelationshipTable: PUT sources/*", "RuleTable: PUT sources/*"],
   LoginView: ["POST enter"],
   OperationsView: [
-    "AgentDetailsModal: PATCH agents/*", "AgentDetailsModal: POST agents-kill/*", "DeleteModal: DELETE operations/*",
     // This one only asks for a report
     "DownloadModal: POST operations/*/event-logs",
-    "PATCH operations/*",
     // An operation that runs again
     "POST operations",
-    "WaitingCommands: PATCH operations/*/links/*",
   ],
-  PayloadsView: ["DELETE payloads/*", "UploadModal: POST payloads"],
-  SchedulesView: ["DeleteScheduleModal: DELETE schedules/*"],
+};
+// A window that closes, or a green message, says that the change was made. These parts are older, too.
+const claimedChanges = {
+  AdversariesView: ["CreateEditAbility: PATCH abilities/*"],
+  // Closes also without the report
+  OperationsView: ["DownloadModal: POST operations/*/event-logs"],
 };
 const silentLists = {
   AbilitiesView: ["GET abilities"],
@@ -111,10 +110,11 @@ test.each(Object.keys(views))("%s says why a change was refused", async (file) =
   const look = (element) => {
     // Two windows of a page can ask for the same change
     const part = nameOf((element && fileOf(element)) ?? file);
-    refused.forEach(({ request: name, reason }) => {
+    refused.forEach(({ request: name }) => {
       const request = part === nameOf(file) ? name : `${part}: ${name}`;
       changes.add(`${nameOf(file)} ${request}`);
-      if (!isShown(reason)) silent.add(request);
+      // One click can ask for the same change of several objects, and one of the reasons is enough
+      if (!refused.some((other) => other.request === name && isShown(other.reason))) silent.add(request);
     });
     refused = [];
   };
@@ -129,6 +129,37 @@ test.each(Object.keys(views))("%s says why a change was refused", async (file) =
     await explore(views[file], look, undefined, { refuse, answer, isFilledIn: true, isFromTheEnd: true });
   }
   expect([...silent].sort()).toEqual(silentChanges[nameOf(file)] ?? []);
+}, 300000);
+
+const kept = new Set();
+test.each(Object.keys(views))("%s does not say that a refused change was made", async (file) => {
+  const claimed = new Set();
+  let refused = [];
+  let open = [];
+  const refuse = (method, url) => {
+    if (method === "GET") return undefined;
+    refused.push(nameRequest(method, url));
+    return makeError().error;
+  };
+  const look = async (element) => {
+    const isClosed = open.some((window) => window.contains(element) && !(window.isConnected && window.matches(".is-active")));
+    const isClaimed = isClosed || messages.some((text) => text.startsWith("is-success: "));
+    refused.forEach((request) => {
+      const name = `${element ? nameOf(fileOf(element) ?? file) : nameOf(file)}: ${request}`;
+      if (isClaimed) claimed.add(name);
+      else if (open.some((window) => window.contains(element))) kept.add(name);
+    });
+    refused = [];
+    messages.splice(0);
+    // Opens every window again that a click has closed
+    Object.values(useCoreDisplayStore().modals).forEach((windows) => Object.keys(windows).forEach((name) => {
+      if (typeof windows[name] === "boolean") windows[name] = true;
+    }));
+    await flushPromises();
+    open = [...document.body.querySelectorAll(".modal.is-active")];
+  };
+  for (const isFromTheEnd of [false, true]) await explore(views[file], look, undefined, { refuse, isFilledIn: true, isFromTheEnd });
+  expect([...claimed].sort()).toEqual(claimedChanges[nameOf(file)] ?? []);
 }, 300000);
 
 const lists = new Set();
@@ -185,6 +216,7 @@ test("every change that the pages can ask for was sent", () => {
 
 test("the requests were found", () => {
   // As many as today. Lower it only with a reason.
+  expect(kept.size).toBeGreaterThanOrEqual(10);
   expect(changes.size).toBeGreaterThanOrEqual(46);
   // 46 when closed windows asked for their lists, too. Now these are counted when their window is open.
   expect(lists.size).toBeGreaterThanOrEqual(34);

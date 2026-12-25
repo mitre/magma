@@ -7,6 +7,7 @@ import { getSystemName } from "@/utils/abilityUtil";
 import CodeEditor from "@/components/core/CodeEditor.vue";
 import AutoSuggest from "@/components/core/AutoSuggest.vue";
 import { readAll, useFreshLists } from "@/utils/freshLists";
+import { useOnce } from "@/utils/saving";
 
 const props = defineProps({
   ability: Object,
@@ -16,6 +17,7 @@ const props = defineProps({
 const emit = defineEmits(["close"]);
 
 const $api = inject("$api");
+const { changeOnce } = useOnce();
 
 const abilityStore = useAbilityStore();
 const { tactics, techniqueIds, techniqueNames, platforms, payloads } =
@@ -96,8 +98,7 @@ function validateAndSave() {
 }
 
 async function deleteAbility() {
-  await abilityStore.deleteAbility($api, abilityToEdit.value.ability_id);
-  emit("close");
+  if (await changeOnce("ability", "deleted", () => abilityStore.deleteAbility($api, abilityToEdit.value.ability_id))) emit("close");
 }
 </script>
 

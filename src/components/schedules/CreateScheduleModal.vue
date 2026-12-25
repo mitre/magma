@@ -2,9 +2,10 @@
 import { computed, ref, inject, watch } from "vue";
 import { storeToRefs } from "pinia";
 import { toast } from "bulma-toast";
-import { describeError, showError } from "@/utils/errorUtil";
+import { describeFailure, showError } from "@/utils/errorUtil";
 import { useFreshLists } from "@/utils/freshLists";
 import { NO_ADVERSARY, useOperationChoices } from "@/utils/operationChoices";
+import { useOnce } from "@/utils/saving";
 
 import { useCoreDisplayStore } from "@/stores/coreDisplayStore";
 import { useScheduleStore } from "@/stores/schedulesStore";
@@ -17,6 +18,7 @@ import ObjectiveSummary from "@/components/objectives/ObjectiveSummary.vue";
 import cron from "cron-validate";
 
 const $api = inject("$api");
+const { once, isSending } = useOnce();
 
 const coreDisplayStore = useCoreDisplayStore();
 const { modals } = storeToRefs(coreDisplayStore);
@@ -158,17 +160,7 @@ async function createSchedule(newSchedule) {
     closeModal();
   } catch (error) {
     console.error("Error creating schedule", error);
-    toast({
-      // As text, because it holds words of the server
-      message: document.createTextNode(
-        `The schedule was not created. ${describeError(error)}`
-      ),
-      type: "is-danger",
-      dismissible: true,
-      pauseOnHover: true,
-      duration: 8000,
-      position: "bottom-right",
-    });
+    showError(describeFailure(error, "schedule", "created"));
   }
 }
 
@@ -186,17 +178,7 @@ async function updateSchedule(newSchedule) {
     closeModal();
   } catch (error) {
     console.error("Error updating schedule", error);
-    toast({
-      // As text, because it holds words of the server
-      message: document.createTextNode(
-        `The schedule was not updated. ${describeError(error)}`
-      ),
-      type: "is-danger",
-      dismissible: true,
-      pauseOnHover: true,
-      duration: 8000,
-      position: "bottom-right",
-    });
+    showError(describeFailure(error, "schedule", "updated"));
   }
 }
 
@@ -322,7 +304,7 @@ async function callApi() {
       button.button.is-danger(@click="modals.schedules.showDelete = true" v-if="scheduleStore.currentSchedule") Delete
       div
         button.button(@click="closeModal()") Cancel
-        button.button.is-primary(@click="callApi().then(() => {})")
+        button.button.is-primary(:class="{ 'is-loading': isSending() }" @click="once(callApi)")
           span(v-if="scheduleStore.currentSchedule") Update
           span(v-else) Create
 </template>

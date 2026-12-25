@@ -82,6 +82,7 @@ export const useAdversaryStore = defineStore("adversaryStore", {
         adversaries.drop(this, adversary_id);
       } catch (error) {
         console.error("Error deleting adversary", error);
+        throw error;
       }
     },
     selectAdversary(adversary) {

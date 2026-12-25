@@ -71,7 +71,8 @@ export const useAbilityStore = defineStore("abilityStore", {
                 await $api.delete(`/api/v2/abilities/${abilityId}`);
                 abilities.drop(this, abilityId);
             } catch(error) {
-                console.error("Error fetching abilities", error);
+                console.error("Error deleting ability", error);
+                throw error;
             }
         },
         async getPayloads($api, sort=false, excludePlugins=false, addPath=false) {
@@ -99,6 +100,7 @@ export const useAbilityStore = defineStore("abilityStore", {
                 payloads.keep(this, name, index === -1 ? undefined : index);
             } catch(error) {
                 console.error("Error uploading payload.", error);
+                throw error;
             }
         },
         async deletePayload($api, payloadName, addPath=false) {
@@ -108,6 +110,7 @@ export const useAbilityStore = defineStore("abilityStore", {
                     (addPath ? payload.replace(/^data\/payloads\//, '') : payload) === payloadName));
             } catch(error) {
                 console.error("Error deleting payload.", error);
+                throw error;
             }
         },
     },

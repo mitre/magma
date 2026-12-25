@@ -52,6 +52,7 @@ export const useOperationStore = defineStore("operationStore", {
         this.getOperations($api);
       } catch (error) {
         console.error("Error deleting operation", error);
+        throw error;
       }
     },
     async updateOperationChain($api) {
@@ -72,6 +73,7 @@ export const useOperationStore = defineStore("operationStore", {
         this.getOperations($api);
       } catch (error) {
         console.error("Error updating operation", error);
+        throw error;
       }
     },
     async rerunOperation($api) {
@@ -123,6 +125,7 @@ export const useOperationStore = defineStore("operationStore", {
         return response.data;
       } catch (error) {
         console.error("Error updating link state", error);
+        throw error;
       }
     },
     // The server refuses a command when a limit is reached, for example. These three throw the error of the request, the

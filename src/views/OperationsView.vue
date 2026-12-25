@@ -40,8 +40,10 @@ import {
 import { getLinkStatus, nameOperationState } from "@/utils/operationUtil.js";
 import { describeError, isRefused, showError } from "@/utils/errorUtil";
 import { oneAtATime, readAll, useFreshLists } from "@/utils/freshLists";
+import { useOnce } from "@/utils/saving";
 
 const $api = inject("$api");
+const { once, changeOnce } = useOnce();
 
 const coreDisplayStore = useCoreDisplayStore();
 const operationStore = useOperationStore();
@@ -223,13 +225,16 @@ function selectOperation() {
   }, "3000");
 }
 
-async function updateAuto(event) {
-  // operationStore.operations[operationStore.selectedOperationID].autonomous = event.target.checked ? 1 : 0;
-  await operationStore.updateOperation(
-    $api,
-    "autonomous",
-    event.target.checked ? 1 : 0
-  );
+// Another choice for the same field goes out at once: nobody waits to stop an operation
+const updateOperation = (field, value) => changeOnce("operation", "changed", () => operationStore.updateOperation($api, field, value), `${field} ${value}`);
+
+// The two controls show again what the operation has when the change was not made
+async function updateAuto({ target }) {
+  if (!(await updateOperation("autonomous", target.checked ? 1 : 0))) target.checked = operationStore.currentOperation?.autonomous === 1;
+}
+
+async function updateObfuscator({ target }) {
+  if (!(await updateOperation("obfuscator", target.value))) target.value = operationStore.currentOperation?.obfuscator;
 }
 
 function isRerun() {
@@ -390,22 +395,22 @@ Graph(@scroll="highlightLink")
         .column.is-4.pt-0.pb-0
             span.has-text-success.is-flex.is-justify-content-center {{ nameOperationState(operationStore.operations[operationStore.selectedOperationID].state) }}
             .is-flex.is-justify-content-center.is-align-items-center.pb-2
-                a.icon.is-medium.ml-3.mr-3(v-if="!isRerun()" @click="operationStore.updateOperation($api, 'state', 'cleanup')" v-tooltip="'Stop'")
+                a.icon.is-medium.ml-3.mr-3(v-if="!isRerun()" @click="updateOperation('state', 'cleanup')" v-tooltip="'Stop'")
                     font-awesome-icon.fa-2x(icon="fas fa-stop")
-                a.icon.is-medium.ml-3.mr-3(v-if="!isRerun() && operationStore.operations[operationStore.selectedOperationID].state === 'paused' || operationStore.operations[operationStore.selectedOperationID].state === 'run_one_link'" @click="operationStore.updateOperation($api, 'state', 'running')" v-tooltip="'Play'")
+                a.icon.is-medium.ml-3.mr-3(v-if="!isRerun() && operationStore.operations[operationStore.selectedOperationID].state === 'paused' || operationStore.operations[operationStore.selectedOperationID].state === 'run_one_link'" @click="updateOperation('state', 'running')" v-tooltip="'Play'")
                     font-awesome-icon.fa-2x(icon="fas fa-play")
-                a.icon.is-medium.ml-3.mr-3(v-else v-if="!isRerun()" @click="operationStore.updateOperation($api, 'state', 'paused')" v-tooltip="'Pause'")
+                a.icon.is-medium.ml-3.mr-3(v-else v-if="!isRerun()" @click="updateOperation('state', 'paused')" v-tooltip="'Pause'")
                     font-awesome-icon.fa-2x(icon="fas fa-pause")
-                a.icon.is-medium.ml-3.mr-3(v-if ="!isRerun()" @click="operationStore.updateOperation($api, 'state', 'run_one_link')" v-tooltip="'Run one link'")
+                a.icon.is-medium.ml-3.mr-3(v-if ="!isRerun()" @click="updateOperation('state', 'run_one_link')" v-tooltip="'Run one link'")
                     font-awesome-icon.fa-2x(icon="fas fa-play")
                     span.mt-5 1
-                a.icon.is-medium.ml-3.mr-3(v-if="isRerun()" @click="operationStore.rerunOperation($api)" v-tooltip="'Re-run Operation'")
+                a.icon.is-medium.ml-3.mr-3(v-if="isRerun()" @click="once(() => operationStore.rerunOperation($api), 'run again')" v-tooltip="'Re-run Operation'")
                     font-awesome-icon.fa-2x(icon="fas fa-redo")
         .column.is-4.is-flex.is-justify-content-right.is-align-items-center.is-flex-wrap-wrap.pt-0.pb-0
             span.is-size-6 Obfuscator: 
             .control(v-if="operationStore.isOperationRunning()")
                 .select.ml-1.mr-4
-                    select(v-model="operationStore.operations[operationStore.selectedOperationID].obfuscator" @change="operationStore.updateOperation($api, 'obfuscator', operationStore.operations[operationStore.selectedOperationID].obfuscator)" @mouseenter="readObfuscators()" @focus="readObfuscators()")
+                    select(:value="operationStore.operations[operationStore.selectedOperationID].obfuscator" @change="updateObfuscator($event)" @mouseenter="readObfuscators()" @focus="readObfuscators()")
                         option(v-for="(obf, idx) in coreStore.obfuscators" :key="idx" :value="obf.name") {{ `${obf.name}` }}
             .control(v-else)
                 .select.ml-1.mr-4
@@ -534,7 +539,7 @@ table.table.is-fullwidth.is-narrow.is-striped.mb-8#link-table(v-if="operationSto
                             OutputPopup(:link="link" :ref="(popup) => (outputPopups[link.id] = popup)")
                 span(v-else) No output
             td(v-if="operationStore.currentOperation.state === 'running'")
-                a.icon(@click="rerunLink(link)" v-tooltip="'Re-run Link'")
+                a.icon(@click="once(() => rerunLink(link), link.id)" v-tooltip="'Re-run Link'")
                     font-awesome-icon(icon="fas fa-redo")
         ManualCommand(v-if="modals.operations.showAddManualCommand")
                 

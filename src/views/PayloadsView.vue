@@ -6,8 +6,10 @@ import { useCoreDisplayStore } from "@/stores/coreDisplayStore";
 import UploadModal from "@/components/payloads/UploadModal.vue";
 import { useAbilityStore } from "@/stores/abilityStore";
 import { useFreshLists } from "@/utils/freshLists";
+import { useOnce } from "@/utils/saving";
 
 const $api = inject("$api");
+const { changeOnce } = useOnce();
 
 const abilityStore = useAbilityStore();
 const coreDisplayStore = useCoreDisplayStore();
@@ -42,6 +44,7 @@ const nonPluginStructuredPayloads = computed(() => {
 
 useFreshLists(() => abilityStore.getPayloads($api, true, false, true));
 
+const deletePayload = (name) => changeOnce("payload", "deleted", () => abilityStore.deletePayload($api, name, true), name);
 </script>
 
 <template lang="pug">
@@ -78,7 +81,7 @@ hr
                 td {{ payload.fileName }}
                 td.is-four-fifths {{ payload.fullPath }}
                 td.has-text-centered
-                    button.delete.is-white(@click.stop="abilityStore.deletePayload($api, payload.fileName, true)")
+                    button.delete.is-white(@click.stop="deletePayload(payload.fileName)")
 
 .content
     h2 Plugin Payloads

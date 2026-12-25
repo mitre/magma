@@ -145,9 +145,13 @@ const addSecond = (path, data) => {
   return [data[0], Object.fromEntries(second)];
 };
 
-// "Add 3 Potential Links" sends a request for each value and stops when the first one is refused, so this test never sees the last one
-const unseen = "AddPotentialLinkModal: Enter a custom value";
-let isUnseen = false;
+const unsent = [
+  // "Add 3 Potential Links" sends a request for each value and stops when the first one is refused, so this test never sees the last one
+  "AddPotentialLinkModal: Enter a custom value",
+  // "Discard" needs no command
+  "CommandPopup: Command",
+];
+const seenUnsent = new Set();
 
 const fields = new Set();
 test.each(Object.keys(views))("%s sends what is written into its fields", async (file) => {
@@ -179,7 +183,7 @@ test.each(Object.keys(views))("%s sends what is written into its fields", async 
     sent = [];
     await explore(views[file], () => { sent = []; }, undefined, { refuse: refuseForm, onAction, answer: addSecond, isFilledIn: true, isFromTheEnd });
   }
-  isUnseen ||= lost.delete(unseen);
+  unsent.filter((name) => lost.delete(name)).forEach((name) => seenUnsent.add(name));
   expect([...lost]).toEqual([]);
 }, 300000);
 
@@ -187,8 +191,8 @@ test("the boxes and the forms are found", () => {
   // As many as today. Lower it only with a reason: 21 before the mark of a command was saved at once, without a form.
   expect(boxes.size).toBeGreaterThanOrEqual(20);
   // As many as today. Lower it only with a reason. A note to a command is saved by itself, without a form.
-  expect(fields.size).toBeGreaterThanOrEqual(34);
-  expect(isUnseen).toBe(true);
+  expect(fields.size).toBeGreaterThanOrEqual(35);
+  expect([...seenUnsent].sort()).toEqual(unsent);
   expect([...forms].sort()).toEqual(expect.arrayContaining(["CreateEditAbility", "CreateScheduleModal", "DetailsModal", "ObjectiveForm"]));
   expect(ofServer.filter((field) => !unsaid.has(field))).toEqual([]);
 });

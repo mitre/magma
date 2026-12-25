@@ -57,6 +57,7 @@ export const useSourceStore = defineStore("sourceStore", {
                 if (this.selectedSource.id === id) this.savedSource = sent;
             } catch(error) {
                 console.error("Error saving sources", error);
+                throw error;
             }
         },
         async createSource($api, duplicate) {
@@ -76,6 +77,7 @@ export const useSourceStore = defineStore("sourceStore", {
                 return newSource;
             } catch(error) {
                 console.error("Error creating sources", error);
+                throw error;
             }
         },
         async deleteSource($api) {
@@ -87,6 +89,7 @@ export const useSourceStore = defineStore("sourceStore", {
                 await this.getSources($api);
             } catch(error) {
                 console.error("Error removing sources", error);
+                throw error;
             }
         }
     },

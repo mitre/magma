@@ -6,6 +6,7 @@ import { toast } from "bulma-toast";
 import AbilitySelection from "@/components/abilities/AbilitySelection.vue";
 import AddAbilitiesFromAdversaryModal from "@/components/adversaries/AddAbilitiesFromAdversaryModal.vue";
 import { useSourceStore } from "@/stores/sourceStore.js";
+import { tryChange } from "@/utils/saving";
 import { getAbilityFacts } from "@/utils/abilityUtil.js";
 
 const $api = inject("$api");
@@ -35,7 +36,7 @@ function removeFact(factIndex) {
 
 async function saveFacts() {
   factIndexToEdit.value = -1;
-  await sourceStore.saveSource($api);
+  await tryChange("fact source", "saved", () => sourceStore.saveSource($api));
 }
 
 async function addFromAbility(ability) {
@@ -61,7 +62,7 @@ async function addFromAbility(ability) {
     });
   });
   showAbilitySelection.value = false;
-  await sourceStore.saveSource($api);
+  await tryChange("fact source", "saved", () => sourceStore.saveSource($api));
 }
 
 async function addFromAdversary(abilities) {

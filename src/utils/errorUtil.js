@@ -29,6 +29,12 @@ export function isRefused(error) {
   return Boolean(error.response) && error.response.status < 500;
 }
 
+// For a change that the server did not make: describeFailure(error, "operation", "deleted")
+export function describeFailure(error, thing, done) {
+  const result = isRefused(error) ? `The ${thing} was not ${done}.` : `It is not known whether the ${thing} was ${done}.`;
+  return `${result} ${describeError(error)}`;
+}
+
 // The server puts its messages at different depths: { error, details } or { json: { field: [message] } }.
 // It counts the steps of a profile from 0: { json: { atomic_ordering: { 0: [message] } } }
 function collectText(value, field = "") {

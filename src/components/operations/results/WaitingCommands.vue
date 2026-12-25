@@ -3,25 +3,25 @@ import { nextTick, ref } from "vue";
 
 const props = defineProps({
   commands: { type: Array, required: true },
-  // (command, isApproved) => Promise of false if the server refused
+  // (command, isApproved) => Promise of the reason when the server did not take it, else of ""
   decide: { type: Function, required: true },
 });
 
 const box = ref(null);
 const busyId = ref("");
-const failedId = ref("");
+const failure = ref({});
 
 const describe = (command) => `${command.is_cleanup ? "Clean-Up of " : ""}${command.name} on ${command.host}`;
 
 async function choose(command, isApproved) {
   if (busyId.value) return;
   busyId.value = command.link_id;
-  const isDone = await props.decide(command, isApproved);
+  const reason = await props.decide(command, isApproved);
   busyId.value = "";
-  failedId.value = isDone ? "" : command.link_id;
+  failure.value = reason ? { id: command.link_id, reason } : {};
   // The buttons of this command are gone now. Without this, the keyboard starts again at the top of the page.
   await nextTick();
-  if (isDone) (box.value?.querySelector("button") ?? box.value?.querySelector("h3"))?.focus();
+  if (!reason) (box.value?.querySelector("button") ?? box.value?.querySelector("h3"))?.focus();
 }
 </script>
 
@@ -35,7 +35,7 @@ section.box(ref="box")
                 |  on {{ command.host }}
                 pre(v-if="command.command") {{ command.command }}
                 p(v-else) Command Not Loaded
-                p.failed(v-if="failedId === command.link_id" role="alert") Not accepted. The command is still waiting.
+                p.failed(v-if="failure.id === command.link_id" role="alert") {{ failure.reason }}
             .buttons.mb-0
                 button.button.is-primary(type="button" :aria-disabled="busyId !== ''" :aria-label="`Approve ${describe(command)}`" @click="choose(command, true)") Approve
                 button.button(type="button" :aria-disabled="busyId !== ''" :aria-label="`Skip ${describe(command)}`" @click="choose(command, false)") Skip

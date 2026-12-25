@@ -68,6 +68,7 @@ export const useAuthStore = defineStore({
         loadPage("/login");
       } catch (error) {
         console.log(error);
+        throw error;
       }
     },
   },

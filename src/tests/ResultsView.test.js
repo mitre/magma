@@ -673,10 +673,11 @@ describe("waiting commands", () => {
   });
 
   test("says so when the server refuses", async () => {
-    useOperationStore().updateLink.mockResolvedValue(undefined);
+    useOperationStore().updateLink.mockRejectedValue({ response: { status: 409, data: { error: "The command is over already" } } });
     await buttonNamed("Approve").trigger("click");
     await flushPromises();
-    expect(wrapper.find("[role=alert]").text()).toContain("still waiting");
+    expect(wrapper.find("[role=alert]").text()).toBe("The command was not approved. The command is over already");
+    expect(wrapper.find("[role=status]").text()).toBe("");
   });
 
   test("the keyboard goes on with the next command", async () => {
