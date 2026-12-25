@@ -201,11 +201,113 @@ describe("the steps of a profile", () => {
     $api.patch.mockReturnValueOnce(new Promise((_, reject) => (fail = reject)));
     await button("Remove step 1, <b>Who</b> am I").trigger("click");
     await button("Save").trigger("click");
-    store.selectAdversary({ ...profile, adversary_id: "p-2", name: "Other" });
+    store.adversaries.push({ ...profile, adversary_id: "p-2", name: "Other" });
+    store.selectAdversary(store.adversaries[1]);
     fail({ request: {} });
     await flushPromises();
     expect(wrapper.find(".notification").text()).toBe('"Look around" was not saved. The server does not answer.');
     expect(store.hasUnsavedChanges).toBe(false);
+    // They are there when it is opened again
+    store.selectAdversary(store.adversaries[0]);
+    await flushPromises();
+    expect(names()).toEqual(["List a folder", "Undefined Ability"]);
+    expect(wrapper.text()).toContain("Not saved yet");
+  });
+
+  // From now on the answer waits for the returned function. Without data the server refuses
+  function holdAnswer() {
+    let give;
+    $api.patch.mockImplementationOnce((url, data) => new Promise((resolve, reject) => {
+      give = async (isMade = true) => {
+        if (isMade) resolve({ status: 200, data: { ...profile, ...data } });
+        else reject({ request: {} });
+        await flushPromises();
+      };
+    }));
+    return (isMade) => give(isMade);
+  }
+
+  test.each([["before the answer", true], ["after the answer", false]])("what is changed during a save is there again when another profile was opened %s", async (_, isEarly) => {
+    store.adversaries.push({ ...profile, adversary_id: "p-2", name: "Other" });
+    const giveAnswer = holdAnswer();
+    await button("Remove step 1, <b>Who</b> am I").trigger("click");
+    await button("Save").trigger("click");
+    await button("Edit name and description").trigger("click");
+    await field("Adversary name").setValue("Typed");
+    await stepRows()[0].trigger("click");
+    await field("dir.path on Linux, use 1").setValue("/typed");
+    await form().trigger("submit");
+    if (!isEarly) await giveAnswer();
+    expect(wrapper.text()).toContain("Not saved yet");
+    store.selectAdversary(store.adversaries[1]);
+    await flushPromises();
+    expect(names()).toHaveLength(3);
+    expect(wrapper.text()).not.toContain("Not saved yet");
+    if (isEarly) await giveAnswer();
+    // The ability gets another name in the meantime
+    useAbilityStore().abilities = [{ ...abilities[0], name: "New name" }];
+    await flushPromises();
+    store.selectAdversary(store.adversaries[0]);
+    await flushPromises();
+    expect(names()).toEqual(["New name", "Undefined Ability"]);
+    expect(stepRows()[0].text()).toContain("/typed");
+    expect(wrapper.text()).toContain("Not saved yet");
+    await button("Save").trigger("click");
+    await flushPromises();
+    expect($api.patch.mock.lastCall[1].name).toBe("Typed");
+    expect(JSON.stringify(sentSteps())).toContain("/typed");
+    expect(wrapper.text()).not.toContain("Not saved yet");
+  });
+
+  // Somebody saves without a change. While the answer is on its way, the list brings what somebody else has saved
+  test("after a save that is refused the page shows what the server has, but not while a step is in the form", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const save = async () => {
+      const giveAnswer = holdAnswer();
+      await button("Save").trigger("click");
+      return giveAnswer;
+    };
+    let giveAnswer = await save();
+    store.adversaries = [{ ...profile, name: "Theirs" }];
+    await flushPromises();
+    expect(store.selectedAdversary.name).toBe("Look around");
+    await giveAnswer(false);
+    expect(store.selectedAdversary.name).toBe("Theirs");
+
+    giveAnswer = await save();
+    await stepRows()[1].trigger("click");
+    await field("dir.path on Linux, use 1").setValue("/typed");
+    store.adversaries = [{ ...profile, name: "Theirs again", atomic_ordering: ["user"] }];
+    await flushPromises();
+    await giveAnswer(false);
+    await form().trigger("submit");
+    expect(stepRows()[1].text()).toContain("/typed");
+    expect(store.hasUnsavedChanges).toBe(true);
+  });
+
+  // Otherwise the focus would be lost
+  test("the rows of a profile stay when it was saved and when the list is read again", async () => {
+    await button("Remove step 1, <b>Who</b> am I").trigger("click");
+    const row = stepRows()[0].element;
+    const ids = store.selectedAdversaryRows.map(({ row_id }) => row_id);
+    await button("Save").trigger("click");
+    await flushPromises();
+    store.adversaries = JSON.parse(JSON.stringify(store.adversaries));
+    await flushPromises();
+    expect(store.selectedAdversaryRows.map(({ row_id }) => row_id)).toEqual(ids);
+    expect(stepRows()[0].element).toBe(row);
+  });
+
+  test("a saved change leaves the step in the form", async () => {
+    const giveAnswer = holdAnswer();
+    await button("Remove step 1, <b>Who</b> am I").trigger("click");
+    await button("Save").trigger("click");
+    await stepRows()[0].trigger("click");
+    await field("dir.path on Linux, use 1").setValue("/typed");
+    await giveAnswer();
+    await form().trigger("submit");
+    expect(stepRows()[0].text()).toContain("/typed");
+    expect(store.hasUnsavedChanges).toBe(true);
   });
 
   test("the typed values stay when the ability is edited from the form", async () => {

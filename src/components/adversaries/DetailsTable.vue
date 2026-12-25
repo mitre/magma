@@ -73,8 +73,9 @@ watch(() => selectedAdversary.value.adversary_id, () => {
 // The entries of the list change when an ability is changed, created or deleted
 watch(() => [...abilities.value], () => adversaryStore.updateSelectedAdversaryAbilities());
 
-// Not while somebody has a step in the form or under the mouse: it would no longer be in the profile
-watch([adversaries, selectedStep, dragIndex], () => {
+// Also when the last answer to a save is there. Not while somebody has a step in the form or under the mouse: it would no
+// longer be in the profile
+watch([adversaries, selectedStep, dragIndex, hasUnsavedChanges], () => {
     if (!selectedStep.value && dragIndex.value === null) adversaryStore.followList();
 });
 

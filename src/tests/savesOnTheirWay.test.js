@@ -1,5 +1,6 @@
 import { createPinia, setActivePinia } from "pinia";
 import { vi } from "vitest";
+import { toRaw } from "vue";
 
 // Somebody saves, goes on, saves again or opens another object. The server can refuse a save, and its answers come at any time
 // and in any order. When all of them are there, a page without changes says so and shows what somebody else saves next.
@@ -18,6 +19,7 @@ const STEPS = {
   save: (page) => page.save(),
   "a save that the server refuses": (page) => page.save(true),
   "open the other one": (page) => page.toggle(),
+  "open the same one again": (page) => page.select(),
   "read the list": (page) => page.read(),
   "first answer": (page) => page.answer(0),
   "last answer": (page) => page.answer(-1),
@@ -34,7 +36,7 @@ function openPage(use) {
   setActivePinia(createPinia());
   const store = use();
   const findAction = (start) => Object.keys(store).find((name) => name.startsWith(start) && typeof store[name] === "function");
-  const [get, select, save] = ["get", "select", "save"].map(findAction);
+  const [get, select, save, remove] = ["get", "select", "save", "delete"].map(findAction);
   const server = IDS.map((id) => ({ id, adversary_id: id, name: "start", description: "", objective: "", facts: [], rules: [], relationships: [], atomic_ordering: [] }));
   const waiting = [];
   let made = 0;
@@ -50,7 +52,15 @@ function openPage(use) {
     const data = copy(server[index]);
     waiting.push(() => resolve({ status: 200, data }));
   });
-  const $api = { get: async () => ({ data: copy(server) }), put: change, patch: change };
+  const $api = {
+    get: async () => ({ data: copy(server) }),
+    put: change,
+    patch: change,
+    delete: (url) => new Promise((resolve) => {
+      server.splice(server.findIndex(({ id }) => url.endsWith(`/${id}`)), 1);
+      waiting.push(() => resolve({ status: 204 }));
+    }),
+  };
   const listName = Object.keys(store.$state).find((name) => Array.isArray(store[name]) && get.toLowerCase().endsWith(name.toLowerCase()));
   const selectedName = Object.keys(store.$state).find((name) => name.startsWith("selected") && !Array.isArray(store[name]));
   let open = 0;
@@ -62,6 +72,7 @@ function openPage(use) {
   return {
     typed,
     store,
+    listName,
     server,
     isWaiting: () => waiting.length > 0,
     shown: () => store[selectedName],
@@ -71,8 +82,9 @@ function openPage(use) {
     },
     async choose(index) {
       open = index;
-      if (store[selectedName].id !== IDS[index]) store[select](store[listName].find(({ id }) => id === IDS[index]));
+      if (store[selectedName].id !== IDS[index]) this.select();
     },
+    select() { store[select](store[listName].find(({ id }) => id === IDS[open])); },
     toggle() { return this.choose(1 - open); },
     change() {
       const { name } = store[selectedName];
@@ -87,6 +99,7 @@ function openPage(use) {
       if (!refuses) delete typed[IDS[open]];
       store[save]($api).catch(() => {});
     },
+    remove: () => store[remove]($api),
     answer: (at) => waiting.splice(at, 1)[0]?.(),
   };
 }
@@ -125,12 +138,6 @@ async function findFault(use, order) {
   return undefined;
 }
 
-// Older than this test, with the number of orders that show it. Another number is a new fault or a repair of a part.
-// An entry has to go when its store is repaired.
-const known = {
-  adversaryStore: { "an older state is shown": 6, "saved changes count as unsaved": 122, "typed text is gone": 1224 },
-};
-
 test.each(stores)("%s knows what is saved, however the answers come", async (name, use) => {
   vi.spyOn(console, "error").mockImplementation(() => {});
   const faults = {};
@@ -140,8 +147,80 @@ test.each(stores)("%s knows what is saved, however the answers come", async (nam
   }
   // With the shortest example of each
   const examples = Object.entries(faults).map(([fault, orders]) => `${fault}: ${orders.sort((a, b) => a.length - b.length)[0]}`);
-  expect(Object.fromEntries(Object.entries(faults).map(([fault, orders]) => [fault, orders.length])), examples.join("\n")).toEqual(known[name] ?? {});
+  expect(Object.fromEntries(Object.entries(faults).map(([fault, orders]) => [fault, orders.length])), examples.join("\n")).toEqual({});
 }, 120000);
+
+test.each(stores)("%s keeps the text that is typed while another object is deleted", async (name, use) => {
+  const page = openPage(use);
+  await page.read();
+  await page.choose(0);
+  // The deleted one has a change, too
+  page.change();
+  page.remove();
+  await page.choose(1);
+  page.change();
+  page.answer(0);
+  await settle();
+  expect(page.shown()).toMatchObject({ id: IDS[1], name: page.typed[IDS[1]] });
+  expect(page.store.hasUnsavedChanges).toBe(true);
+  // Somebody makes one with the same id: it is a new one
+  page.server.push({ ...page.server[0], id: IDS[0], adversary_id: IDS[0], name: "new" });
+  await page.read();
+  await page.choose(0);
+  expect(page.shown().name).toBe("new");
+});
+
+test.each(stores)("%s follows somebody else who has put the first state back", async (name, use) => {
+  const page = openPage(use);
+  const first = copy(page.server[0]);
+  await page.read();
+  await page.choose(0);
+  page.change();
+  page.save();
+  page.change();
+  page.answer(0);
+  await settle();
+  page.server[0] = first;
+  await page.read();
+  expect(page.shown().name).toBe(page.typed[IDS[0]]);
+  // Takes back what was typed after the save
+  page.putBack(1);
+  await page.read();
+  expect(page.shown().name).toBe(first.name);
+});
+
+// Every object and list in it
+function findParts(value, parts = new Set()) {
+  const raw = toRaw(value);
+  if (raw === null || typeof raw !== "object" || parts.has(raw)) return parts;
+  parts.add(raw);
+  Object.values(raw).forEach((part) => findParts(part, parts));
+  return parts;
+}
+
+// Otherwise the list, and every other part that shows it, would have what is only typed
+test.each(stores)("%s changes nothing in the list before it is saved", async (name, use) => {
+  const page = openPage(use);
+  const findShared = () => {
+    const { [page.listName]: list, ...others } = toRaw(page.store.$state);
+    const listed = findParts(list);
+    expect(listed.size).toBeGreaterThan(IDS.length);
+    return [...findParts(others)].filter((part) => listed.has(part));
+  };
+  await page.read();
+  await page.choose(0);
+  expect(findShared()).toEqual([]);
+  page.change();
+  page.save();
+  page.answer(0);
+  await settle();
+  expect(page.store.hasUnsavedChanges).toBe(false);
+  expect(findShared()).toEqual([]);
+  page.server[0].name = "from somebody else";
+  await page.read();
+  expect(page.shown().name).toBe("from somebody else");
+  expect(findShared()).toEqual([]);
+});
 
 test("the stores were found", () => {
   // As many as today. Lower it only with a reason.

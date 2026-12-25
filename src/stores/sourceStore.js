@@ -1,7 +1,23 @@
 import { defineStore } from "pinia";
 import { serverList } from "@/utils/serverList";
+import { noWork, unsavedWork } from "@/utils/unsavedWork";
 
 const sources = serverList("sources", ({ id }) => id);
+const work = unsavedWork({
+    fields: ["selectedSource"],
+    idOf: ({ selectedSource }) => selectedSource.id,
+    textOf: ({ selectedSource }) => JSON.stringify(selectedSource),
+    settle(store, data) {
+        if (data) {
+            // The page shows what the server has added, such as the score of a new fact. The object stays, and with it an open row
+            Object.assign(store.selectedSource, JSON.parse(JSON.stringify(data)));
+            store.savedText = JSON.stringify(store.selectedSource);
+        } else if (store.sources.some(({ id }) => id === store.selectedSource.id)) {
+            // Nothing was saved. The list may have been read again since then
+            store.followList();
+        }
+    },
+});
 
 // Without a value a fact would put nothing into a command. Until it has one it gets score 0, and the server does not use it
 function holdBackEmptyFacts({ facts }) {
@@ -14,29 +30,19 @@ export const useSourceStore = defineStore("sourceStore", {
             sources: [],
             // A copy, so that the list keeps what is on the server
             selectedSource: "",
-            // The chosen source as the server has it, without the saves that are on their way
-            savedSource: "",
-            // By id: sources with changes that were not saved when the user chose another one
-            drafts: {},
-            // By id, only while saves are on their way: these saves (`waiting`), the oldest first, the source as the server has
-            // it without them (`saved`), and the last answer (`data`)
-            saves: {},
+            ...noWork(),
             // Why the list could not be read, if so
             sourcesError: null,
         };
     },
     getters: {
-        // Also while a save is on its way
-        hasUnsavedChanges: ({ selectedSource, savedSource, saves }) => Boolean(saves[selectedSource.id]) || JSON.stringify(selectedSource) !== savedSource,
+        hasUnsavedChanges: work.isChanged,
     },
     actions: {
         selectSource(source) {
-            const { id } = this.selectedSource;
-            if (id && id !== source.id && this.hasUnsavedChanges) this.drafts[id] = { source: this.selectedSource, saved: this.savedSource };
-            const draft = this.drafts[source.id];
-            delete this.drafts[source.id];
-            this.savedSource = draft?.saved ?? JSON.stringify(source);
-            this.selectedSource = draft?.source ?? JSON.parse(this.savedSource);
+            if (work.reopen(this, source.id)) return;
+            this.savedText = JSON.stringify(source);
+            this.selectedSource = JSON.parse(this.savedText);
         },
         // After the list was read again: a source without changes of this user follows it, so that saving it later does not undo
         // what somebody else has saved. A changed one stays as it is.
@@ -45,7 +51,7 @@ export const useSourceStore = defineStore("sourceStore", {
             if (!id || this.hasUnsavedChanges) return;
             const source = this.sources.find((known) => known.id === id);
             if (!source) this.selectedSource = {};
-            else if (JSON.stringify(source) !== this.savedSource) this.selectSource(source);
+            else if (JSON.stringify(source) !== this.savedText) this.selectSource(source);
         },
         async getSources($api) {
             try {
@@ -57,50 +63,12 @@ export const useSourceStore = defineStore("sourceStore", {
             }
         },
         async saveSource($api) {
-            const { id } = this.selectedSource;
             holdBackEmptyFacts(this.selectedSource);
-            const save = { saved: JSON.stringify(this.selectedSource) };
-            const saves = (this.saves[id] ??= { waiting: [], saved: this.savedSource });
-            saves.waiting.push(save);
             try {
-                const { data } = await $api.put(`/api/v2/sources/${id}`, this.selectedSource);
-                // The answers can come in another order than the saves. After the answer to a later save, an older one says nothing
-                if (!saves.waiting.includes(save)) return;
-                saves.waiting.splice(0, saves.waiting.indexOf(save) + 1);
-                Object.assign(saves, save, { data });
-                sources.keep(this, data);
-                this.finishSaves(id, saves);
+                await work.save(this, () => $api.put(`/api/v2/sources/${this.selectedSource.id}`, this.selectedSource), (data) => sources.keep(this, data));
             } catch(error) {
                 console.error("Error saving sources", error);
-                if (saves.waiting.includes(save)) {
-                    saves.waiting.splice(saves.waiting.indexOf(save), 1);
-                    this.finishSaves(id, saves);
-                }
                 throw error;
-            }
-        },
-        // After the last answer: what differs from the source as the server has it is not saved. That can be an older text, too,
-        // which somebody has put back while the answers were on their way
-        finishSaves(id, { waiting, saved, data }) {
-            if (waiting.length) return;
-            delete this.saves[id];
-            // The user may have opened another source in the meantime. When this one has no later changes, the list has it all
-            if (this.selectedSource.id !== id) {
-                const draft = this.drafts[id];
-                if (JSON.stringify(draft?.source) === saved) delete this.drafts[id];
-                else if (draft) draft.saved = saved;
-                return;
-            }
-            this.savedSource = saved;
-            // Somebody has gone on writing
-            if (this.hasUnsavedChanges) return;
-            if (data) {
-                // The page shows what the server has added, such as the score of a new fact. The object stays, and with it an open row
-                Object.assign(this.selectedSource, JSON.parse(JSON.stringify(data)));
-                this.savedSource = JSON.stringify(this.selectedSource);
-            } else if (this.sources.some((known) => known.id === id)) {
-                // Nothing was saved. The list may have been read again since then
-                this.followList();
             }
         },
         async createSource($api, duplicate) {
@@ -128,7 +96,9 @@ export const useSourceStore = defineStore("sourceStore", {
             try {
                 const { id } = this.selectedSource;
                 await $api.delete(`/api/v2/sources/${id}`);
-                this.selectedSource = {};
+                delete this.drafts[id];
+                // The user may have opened another source in the meantime
+                if (this.selectedSource.id === id) this.selectedSource = {};
                 sources.drop(this, id);
                 await this.getSources($api);
             } catch(error) {

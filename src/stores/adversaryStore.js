@@ -2,8 +2,18 @@ import { defineStore } from "pinia";
 import { useAbilityStore as abilityStore } from "./abilityStore";
 import { nameRows, readSteps, toSteps, writeSteps } from "@/utils/profileSteps";
 import { serverList } from "@/utils/serverList";
+import { noWork, unsavedWork } from "@/utils/unsavedWork";
 
 const adversaries = serverList("adversaries", ({ adversary_id }) => adversary_id);
+const work = unsavedWork({
+  fields: ["selectedAdversary", "selectedAdversaryRows"],
+  idOf: ({ selectedAdversary }) => selectedAdversary.adversary_id,
+  textOf: ({ editedProfile }) => JSON.stringify(editedProfile),
+  // The rows stay, because somebody can have one of them in the form. Without an answer the page follows the list when it can
+  settle(store, data) {
+    if (data) store.sentProfile = JSON.stringify(data);
+  },
+});
 
 export const useAdversaryStore = defineStore("adversaryStore", {
   state: () => {
@@ -13,8 +23,8 @@ export const useAdversaryStore = defineStore("adversaryStore", {
       selectedAdversary: {},
       // Its steps, see profileSteps.js
       selectedAdversaryRows: [],
-      savedProfile: "",
-      // The chosen profile as the server has sent it last
+      ...noWork(),
+      // The chosen profile as the server has sent it last, empty if the page has other changes than that one
       sentProfile: "",
       // Why the list could not be read, if so
       adversariesError: null,
@@ -29,9 +39,7 @@ export const useAdversaryStore = defineStore("adversaryStore", {
       objective: selectedAdversary.objective,
       atomic_ordering: writeSteps(selectedAdversaryRows),
     }),
-    hasUnsavedChanges() {
-      return JSON.stringify(this.editedProfile) !== this.savedProfile;
-    },
+    hasUnsavedChanges: work.isChanged,
   },
   actions: {
     async getAdversaries($api) {
@@ -59,26 +67,21 @@ export const useAdversaryStore = defineStore("adversaryStore", {
     },
     async saveSelectedAdversary($api) {
       const { adversary_id } = this.selectedAdversary;
-      const profile = this.editedProfile;
-      const response = await $api.patch(
-        `/api/v2/adversaries/${adversary_id}`,
-        profile
-      );
-      if (response.status != 200) {
-        throw new Error(`The server answered with code ${response.status}.`);
-      }
-      adversaries.keep(this, response.data);
-      // The user may have opened another profile in the meantime
-      if (this.selectedAdversary.adversary_id === adversary_id) {
-        this.savedProfile = JSON.stringify(profile);
-        this.sentProfile = JSON.stringify(response.data);
-      }
+      this.sentProfile = "";
+      const send = async () => {
+        const response = await $api.patch(`/api/v2/adversaries/${adversary_id}`, this.editedProfile);
+        if (response.status != 200) throw new Error(`The server answered with code ${response.status}.`);
+        return response;
+      };
+      await work.save(this, send, (data) => adversaries.keep(this, data));
     },
     async deleteAdversary($api) {
       try {
         const { adversary_id } = this.selectedAdversary;
         await $api.delete(`/api/v2/adversaries/${adversary_id}`);
-        this.closeAdversary();
+        delete this.drafts[adversary_id];
+        // The user may have opened another profile in the meantime
+        if (this.selectedAdversary.adversary_id === adversary_id) this.closeAdversary();
         adversaries.drop(this, adversary_id);
       } catch (error) {
         console.error("Error deleting adversary", error);
@@ -86,12 +89,17 @@ export const useAdversaryStore = defineStore("adversaryStore", {
       }
     },
     selectAdversary(adversary) {
-      this.selectedAdversary = { ...adversary };
+      if (work.reopen(this, adversary.adversary_id)) {
+        this.sentProfile = "";
+        this.updateSelectedAdversaryAbilities();
+        return;
+      }
+      this.selectedAdversary = JSON.parse(JSON.stringify(adversary));
       this.selectedAdversaryRows = readSteps(
         adversary.atomic_ordering,
         abilityStore().abilities
       );
-      this.savedProfile = JSON.stringify(this.editedProfile);
+      this.savedText = JSON.stringify(this.editedProfile);
       this.sentProfile = JSON.stringify(adversary);
     },
     closeAdversary() {
