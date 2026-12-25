@@ -1,7 +1,8 @@
+import { flushPromises } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
 import { vi } from "vitest";
 
-import { explore, fileOf, prepare, views } from "./explore";
+import { addSecond, explore, fileOf, prepare, views } from "./explore";
 
 // What a person asks for once has to happen once, and to the object that was chosen: a command that is sent twice runs twice.
 // The test finds the pages, their buttons and the requests itself.
@@ -70,6 +71,39 @@ test("only the known parts send something twice after a double click", () => {
   expect(sent.size).toBeGreaterThanOrEqual(40);
   expect([...sent]).toContain("AddPotentialLinkModal: POST operations/*/potential-links");
   expect([...twice].sort()).toEqual([...older.twice, ...harmless].sort());
+});
+
+// The same button of another row is another choice. A page that waits for the first answer has to show it.
+const nameButton = (button) => `${button.tagName} ${button.className} ${button.getAttribute("data-tooltip") ?? button.textContent.trim()}`;
+const rowOf = (button) => button.closest("tr, li");
+const isOff = (button) => button.matches(":disabled, [aria-disabled=true]");
+const beside = new Set();
+test.each(Object.keys(views))("%s does not ignore the same button of another row while it waits for an answer", async (file) => {
+  const ignored = new Set();
+  let waiting = [];
+  const refuse = (method, url, body) => (method === "GET" ? undefined : new Promise((resolve) => { waiting.push({ name: `${method} ${nameRequest(url)}`, what: JSON.stringify([url, body]), resolve }); }));
+  const onAction = async (repeat, element) => {
+    const [first] = waiting;
+    const row = rowOf(element);
+    const other = first && row?.isConnected && [...row.parentElement.querySelectorAll(element.tagName)].find((button) => rowOf(button) !== row && nameButton(button) === nameButton(element) && !isOff(button));
+    if (other) {
+      const count = waiting.length;
+      vi.setSystemTime(Date.now() + 1);
+      other.dispatchEvent(new Event("click", { bubbles: true, cancelable: true }));
+      await flushPromises();
+      const name = `${nameOf(fileOf(element) ?? file)}: ${first.name}`;
+      beside.add(name);
+      if (!waiting.slice(count).some(({ what }) => what !== first.what)) ignored.add(name);
+    }
+    waiting.splice(0).forEach(({ resolve }) => resolve(makeRefusal()));
+  };
+  for (const isFromTheEnd of [false, true]) await explore(views[file], () => {}, undefined, { answer: addSecond, refuse, onAction, isFilledIn: true, isFromTheEnd });
+  expect([...ignored]).toEqual([]);
+}, 300000);
+
+test("buttons that send something in several rows were found", () => {
+  // As many as today. Lower it only with a reason.
+  expect(beside.size).toBeGreaterThanOrEqual(3);
 });
 
 // The server takes the first change of a click and refuses the next one
