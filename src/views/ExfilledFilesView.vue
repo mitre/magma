@@ -5,6 +5,7 @@ import { useCoreStore } from "@/stores/coreStore";
 import { useOperationStore } from "@/stores/operationStore";
 import { useExfilledStore } from "@/stores/exfilledStore";
 import { useFreshLists } from "@/utils/freshLists";
+import { b64EncodeUnicode } from "@/utils/utils";
 
 const $api = inject("$api");
 const coreStore = useCoreStore();
@@ -50,7 +51,7 @@ function downloadSelectedFiles() {
     filename = filename[filename.length - 1];
     let uri = `${
       window.location.origin
-    }/file/download_exfil?file=${btoa(filePath)}`;
+    }/file/download_exfil?file=${encodeURIComponent(b64EncodeUnicode(filePath))}`;
     let downloadAnchorNode = document.createElement("a");
     downloadAnchorNode.setAttribute("href", uri);
     downloadAnchorNode.setAttribute("download", filename);
