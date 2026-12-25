@@ -84,8 +84,8 @@ test("success is claimed only when the answer proves it", () => {
       const what = `${action.label} ${JSON.stringify(answer)}`;
       const { type, text } = explainAnswer(answer, "test", action);
       const isLoaded = answer?.state === "on" || (answer?.state === "needs_restart" && answer.enabled);
-      // Caldera gives reasons for a plugin that is on only when it could not load everything of it
-      const isWhole = answer?.state !== "on" || !answer.reasons;
+      // With reasons there is more to know, for example a file that could not be loaded
+      const isWhole = !answer?.reasons;
       const isProved = isWhole && (action.reload ? isLoaded : answer?.state === (action.wanted ? "on" : "off") && answer.saved);
       expect(type === "is-success", what).toBe(isProved);
       expect(text, what).not.toMatch(/undefined|null|\[object/);
@@ -108,7 +108,7 @@ test("what Caldera says beside the state is never lost", () => {
           const { type, reasons: lines } = explainAnswer({ ...plugin, saved, ...list }, "test", action);
           expect(lines.slice(0, list.reasons.length), what).toEqual(list.reasons);
           expect(lines.slice(list.reasons.length).map((line) => line.split(" was left out")[0]), what).toEqual(list.not_loaded ?? []);
-          if (list.not_loaded) expect(type, what).not.toBe("is-success");
+          expect(type, what).not.toBe("is-success");
           shown += lines.length;
         }
       }

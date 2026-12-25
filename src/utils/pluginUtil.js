@@ -97,6 +97,8 @@ export function explainAnswer(answer, name, action) {
   }
   // A plugin that is on needs no restart, so its reasons are the files that could not be loaded
   if (leftOut.length || (isDone && state === "on" && reasons.length)) warnings.push("Not everything in it could be loaded:");
+  // In another state these files and the reasons for a restart come in one list
+  else if (isDone && reasons.length) warnings.push("Caldera also says:");
   return {
     type: warnings.length ? "is-warning" : message.type,
     text: [message.text, ...warnings].join(" "),

@@ -105,7 +105,9 @@ describe.each(menus)("from the %s menu", (_, collapsed) => {
     ["Turn off", "access", "", { state: "needs_restart", live: [], reasons: ["a program still runs"] }, "is-warning", '"access" is off, but part of it is still running. Restart Caldera to finish.', "a program still runs"],
     ["Reload", "access", "", { enabled: false, state: "needs_restart", live: [], reasons: ["a program still runs"] }, "is-warning", '"access" is off, but part of it is still running. Restart Caldera to finish.', "a program still runs"],
     // Started by hand, and not in the settings
-    ["Reload", "access", "", { enabled_next_start: false, state: "needs_restart", reasons: ["not in the settings"] }, "is-success", '"access" was loaded again from disk.', "not in the settings"],
+    ["Reload", "access", "", { enabled_next_start: false, state: "needs_restart", reasons: ["not in the settings"] }, "is-warning", '"access" was loaded again from disk. Caldera also says:', "not in the settings"],
+    ["Reload", "access", "", { enabled_next_start: false, state: "needs_restart", reasons: [] }, "is-success", '"access" was loaded again from disk.'],
+    ["Reload", "access", "", { enabled_next_start: false, state: "needs_restart", reasons: ["not in the settings", "data/x.yml could not be loaded completely"] }, "is-warning", '"access" was loaded again from disk. Caldera also says:', "data/x.yml could not be loaded completely"],
     // Some of its files are broken, or an id is taken
     ["Turn on", "compass", "", { saved: false, reasons: ["data/x.yml could not be loaded completely"] }, "is-warning", "After a crash the old choice comes back. Not everything in it could be loaded:", "data/x.yml could not be loaded completely"],
     ["Turn on", "compass", "", { reasons: ["data/x.yml could not be loaded completely"] }, "is-warning", '"compass" is on. Not everything in it could be loaded:', "data/x.yml could not be loaded completely"],
