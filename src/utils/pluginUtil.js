@@ -81,19 +81,30 @@ export function getPluginActions(plugin) {
 
 /**
  * The message for an answer of Caldera. It says "done" only when the answer shows it.
- * @returns {{type: string, text: string, reasons?: string[]}}
+ * @returns {{type: string, text: string, reasons: string[]}}
  */
 export function explainAnswer(answer, name, action) {
+  const { state, saved, reasons = [], not_loaded: leftOut = [] } = answer ?? {};
   const message = explainState(answer ?? {}, name, action);
-  if (answer?.saved !== false || action.reload) return message;
-  const text =
-    message.type === "is-success"
-      ? "The change works now, but could not be written to the settings file. After a crash the old choice comes back."
-      : "But the choice could not be written to the settings file, so a restart may bring back the old one.";
-  return { ...message, type: "is-warning", text: `${message.text} ${text}` };
+  const isDone = message.type === "is-success";
+  const warnings = [];
+  if (saved === false && !action.reload) {
+    warnings.push(
+      isDone
+        ? "The change works now, but could not be written to the settings file. After a crash the old choice comes back."
+        : "But the choice could not be written to the settings file, so a restart may bring back the old one."
+    );
+  }
+  // A plugin that is on needs no restart, so its reasons are the files that could not be loaded
+  if (leftOut.length || (isDone && state === "on" && reasons.length)) warnings.push("Not everything in it could be loaded:");
+  return {
+    type: warnings.length ? "is-warning" : message.type,
+    text: [message.text, ...warnings].join(" "),
+    reasons: [...reasons, ...leftOut.map((part) => `${part} was left out, because something that you cannot see has its id`)],
+  };
 }
 
-function explainState({ state, enabled, enabled_next_start, reasons }, name, { wanted, reload }) {
+function explainState({ state, enabled, enabled_next_start }, name, { wanted, reload }) {
   const needsRestart = state === "needs_restart";
 
   // Caldera also says "needs a restart" when only the choice for the next start is different
@@ -101,7 +112,6 @@ function explainState({ state, enabled, enabled_next_start, reasons }, name, { w
     return {
       type: "is-warning",
       text: `"${name}" is ${onOff(enabled)}, but part of it is still running. Restart Caldera to finish.`,
-      reasons,
     };
   }
   if (state === onOff(wanted) || (reload && needsRestart)) {
@@ -111,13 +121,11 @@ function explainState({ state, enabled, enabled_next_start, reasons }, name, { w
     return {
       type: "is-info",
       text: `"${name}" is ${onOff(enabled)} now. It will be ${onOff(wanted)} after the next start of Caldera.`,
-      reasons,
     };
   }
   return {
     type: "is-warning",
     text: `Caldera did not say that "${name}" was changed. The list shows what runs now.`,
-    reasons,
   };
 }
 

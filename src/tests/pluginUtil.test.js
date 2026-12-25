@@ -77,20 +77,44 @@ test("a plugin that failed or needs a restart always says why, and no other one 
 });
 
 test("success is claimed only when the answer proves it", () => {
-  const answers = [...plugins.flatMap((plugin) => yesNo.map((saved) => ({ ...plugin, saved, reasons }))), {}, "<html></html>", "", null];
+  const answers = [...plugins.flatMap((plugin) => yesNo.flatMap((saved) => [{ ...plugin, saved }, { ...plugin, saved, reasons }])), {}, "<html></html>", "", null];
   let proofs = 0;
   for (const action of actions) {
     for (const answer of answers) {
       const what = `${action.label} ${JSON.stringify(answer)}`;
       const { type, text } = explainAnswer(answer, "test", action);
       const isLoaded = answer?.state === "on" || (answer?.state === "needs_restart" && answer.enabled);
-      const isProved = action.reload ? isLoaded : answer?.state === (action.wanted ? "on" : "off") && answer.saved;
+      // Caldera gives reasons for a plugin that is on only when it could not load everything of it
+      const isWhole = answer?.state !== "on" || !answer.reasons;
+      const isProved = isWhole && (action.reload ? isLoaded : answer?.state === (action.wanted ? "on" : "off") && answer.saved);
       expect(type === "is-success", what).toBe(isProved);
       expect(text, what).not.toMatch(/undefined|null|\[object/);
       proofs += isProved;
     }
   }
   expect(proofs).toBeGreaterThan(0);
+});
+
+// Every answer to a change that worked, with every list that Caldera can add to it
+test("what Caldera says beside the state is never lost", () => {
+  const notLoaded = ['ability "ab-1"', 'adversary "ab-2"'];
+  const lists = [{ reasons }, { reasons: ["one", "two"] }, { reasons: [], not_loaded: notLoaded }, { reasons, not_loaded: notLoaded }];
+  let shown = 0;
+  for (const action of actions) {
+    for (const plugin of plugins) {
+      for (const saved of yesNo) {
+        for (const list of lists) {
+          const what = `${action.label} ${JSON.stringify(plugin)} ${saved} ${JSON.stringify(list)}`;
+          const { type, reasons: lines } = explainAnswer({ ...plugin, saved, ...list }, "test", action);
+          expect(lines.slice(0, list.reasons.length), what).toEqual(list.reasons);
+          expect(lines.slice(list.reasons.length).map((line) => line.split(" was left out")[0]), what).toEqual(list.not_loaded ?? []);
+          if (list.not_loaded) expect(type, what).not.toBe("is-success");
+          shown += lines.length;
+        }
+      }
+    }
+  }
+  expect(shown).toBeGreaterThan(0);
 });
 
 test("a choice that is not in the settings file is never hidden", () => {

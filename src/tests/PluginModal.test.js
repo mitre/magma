@@ -105,7 +105,12 @@ describe.each(menus)("from the %s menu", (_, collapsed) => {
     ["Turn off", "access", "", { state: "needs_restart", live: [], reasons: ["a program still runs"] }, "is-warning", '"access" is off, but part of it is still running. Restart Caldera to finish.', "a program still runs"],
     ["Reload", "access", "", { enabled: false, state: "needs_restart", live: [], reasons: ["a program still runs"] }, "is-warning", '"access" is off, but part of it is still running. Restart Caldera to finish.', "a program still runs"],
     // Started by hand, and not in the settings
-    ["Reload", "access", "", { enabled_next_start: false, state: "needs_restart", reasons: ["x"] }, "is-success", '"access" was loaded again from disk.'],
+    ["Reload", "access", "", { enabled_next_start: false, state: "needs_restart", reasons: ["not in the settings"] }, "is-success", '"access" was loaded again from disk.', "not in the settings"],
+    // Some of its files are broken, or an id is taken
+    ["Turn on", "compass", "", { saved: false, reasons: ["data/x.yml could not be loaded completely"] }, "is-warning", "After a crash the old choice comes back. Not everything in it could be loaded:", "data/x.yml could not be loaded completely"],
+    ["Turn on", "compass", "", { reasons: ["data/x.yml could not be loaded completely"] }, "is-warning", '"compass" is on. Not everything in it could be loaded:', "data/x.yml could not be loaded completely"],
+    ["Reload", "access", "", { reasons: ["data/x.yml could not be loaded completely"] }, "is-warning", '"access" was loaded again from disk. Not everything in it could be loaded:', "data/x.yml could not be loaded completely"],
+    ["Turn on", "compass", "", { reasons: [], not_loaded: ['ability "ab-1"'] }, "is-warning", '"compass" is on. Not everything in it could be loaded:', 'ability "ab-1" was left out, because something that you cannot see has its id'],
     ["Turn on", "compass", "", { saved: false }, "is-warning", "The change works now, but could not be written to the settings file. After a crash the old choice comes back."],
     ["Turn on at next start", "builder", "", { enabled: false, state: "needs_restart", saved: false }, "is-warning", "the choice could not be written to the settings file, so a restart may bring back the old one."],
     ["Turn off", "access", "", { state: "needs_restart", live: [], saved: false, reasons: ["a program still runs"] }, "is-warning", "Restart Caldera to finish. But the choice could not be written to the settings file, so a restart may bring back the old one.", "a program still runs"],
