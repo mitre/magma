@@ -16,10 +16,10 @@ function findMade(data) {
   if (!data || typeof data !== "object") return [];
   return [...(isMade(data) ? [data] : []), ...Object.values(data).flatMap(findMade)];
 }
-// What a page has to send also when nobody has written it. The server refuses a fact without a trait and a rule without an
-// action, and the parts of a relationship are empty on the page as they are in the answers of the server. Without a value the
-// server would write "None" into a command.
-const SENT_ANYWAY = ["trait", "value", "action", "source", "edge", "target"];
+// What a page has to send also when nobody has written it, and with what. The server refuses a fact without a trait and a rule
+// without an action, and the edge of a relationship is empty on the page as it is in the answers of the server. Without a value
+// the server would write "None" into a command.
+const SENT_ANYWAY = { trait: "", value: "", action: "ALLOW", edge: "" };
 
 const made = new Set();
 const own = new Set();
@@ -33,6 +33,8 @@ test.each(Object.keys(views))("%s leaves what nobody has written to the server",
   };
   // Each number is written once, and in no answer
   let last = 700000;
+  // Whether the switch for the action of a rule was clicked
+  let isSwitched = false;
   const isWritten = (value) => Number(value) > 700000 && Number(value) <= last;
   const refuse = (method, url, body) => {
     if (method === "GET") return undefined;
@@ -41,9 +43,10 @@ test.each(Object.keys(views))("%s leaves what nobody has written to the server",
       if (Object.values(item).some(isWritten)) made.add(`${view} ${"action" in item ? "rule" : "trait" in item ? "fact" : "relationship"}`);
       Object.entries(item).forEach(([name, value]) => {
         if (known.has(`${name} ${JSON.stringify(value)}`) || isWritten(value) || isObject(value)) return;
+        if (name === "action" && isSwitched) return;
         // A fact of the list waits until it has a value
         if (name === "score" && value === 0 && !item.value && sent.facts?.includes(item)) return;
-        if (!SENT_ANYWAY.includes(name) || (name === "value" && value !== "")) own.add(`${view} ${name}`);
+        if (SENT_ANYWAY[name] !== value) own.add(`${view} ${name} ${JSON.stringify(value)}`);
       });
     });
     return { status: 200, data: { ...sent, id: sent.id || "new" } };
@@ -54,7 +57,8 @@ test.each(Object.keys(views))("%s leaves what nobody has written to the server",
   // The last blue button of the row or window that the field is in
   const findSave = (field) => [...(field.closest("tr, .modal")?.querySelectorAll("button.is-primary") ?? [])].filter((button) => !button.disabled).at(-1);
   // Writes into the new fields that are empty, except one, and saves
-  const onAction = async (again) => {
+  const onAction = async (again, element) => {
+    isSwitched ||= element.type === "checkbox";
     for (let left = -1; ; left += 1) {
       const fields = findNew();
       const empty = fields.filter(({ value }) => !value);
@@ -83,12 +87,12 @@ test("no page sends a value of its own", () => {
   expect([...made].sort()).toEqual(expect.arrayContaining(["FactSourcesView fact", "FactSourcesView relationship", "FactSourcesView rule"]));
 });
 
-// A server with values of its own that no page can know. It answers with numbers, like the real one
+// A server with values of its own that no page can know. It answers with numbers and adds fields, like the real one
 const OWN_SCORE = 7;
 const OWN_MATCH = "all of them";
 const fill = (source) => ({
   ...source,
-  facts: source.facts.map((fact) => ({ ...fact, score: Number(fact.score ?? OWN_SCORE) })),
+  facts: source.facts.map((fact) => ({ ...fact, origin_type: "IMPORTED", score: Number(fact.score ?? OWN_SCORE) })),
   rules: source.rules.map((rule) => ({ match: OWN_MATCH, ...rule })),
 });
 const ability = { ability_id: "a-1", name: "Ability", tactic: "discovery", technique_id: "T1", technique_name: "x", executors: [{ name: "sh", platform: "linux", command: "echo #{one} #{two}" }] };
@@ -98,7 +102,7 @@ describe("the page of the fact sources", () => {
   let $api;
   const sent = () => JSON.parse($api.put.mock.lastCall.at(-1));
   const table = (index) => page.findAll("table").at(index);
-  const rows = (index = 0) => table(index).findAll("tbody tr").map((row) => row.findAll("td").map((cell) => cell.find("input").exists() ? `[${cell.find("input").element.value}]` : cell.text()).slice(0, 3));
+  const rows = (index = 0) => table(index).findAll("tbody tr").map((row) => row.findAll("td").map((cell) => cell.find("input").exists() ? `[${cell.find("input").element.value}]` : cell.find("span").text()).slice(0, 3));
   const field = (name) => page.find(`input[placeholder="${name}"]`);
   async function press(label) {
     await page.findAll("button").find((button) => button.text() === label).trigger("click");
@@ -201,6 +205,55 @@ describe("the page of the fact sources", () => {
     await save(0);
     expect(sent().rules).toEqual([{ trait: "t", action: "ALLOW" }]);
     expect(field("Rule match").element.value).toBe(OWN_MATCH);
+  });
+
+  // Three ways to an empty score field. The rule is saved while the row of the fact is still open and has no value
+  test.each([
+    ["without a value", ["Fact score", "5"], ["Fact score", ""]],
+    ["before the value was taken out", ["Fact value", "v"], ["Fact score", "5"], ["Fact score", ""], ["Fact value", ""]],
+    ["after the value was taken out", ["Fact value", "v"], ["Fact score", "5"], ["Fact value", ""], ["Fact score", ""]],
+  ])("a score that was taken out %s is no score, also after a rule was saved", async (_, ...steps) => {
+    await open();
+    await press("Add Fact");
+    await field("Fact trait").setValue("t");
+    for (const [name, text] of steps) await field(name).setValue(text);
+    await press("Add Rule");
+    await field("Rule trait").setValue("t");
+    await field("Rule match").setValue("x");
+    await pressIcon("fa-save", 0, 1);
+    expect(sent().facts).toEqual([{ trait: "t", value: "", score: 0 }]);
+    await field("Fact value").setValue("later");
+    await save(0);
+    expect(rows()).toEqual([["t", "later", "7"]]);
+  });
+
+  test.each([["in order", 0], ["the last one first", -1]])("two saves whose answers come later, %s, leave the page as the server has it", async (_, at) => {
+    await open([{ trait: "t", value: "v", score: 1 }]);
+    const answers = [];
+    $api.put.mockImplementation((url, body, text) => new Promise((resolve) => { answers.push(() => resolve({ data: fill(JSON.parse(text)) })); }));
+    await press("Add Fact");
+    await field("Fact trait").setValue("new");
+    await field("Fact value").setValue("mine");
+    await press("Add Rule");
+    await field("Rule trait").setValue("new");
+    await field("Rule match").setValue("x");
+    await save(1);
+    await pressIcon("fa-save", 0, 1);
+    expect(answers).toHaveLength(2);
+    while (answers.length) {
+      answers.splice(at, 1)[0]();
+      await flushPromises();
+    }
+    expect(useSourceStore().hasUnsavedChanges).toBe(false);
+    // Somebody else adds a fact. The page shows it, and the next save from here keeps it
+    const theirs = fill({ ...JSON.parse($api.put.mock.lastCall.at(-1)) });
+    theirs.facts.push({ trait: "theirs", value: "1", score: 1 });
+    useSourceStore().sources = [theirs];
+    await flushPromises();
+    expect(rows()).toEqual([["t", "v", "1"], ["new", "mine", "7"], ["theirs", "1", "1"]]);
+    await edit(0);
+    await save(0);
+    expect(sent().facts.map(({ trait }) => trait)).toEqual(["t", "new", "theirs"]);
   });
 
   test("what somebody writes while the answer is on its way stays", async () => {

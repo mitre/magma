@@ -15,7 +15,7 @@ const sourceStore = useSourceStore();
 const { selectedSource } = storeToRefs(sourceStore);
 
 let factIndexToEdit = ref(-1);
-// Whether the fact of the open row has neither a value nor a score that somebody has written
+// Whether nobody has written a score into the open row: with a value it gets the one of the server
 let isWaiting = false;
 // The row belongs to the source that was there before
 watch(selectedSource, () => (factIndexToEdit.value = -1));
@@ -39,7 +39,7 @@ function setValue(fact, text) {
 // An empty field is no score either
 function setScore(fact, text) {
   fact.score = text.trim() || undefined;
-  isWaiting = false;
+  isWaiting = !fact.score;
 }
 
 function addFact() {

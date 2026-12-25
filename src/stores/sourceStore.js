@@ -2,6 +2,9 @@ import { defineStore } from "pinia";
 import { serverList } from "@/utils/serverList";
 
 const sources = serverList("sources", ({ id }) => id);
+// Counts the saves. By id: the latest save of the source that the server has made
+let count = 0;
+const latest = {};
 
 // Without a value a fact would put nothing into a command. Until it has one it gets score 0, and the server does not use it
 function holdBackEmptyFacts({ facts }) {
@@ -56,12 +59,21 @@ export const useSourceStore = defineStore("sourceStore", {
             try {
                 const { id } = this.selectedSource;
                 holdBackEmptyFacts(this.selectedSource);
+                const own = (count += 1);
                 const sent = JSON.stringify(this.selectedSource);
                 const response = await $api.put(`/api/v2/sources/${id}`, this.selectedSource);
+                // The answers can come in another order than the saves. An older one says nothing about the page any more
+                if (own < latest[id]) return;
+                latest[id] = own;
                 sources.keep(this, response.data);
-                // The user may have opened another source in the meantime
-                if (this.selectedSource.id !== id) return;
-                this.savedSource = sent;
+                // The user may have opened another source in the meantime. When this one has no later changes, the list has it all
+                if (this.selectedSource.id !== id) {
+                    if (JSON.stringify(this.drafts[id]?.source) === sent) delete this.drafts[id];
+                    return;
+                }
+                // Without changes the page may show a newer state from the list already
+                if (this.hasUnsavedChanges) this.savedSource = sent;
+                // Somebody has gone on writing
                 if (this.hasUnsavedChanges) return;
                 // The page shows what the server has added, such as the score of a new fact. The object stays, and with it an open row
                 Object.assign(this.selectedSource, JSON.parse(JSON.stringify(response.data)));
