@@ -15,10 +15,10 @@ let ruleIndexToEdit = ref(-1);
 watch(selectedSource, () => (ruleIndexToEdit.value = -1));
 
 function addRule() {
+    // Without a match: the server has its own for a rule that has none
     selectedSource.value.rules.push({
         trait: "",
-        action: "ALLOW",
-        match: ""
+        action: "ALLOW"
     });
     ruleIndexToEdit.value = selectedSource.value.rules.length - 1;
 }

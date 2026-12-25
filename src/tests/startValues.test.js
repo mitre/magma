@@ -1,0 +1,218 @@
+import { flushPromises, mount } from "@vue/test-utils";
+import { createPinia, setActivePinia } from "pinia";
+import { vi } from "vitest";
+
+import { explore, isObject, prepare, views } from "./explore";
+import { useSourceStore } from "../stores/sourceStore";
+import FactSourcesView from "../views/FactSourcesView.vue";
+
+// Somebody adds a fact, a rule or a relationship and leaves a field alone. Then the server decides what is in it: a page that
+// sends a start value of its own can send one that means something else. A fact with score 0, for example, is never used.
+beforeAll(prepare);
+
+const FIELDS = "input:not([type]), input[type=text], input[type=number], textarea";
+const isMade = (item) => isObject(item) && ("trait" in item || ("source" in item && "edge" in item));
+function findMade(data) {
+  if (!data || typeof data !== "object") return [];
+  return [...(isMade(data) ? [data] : []), ...Object.values(data).flatMap(findMade)];
+}
+// What a page has to send also when nobody has written it. The server refuses a fact without a trait and a rule without an
+// action, and the parts of a relationship are empty on the page as they are in the answers of the server. Without a value the
+// server would write "None" into a command.
+const SENT_ANYWAY = ["trait", "value", "action", "source", "edge", "target"];
+
+const made = new Set();
+const own = new Set();
+test.each(Object.keys(views))("%s leaves what nobody has written to the server", async (file) => {
+  const view = file.match(/(\w+)\.vue$/)[1];
+  // The objects of the server as "name value"
+  const known = new Set();
+  const answer = (path, data) => {
+    findMade(data).forEach((item) => Object.entries(item).forEach(([name, value]) => known.add(`${name} ${JSON.stringify(value)}`)));
+    return data;
+  };
+  // Each number is written once, and in no answer
+  let last = 700000;
+  const isWritten = (value) => Number(value) > 700000 && Number(value) <= last;
+  const refuse = (method, url, body) => {
+    if (method === "GET") return undefined;
+    const sent = JSON.parse(JSON.stringify(body ?? {}));
+    findMade(sent).forEach((item) => {
+      if (Object.values(item).some(isWritten)) made.add(`${view} ${"action" in item ? "rule" : "trait" in item ? "fact" : "relationship"}`);
+      Object.entries(item).forEach(([name, value]) => {
+        if (known.has(`${name} ${JSON.stringify(value)}`) || isWritten(value) || isObject(value)) return;
+        // A fact of the list waits until it has a value
+        if (name === "score" && value === 0 && !item.value && sent.facts?.includes(item)) return;
+        if (!SENT_ANYWAY.includes(name) || (name === "value" && value !== "")) own.add(`${view} ${name}`);
+      });
+    });
+    return { status: 200, data: { ...sent, id: sent.id || "new" } };
+  };
+
+  const seen = new WeakSet();
+  const findNew = () => [...document.body.querySelectorAll(FIELDS)].filter((field) => !field.disabled && !/search/i.test(field.placeholder) && !seen.has(field));
+  // The last blue button of the row or window that the field is in
+  const findSave = (field) => [...(field.closest("tr, .modal")?.querySelectorAll("button.is-primary") ?? [])].filter((button) => !button.disabled).at(-1);
+  // Writes into the new fields that are empty, except one, and saves
+  const onAction = async (again) => {
+    for (let left = -1; ; left += 1) {
+      const fields = findNew();
+      const empty = fields.filter(({ value }) => !value);
+      fields.forEach((field) => seen.add(field));
+      if (!fields.length || left >= empty.length) return;
+      for (const field of empty.filter((_, index) => index !== left)) {
+        field.value = String((last += 1));
+        field.dispatchEvent(new Event("input", { bubbles: true }));
+      }
+      await flushPromises();
+      for (const save of new Set(fields.map(findSave))) {
+        if (!save?.isConnected) continue;
+        vi.setSystemTime(Date.now() + 1);
+        save.click();
+        await flushPromises();
+      }
+      await again();
+    }
+  };
+  for (const isFromTheEnd of [false, true]) await explore(views[file], () => {}, undefined, { answer, refuse, onAction, isFromTheEnd });
+}, 300000);
+
+test("no page sends a value of its own", () => {
+  expect([...own]).toEqual([]);
+  // As many as today. Lower it only with a reason.
+  expect([...made].sort()).toEqual(expect.arrayContaining(["FactSourcesView fact", "FactSourcesView relationship", "FactSourcesView rule"]));
+});
+
+// A server with values of its own that no page can know. It answers with numbers, like the real one
+const OWN_SCORE = 7;
+const OWN_MATCH = "all of them";
+const fill = (source) => ({
+  ...source,
+  facts: source.facts.map((fact) => ({ ...fact, score: Number(fact.score ?? OWN_SCORE) })),
+  rules: source.rules.map((rule) => ({ match: OWN_MATCH, ...rule })),
+});
+const ability = { ability_id: "a-1", name: "Ability", tactic: "discovery", technique_id: "T1", technique_name: "x", executors: [{ name: "sh", platform: "linux", command: "echo #{one} #{two}" }] };
+
+describe("the page of the fact sources", () => {
+  let page;
+  let $api;
+  const sent = () => JSON.parse($api.put.mock.lastCall.at(-1));
+  const table = (index) => page.findAll("table").at(index);
+  const rows = (index = 0) => table(index).findAll("tbody tr").map((row) => row.findAll("td").map((cell) => cell.find("input").exists() ? `[${cell.find("input").element.value}]` : cell.text()).slice(0, 3));
+  const field = (name) => page.find(`input[placeholder="${name}"]`);
+  async function press(label) {
+    await page.findAll("button").find((button) => button.text() === label).trigger("click");
+    await flushPromises();
+  }
+  async function pressIcon(icon, row = 0, index = 0) {
+    await table(index).findAll("tbody tr").at(row).find(`font-awesome-icon-stub[icon="${icon}"]`).element.closest("button").click();
+    await flushPromises();
+  }
+  const edit = (row) => pressIcon("fa-pencil-alt", row);
+  const save = (row) => pressIcon("fa-save", row);
+
+  async function open(facts = []) {
+    const source = { id: "s-1", name: "Mine", facts, rules: [], relationships: [], adjustments: [] };
+    const pinia = createPinia();
+    setActivePinia(pinia);
+    $api = {
+      get: async (url) => ({ data: url.endsWith("/sources") ? [structuredClone(source)] : [] }),
+      put: vi.fn(async (url, body, text) => ({ data: fill(JSON.parse(text)) })),
+      post: vi.fn(async (url, body) => ({ data: { ...fill(JSON.parse(JSON.stringify(body))), id: "s-2" } })),
+    };
+    // What is sent, as it is at that moment
+    const { put } = $api;
+    page = mount(FactSourcesView, {
+      global: { plugins: [pinia], provide: { $api: { ...$api, put: (url, body) => put(url, body, JSON.stringify(body)) } }, stubs: { "font-awesome-icon": true, AbilitySelection: true, AddAbilitiesFromAdversaryModal: true } },
+    });
+    await flushPromises();
+    useSourceStore().selectSource(source);
+    await flushPromises();
+  }
+  afterEach(() => page.unmount());
+
+  test("a new fact gets the score of the server and shows it", async () => {
+    await open();
+    await press("Add Fact");
+    expect(rows()).toEqual([["[]", "[]", "[]"]]);
+    await field("Fact trait").setValue("host.user.name");
+    await field("Fact value").setValue("admin");
+    await save(0);
+    expect(sent().facts).toEqual([{ trait: "host.user.name", value: "admin" }]);
+    expect(rows()).toEqual([["host.user.name", "admin", "7"]]);
+    expect(useSourceStore().hasUnsavedChanges).toBe(false);
+  });
+
+  test("a score that somebody has written stays, also 0", async () => {
+    await open();
+    for (const [row, score] of ["0", "5"].entries()) {
+      await press("Add Fact");
+      await field("Fact score").setValue(score);
+      await field("Fact trait").setValue("t");
+      await field("Fact value").setValue("v");
+      await save(row);
+      expect(sent().facts.at(-1).score).toBe(score);
+    }
+    // Neither another value nor an empty field on the way changes it
+    await edit(0);
+    await field("Fact value").setValue("");
+    await field("Fact value").setValue("other");
+    await save(0);
+    expect(rows()).toEqual([["t", "other", "0"], ["t", "v", "5"]]);
+    // An empty score is no score, as in a new row
+    await edit(1);
+    await field("Fact score").setValue(" ");
+    await save(1);
+    expect(sent().facts[1]).not.toHaveProperty("score");
+    expect(rows()[1]).toEqual(["t", "v", "7"]);
+  });
+
+  test.each([["an ability", "AbilitySelection", ability], ["an adversary", "AddAbilitiesFromAdversaryModal", [ability]]])("the facts from %s are not used before they have a value", async (_, part, chosen) => {
+    await open();
+    await page.findComponent({ name: part }).vm.$emit("select", chosen);
+    await flushPromises();
+    expect(sent().facts).toEqual([{ trait: "one", value: "", score: 0 }, { trait: "two", value: "", score: 0 }]);
+    // Later, with what the server has kept
+    await edit(0);
+    await field("Fact value").setValue("first");
+    expect(field("Fact score").element.value).toBe("");
+    await save(0);
+    expect(rows()).toEqual([["one", "first", "7"], ["two", "---", "0"]]);
+    await edit(1);
+    await field("Fact score").setValue("0");
+    await field("Fact value").setValue("second");
+    await save(1);
+    expect(rows()).toEqual([["one", "first", "7"], ["two", "second", "0"]]);
+  });
+
+  test("a new fact without a value waits, also in a copy of the source", async () => {
+    await open();
+    await press("Add Fact");
+    await field("Fact trait").setValue("later");
+    await press("Duplicate Source");
+    expect($api.post.mock.lastCall[1].facts).toEqual([{ trait: "later", value: "", score: 0 }]);
+  });
+
+  test("an open rule stays open and shows what the server has added", async () => {
+    await open([{ trait: "t", value: "v", score: 1 }]);
+    await press("Add Rule");
+    await field("Rule trait").setValue("t");
+    await edit(0);
+    await save(0);
+    expect(sent().rules).toEqual([{ trait: "t", action: "ALLOW" }]);
+    expect(field("Rule match").element.value).toBe(OWN_MATCH);
+  });
+
+  test("what somebody writes while the answer is on its way stays", async () => {
+    await open([{ trait: "t", value: "v", score: 1 }]);
+    let answer;
+    $api.put.mockImplementationOnce((url, body, text) => new Promise((resolve) => { answer = () => resolve({ data: fill(JSON.parse(text)) }); }));
+    await edit(0);
+    await save(0);
+    await press("Add Fact");
+    await field("Fact trait").setValue("new");
+    answer();
+    await flushPromises();
+    expect(rows().at(-1)).toEqual(["[new]", "[]", "[]"]);
+  });
+});

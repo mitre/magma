@@ -15,18 +15,36 @@ const sourceStore = useSourceStore();
 const { selectedSource } = storeToRefs(sourceStore);
 
 let factIndexToEdit = ref(-1);
+// Whether the fact of the open row has neither a value nor a score that somebody has written
+let isWaiting = false;
 // The row belongs to the source that was there before
 watch(selectedSource, () => (factIndexToEdit.value = -1));
 let showAbilitySelection = ref(false);
 let showAddFromAdversary = ref(false);
 
+// Without a score, because the server has its own for a fact that has none
+const newFact = (trait = "") => ({ trait, value: "" });
+
+function editFact(factIndex) {
+  const { value, score } = selectedSource.value.facts[factIndex];
+  isWaiting = !value && !Number(score);
+  factIndexToEdit.value = factIndex;
+}
+
+function setValue(fact, text) {
+  fact.value = text;
+  if (isWaiting) fact.score = undefined;
+}
+
+// An empty field is no score either
+function setScore(fact, text) {
+  fact.score = text.trim() || undefined;
+  isWaiting = false;
+}
+
 function addFact() {
-  selectedSource.value.facts.push({
-    trait: "",
-    value: "",
-    score: 0,
-  });
-  factIndexToEdit.value = selectedSource.value.facts.length - 1;
+  selectedSource.value.facts.push(newFact());
+  editFact(selectedSource.value.facts.length - 1);
 }
 
 function removeFact(factIndex) {
@@ -55,11 +73,7 @@ async function addFromAbility(ability) {
   }
 
   abilityFacts.forEach((fact) => {
-    selectedSource.value.facts.push({
-      trait: fact,
-      value: "",
-      score: 0,
-    });
+    selectedSource.value.facts.push(newFact(fact));
   });
   showAbilitySelection.value = false;
   await tryChange("fact source", "saved", () => sourceStore.saveSource($api));
@@ -134,10 +148,10 @@ table.table.is-striped.is-fullwidth
                   span {{ fact.trait || "---" }}
                   #fact-source-icon.tag.ml-2(v-if="fact.origin_type" :class="getFactOriginColor(fact.origin_type)" v-tooltip="`Origin: ${fact.origin_type.toLowerCase()}`") {{ getFactOriginShort(fact.origin_type) }}
             td 
-                input.input(v-if="factIndexToEdit === index" v-model="fact.value" placeholder="Fact value")
+                input.input(v-if="factIndexToEdit === index" :value="fact.value" @input="setValue(fact, $event.target.value)" placeholder="Fact value")
                 span(v-else) {{ fact.value || "---" }}
             td 
-                input.input(v-if="factIndexToEdit === index" v-model="fact.score" placeholder="Fact score")
+                input.input(v-if="factIndexToEdit === index" :value="fact.score" @input="setScore(fact, $event.target.value)" placeholder="Fact score")
                 span(v-else) {{ fact.score }}
             td
                 .buttons
@@ -145,7 +159,7 @@ table.table.is-striped.is-fullwidth
                             v-if="factIndexToEdit === index" @click="saveFacts()")
                         span.icon
                             font-awesome-icon(icon="fa-save")
-                    button.button(v-else @click="factIndexToEdit = index")
+                    button.button(v-else @click="editFact(index)")
                         span.icon
                             font-awesome-icon(icon="fa-pencil-alt")
                     button.button.is-danger.is-outlined(@click="removeFact(index)")

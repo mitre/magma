@@ -3,6 +3,11 @@ import { serverList } from "@/utils/serverList";
 
 const sources = serverList("sources", ({ id }) => id);
 
+// Without a value a fact would put nothing into a command. Until it has one it gets score 0, and the server does not use it
+function holdBackEmptyFacts({ facts }) {
+    facts?.filter(({ value }) => !value).forEach((fact) => (fact.score ??= 0));
+}
+
 export const useSourceStore = defineStore("sourceStore", {
     state: () => {
         return {
@@ -50,11 +55,17 @@ export const useSourceStore = defineStore("sourceStore", {
         async saveSource($api) {
             try {
                 const { id } = this.selectedSource;
+                holdBackEmptyFacts(this.selectedSource);
                 const sent = JSON.stringify(this.selectedSource);
                 const response = await $api.put(`/api/v2/sources/${id}`, this.selectedSource);
                 sources.keep(this, response.data);
                 // The user may have opened another source in the meantime
-                if (this.selectedSource.id === id) this.savedSource = sent;
+                if (this.selectedSource.id !== id) return;
+                this.savedSource = sent;
+                if (this.hasUnsavedChanges) return;
+                // The page shows what the server has added, such as the score of a new fact. The object stays, and with it an open row
+                Object.assign(this.selectedSource, JSON.parse(JSON.stringify(response.data)));
+                this.savedSource = JSON.stringify(this.selectedSource);
             } catch(error) {
                 console.error("Error saving sources", error);
                 throw error;
@@ -68,6 +79,7 @@ export const useSourceStore = defineStore("sourceStore", {
                     name: `${this.selectedSource.name} (copy)`,
                     id: ''
                 }
+                holdBackEmptyFacts(src);
             }
             
             try {
