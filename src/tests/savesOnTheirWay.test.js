@@ -13,6 +13,8 @@ const stores = Object.entries(import.meta.glob("../stores/*.js", { eager: true }
 
 const STEPS = {
   change: (page) => page.change(),
+  "put the text before it back": (page) => page.putBack(1),
+  "put the first text back": (page) => page.putBack(0),
   save: (page) => page.save(),
   "a save that the server refuses": (page) => page.save(true),
   "open the other one": (page) => page.toggle(),
@@ -54,6 +56,9 @@ function openPage(use) {
   let open = 0;
   // By object: what was typed last and is not saved
   const typed = {};
+  // By object: the first text and the one before the last change
+  const older = {};
+  const write = (text) => (typed[IDS[open]] = store[selectedName].name = text);
   return {
     typed,
     store,
@@ -70,8 +75,12 @@ function openPage(use) {
     },
     toggle() { return this.choose(1 - open); },
     change() {
-      made += 1;
-      typed[IDS[open]] = store[selectedName].name = `text ${made}`;
+      const { name } = store[selectedName];
+      older[IDS[open]] = [older[IDS[open]]?.[0] ?? name, name];
+      write(`text ${(made += 1)}`);
+    },
+    putBack(at) {
+      if (older[IDS[open]]) write(older[IDS[open]][at]);
     },
     save(refuses = false) {
       isRefused = refuses;
@@ -99,7 +108,13 @@ async function findFault(use, order) {
     await page.choose(index);
     if (id in page.typed) {
       if (page.shown().name !== page.typed[id]) return "typed text is gone";
-      continue;
+      // It stays also when somebody else saves. If it is what the server has, there is nothing to keep
+      if (page.typed[id] !== page.server[index].name) {
+        page.server[index].name = "from somebody else";
+        await page.read();
+        if (page.shown().name !== page.typed[id]) return "typed text is gone";
+        continue;
+      }
     }
     if (page.store.hasUnsavedChanges) return "saved changes count as unsaved";
     if (page.shown().name !== page.server[index].name) return "an older state is shown";
@@ -110,9 +125,10 @@ async function findFault(use, order) {
   return undefined;
 }
 
-// Older than this test. An entry has to go when its store is repaired.
+// Older than this test, with the number of orders that show it. Another number is a new fault or a repair of a part.
+// An entry has to go when its store is repaired.
 const known = {
-  adversaryStore: ["an older state is shown", "saved changes count as unsaved", "typed text is gone"],
+  adversaryStore: { "an older state is shown": 6, "saved changes count as unsaved": 122, "typed text is gone": 1224 },
 };
 
 test.each(stores)("%s knows what is saved, however the answers come", async (name, use) => {
@@ -122,11 +138,9 @@ test.each(stores)("%s knows what is saved, however the answers come", async (nam
     const fault = await findFault(use, order);
     if (fault) (faults[fault] ??= []).push(order.join(", "));
   }
-  expect(Object.keys(faults).sort()).toEqual(expect.arrayContaining(known[name] ?? []));
-  known[name]?.forEach((fault) => delete faults[fault]);
-  // The shortest example of each
-  const examples = Object.fromEntries(Object.entries(faults).map(([fault, orders]) => [fault, `${orders.length} orders, such as: ${orders.sort((a, b) => a.length - b.length)[0]}`]));
-  expect(examples).toEqual({});
+  // With the shortest example of each
+  const examples = Object.entries(faults).map(([fault, orders]) => `${fault}: ${orders.sort((a, b) => a.length - b.length)[0]}`);
+  expect(Object.fromEntries(Object.entries(faults).map(([fault, orders]) => [fault, orders.length])), examples.join("\n")).toEqual(known[name] ?? {});
 }, 120000);
 
 test("the stores were found", () => {

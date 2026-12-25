@@ -49,7 +49,8 @@ test.each(Object.keys(views))("%s leaves what nobody has written to the server",
         if (SENT_ANYWAY[name] !== value) own.add(`${view} ${name} ${JSON.stringify(value)}`);
       });
     });
-    return { status: 200, data: { ...sent, id: sent.id || "new" } };
+    // Any other change gets the answer that its page needs to go on
+    return findMade(sent).length ? { status: 200, data: { ...sent, id: sent.id || "new" } } : undefined;
   };
 
   const seen = new WeakSet();
@@ -81,8 +82,12 @@ test.each(Object.keys(views))("%s leaves what nobody has written to the server",
   for (const isFromTheEnd of [false, true]) await explore(views[file], () => {}, undefined, { answer, refuse, onAction, isFromTheEnd });
 }, 300000);
 
+// The window for potential links also sends each chosen value as a fact, with the length of its name as the trait. The server
+// does not read these facts: it takes the values from the command. The entries have to go when the window no longer sends them.
+const notRead = ['OperationsView trait "9"', 'OperationsView value "1"'];
+
 test("no page sends a value of its own", () => {
-  expect([...own]).toEqual([]);
+  expect([...own].sort()).toEqual(notRead);
   // As many as today. Lower it only with a reason.
   expect([...made].sort()).toEqual(expect.arrayContaining(["FactSourcesView fact", "FactSourcesView relationship", "FactSourcesView rule"]));
 });
@@ -115,8 +120,8 @@ describe("the page of the fact sources", () => {
   const edit = (row) => pressIcon("fa-pencil-alt", row);
   const save = (row) => pressIcon("fa-save", row);
 
-  async function open(facts = []) {
-    const source = { id: "s-1", name: "Mine", facts, rules: [], relationships: [], adjustments: [] };
+  async function open(facts = [], rules = []) {
+    const source = { id: "s-1", name: "Mine", facts, rules, relationships: [], adjustments: [] };
     const pinia = createPinia();
     setActivePinia(pinia);
     $api = {
@@ -134,6 +139,21 @@ describe("the page of the fact sources", () => {
     await flushPromises();
   }
   afterEach(() => page.unmount());
+
+  // From now on the answers wait for giveAnswers(). A refused one is `false`
+  let giveAnswers;
+  function holdAnswers() {
+    const answers = [];
+    $api.put.mockImplementation((url, body, text) => new Promise((resolve, reject) => {
+      answers.push((isMade) => (isMade ? resolve({ data: fill(JSON.parse(text)) }) : reject(new Error("refused"))));
+    }));
+    giveAnswers = async (...made) => {
+      for (const isMade of made) {
+        answers.shift()(isMade);
+        await flushPromises();
+      }
+    };
+  }
 
   test("a new fact gets the score of the server and shows it", async () => {
     await open();
@@ -254,6 +274,148 @@ describe("the page of the fact sources", () => {
     await edit(0);
     await save(0);
     expect(sent().facts.map(({ trait }) => trait)).toEqual(["t", "new", "theirs"]);
+  });
+
+  test("a score 0 that was written before the value stays when another row is opened in between", async () => {
+    await open([{ trait: "t", value: "v", score: 1 }]);
+    await press("Add Fact");
+    await field("Fact trait").setValue("new");
+    await field("Fact score").setValue("0");
+    await edit(0);
+    await edit(1);
+    await field("Fact value").setValue("later");
+    await save(1);
+    expect(rows()).toEqual([["t", "v", "1"], ["new", "later", "0"]]);
+  });
+
+  // The same for every field of every table. The test finds them itself
+  test("a 0 in any field of a new row is sent, also when another row was open before the other fields were filled", async () => {
+    const lost = [];
+    let count = 0;
+    const fields = (index) => table(index).findAll("input:not([type=checkbox])");
+    const add = async (index) => {
+      table(index).element.previousElementSibling.querySelector("button").click();
+      await flushPromises();
+    };
+    for (let index = 0, tables = 1; index < tables; index += 1) {
+      for (let at = 0, all = 1; at < all; at += 1) {
+        await open();
+        tables = page.findAll("table").length;
+        await add(index);
+        all = fields(index).length;
+        const name = fields(index)[at].attributes("placeholder");
+        await fields(index)[at].setValue("0");
+        await add(index);
+        await pressIcon("fa-pencil-alt", 0, index);
+        for (const [other, input] of fields(index).entries()) if (other !== at) await input.setValue("5");
+        await pressIcon("fa-save", 0, index);
+        if (!$api.put.mock.lastCall?.at(-1).includes(':"0"')) lost.push(name);
+        count += 1;
+        page.unmount();
+      }
+    }
+    await open();
+    expect(lost).toEqual([]);
+    // As many as today. Lower it only with a reason.
+    expect(count).toBeGreaterThanOrEqual(8);
+  });
+
+  test("a value that is put back before the answer stays, on the page and on the server", async () => {
+    await open([{ trait: "t", value: "old", score: 1 }]);
+    holdAnswers();
+    await edit(0);
+    await field("Fact value").setValue("wrong");
+    await save(0);
+    await edit(0);
+    await field("Fact value").setValue("old");
+    await giveAnswers(true);
+    expect(rows()).toEqual([["[t]", "[old]", "[1]"]]);
+    await save(0);
+    await giveAnswers(true);
+    expect(sent().facts[0].value).toBe("old");
+    expect(rows()).toEqual([["t", "old", "1"]]);
+  });
+
+  test("a rule that is put back to DENY before the answer stays DENY", async () => {
+    await open([], [{ trait: "t", action: "DENY", match: "x" }]);
+    holdAnswers();
+    const change = async () => {
+      await pressIcon("fa-pencil-alt", 0, 1);
+      await page.find("#ruleAction").trigger("change");
+    };
+    await change();
+    await pressIcon("fa-save", 0, 1);
+    expect(sent().rules[0].action).toBe("ALLOW");
+    await change();
+    await giveAnswers(true);
+    await pressIcon("fa-save", 0, 1);
+    await giveAnswers(true);
+    expect(sent().rules[0].action).toBe("DENY");
+    expect(rows(1)).toEqual([["t", "DENY", "x"]]);
+  });
+
+  test("a fact that is deleted before the answer to its save stays deleted", async () => {
+    await open([{ trait: "t", value: "v", score: 1 }]);
+    holdAnswers();
+    await press("Add Fact");
+    await field("Fact trait").setValue("new");
+    await field("Fact value").setValue("mine");
+    await save(1);
+    await pressIcon("fa-trash", 1);
+    await giveAnswers(true);
+    await edit(0);
+    await field("Fact value").setValue("other");
+    await giveAnswers(true);
+    await save(0);
+    await giveAnswers(true);
+    expect(sent().facts.map(({ trait, value }) => [trait, value])).toEqual([["t", "other"]]);
+    expect(rows()).toEqual([["t", "other", "1"]]);
+  });
+
+  test("a value that is put back is still there after another source was open", async () => {
+    await open([{ trait: "t", value: "old", score: 1 }]);
+    holdAnswers();
+    await edit(0);
+    await field("Fact value").setValue("wrong");
+    await save(0);
+    await edit(0);
+    await field("Fact value").setValue("old");
+    const store = useSourceStore();
+    store.selectSource({ ...fill({ facts: [], rules: [] }), id: "s-2", name: "Other", relationships: [] });
+    await giveAnswers(true);
+    store.selectSource(store.sources[0]);
+    await flushPromises();
+    expect(rows()).toEqual([["t", "old", "1"]]);
+    expect(store.hasUnsavedChanges).toBe(true);
+  });
+
+  test("a source that was left while its save was on its way has the score of the server later", async () => {
+    await open();
+    holdAnswers();
+    await press("Add Fact");
+    await field("Fact trait").setValue("t");
+    await field("Fact value").setValue("v");
+    await save(0);
+    const store = useSourceStore();
+    store.selectSource({ ...fill({ facts: [], rules: [] }), id: "s-2", name: "Other", relationships: [] });
+    await giveAnswers(true);
+    store.selectSource(store.sources[0]);
+    await flushPromises();
+    expect(rows()).toEqual([["t", "v", "7"]]);
+  });
+
+  // Somebody saves a row without a change. While the answer is on its way, the list brings what somebody else has saved
+  test.each([["made", true, "v"], ["refused", false, "theirs"]])("after a save that is %s the page shows what the server has", async (_, isMade, value) => {
+    await open([{ trait: "t", value: "v", score: 1 }]);
+    holdAnswers();
+    await edit(0);
+    await save(0);
+    const store = useSourceStore();
+    store.sources = [{ ...store.sources[0], facts: [{ trait: "t", value: "theirs", score: 1 }] }];
+    await flushPromises();
+    await giveAnswers(isMade);
+    expect(rows()).toEqual([["t", value, "1"]]);
+    expect(store.hasUnsavedChanges).toBe(false);
   });
 
   test("what somebody writes while the answer is on its way stays", async () => {

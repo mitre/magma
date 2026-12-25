@@ -27,7 +27,8 @@ const newFact = (trait = "") => ({ trait, value: "" });
 
 function editFact(factIndex) {
   const { value, score } = selectedSource.value.facts[factIndex];
-  isWaiting = !value && !Number(score);
+  // A 0 that somebody has written is a text until it is saved. The one of a fact that waits is a number
+  isWaiting = !value && !score;
   factIndexToEdit.value = factIndex;
 }
 
