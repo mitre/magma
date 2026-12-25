@@ -27,7 +27,7 @@ function open(component, props = {}, lists = {}) {
   const send = () => new Promise((resolve, reject) => waiting.push({ accept: (data = {}) => resolve({ status: 200, data }), refuse: () => reject(refusal) }));
   $api = { get: vi.fn(async (url) => ({ data: lists[url.split("/").at(-1)] ?? [] })), ...Object.fromEntries(["post", "put", "patch", "delete"].map((name) => [name, vi.fn(send)])) };
   const pinia = createTestingPinia({ createSpy: vi.fn, stubActions: false });
-  wrapper = mount(component, { props, attachTo: document.body, global: { plugins: [pinia], provide: { $api }, stubs: { "router-link": true, "v-network-graph": true }, directives: { tooltip: () => {} } } });
+  wrapper = mount(component, { props, attachTo: document.body, global: { plugins: [pinia], provide: { $api }, stubs: { "router-link": true, "v-network-graph": true }, directives: { tooltip: (element, { value }) => element.setAttribute("data-tooltip", value) } } });
 }
 const buttonNamed = (name) => wrapper.findAll("button").find((button) => button.text() === name);
 const outside = () => [...document.querySelectorAll(".notification")].map((toast) => toast.textContent);
@@ -135,15 +135,74 @@ test("one message says that some agents stay", async () => {
   expect(outside()).toEqual([`The whole list of agents was not removed. The server refused this. ${reason}`]);
 });
 
-test.each([
-  ["#switchManual", (control) => control.setValue(!control.element.checked), ({ element }) => element.checked],
-  ["select", (control) => control.setValue("base64"), ({ element }) => element.value],
-])("the control %s shows what the operation has when a change was refused", async (selector, change, read) => {
-  const operation = { ...operationAnswer, state: "running", obfuscator: "plain-text" };
+// The controls of an operation that waits: what a person does, and the change that the server gets
+const clickOn = (name) => () => wrapper.find(`[data-tooltip="${name}"]`).trigger("click");
+const obfuscatorList = () => wrapper.findAll("select").find(({ element }) => [...element.options].some(({ value }) => value === "base64"));
+const controls = {
+  Obfuscator: [() => obfuscatorList().setValue("base64"), { obfuscator: "base64" }],
+  Manual: [() => wrapper.find("#switchManual").setValue(false), { autonomous: 0 }],
+  Play: [clickOn("Play"), { state: "running" }],
+  "Run one link": [clickOn("Run one link"), { state: "run_one_link" }],
+  Stop: [clickOn("Stop"), { state: "cleanup" }],
+};
+async function openOperation(values) {
+  const operation = { ...operationAnswer, state: "paused", obfuscator: "plain-text", autonomous: 1, ...values };
   open(OperationsView, {}, { operations: [operation], obfuscators: [{ name: "plain-text" }, { name: "base64" }] });
   await flushPromises();
   useOperationStore().selectedOperationID = operation.id;
   await flushPromises();
+  return operation;
+}
+const changesSent = () => $api.patch.mock.calls.map(([, change]) => change);
+
+const pairs = Object.keys(controls).flatMap((first) => Object.keys(controls).filter((second) => second !== first).map((second) => [first, second]));
+test.each(pairs.flatMap((pair) => [[...pair, "in order"], [...pair, "the other way round"]]))(
+  "%s and then %s, with the answers %s: the server gets both, and the page shows them before it has read the list again",
+  async (first, second, order) => {
+    const operation = await openOperation();
+    $api.get.mockClear().mockImplementation(() => new Promise(() => {}));
+    const changes = [first, second].map((name) => controls[name][1]);
+    await controls[first][0]();
+    await controls[second][0]();
+    expect(changesSent()).toEqual(changes);
+    // The server takes every field that it gets
+    const now = [Object.assign({}, operation, changes[0]), Object.assign({}, operation, ...changes)];
+    const answers = waiting.splice(0).map((request, index) => () => request.accept(now[index]));
+    for (const send of order === "in order" ? answers : answers.reverse()) {
+      send();
+      await flushPromises();
+    }
+    expect(useOperationStore().currentOperation).toEqual(now[1]);
+    expect($api.get).toHaveBeenCalledWith("/api/v2/operations");
+    wrapper.vm.$forceUpdate();
+    await flushPromises();
+    // These two are off once an operation stops
+    if (now[1].state === "cleanup") return;
+    expect([obfuscatorList().element.value, wrapper.find("#switchManual").element.checked]).toEqual([now[1].obfuscator, now[1].autonomous === 1]);
+  }
+);
+
+test("an operation that is Manual can be Autonomous again", async () => {
+  await openOperation({ autonomous: 0 });
+  await wrapper.find("#switchManual").setValue(true);
+  expect(changesSent()).toEqual([{ autonomous: 1 }]);
+});
+
+test("every link can run again while another one is on its way", async () => {
+  const { chain } = await openOperation({ state: "running" });
+  const again = wrapper.findAll('[data-tooltip="Re-run Link"]');
+  expect(again.length).toBeGreaterThan(1);
+  await again[0].trigger("click");
+  await again[1].trigger("click");
+  await again[0].trigger("click");
+  expect($api.post.mock.calls.map(([, { id }]) => id)).toEqual([chain[0].id, chain[1].id]);
+});
+
+test.each([
+  ["#switchManual", (control) => control.setValue(!control.element.checked), ({ element }) => element.checked],
+  ["select", (control) => control.setValue("base64"), ({ element }) => element.value],
+])("the control %s shows what the operation has when a change was refused", async (selector, change, read) => {
+  await openOperation({ state: "running" });
   const control = wrapper.findAll(selector).find(({ element }) => element.tagName === "INPUT" || [...element.options].some(({ value }) => value === "base64"));
   const before = read(control);
   await change(control);

@@ -62,14 +62,11 @@ export const useOperationStore = defineStore("operationStore", {
         console.error("Error updating operation chain", error);
       }
     },
+    // Sends only this field, because the page may not know yet what the change before it has done
     async updateOperation($api, field, updateValue) {
-      const newOperation = { ...this.operations[this.selectedOperationID] };
-      newOperation[field] = updateValue;
+      const operationID = this.selectedOperationID;
       try {
-        await $api.patch(
-          `/api/v2/operations/${this.selectedOperationID}`,
-          newOperation
-        );
+        await operations.readOne(this, operationID, () => $api.patch(`/api/v2/operations/${operationID}`, { [field]: updateValue }));
         this.getOperations($api);
       } catch (error) {
         console.error("Error updating operation", error);

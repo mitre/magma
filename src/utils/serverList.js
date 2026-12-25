@@ -60,7 +60,7 @@ export function serverList(name, idOf) {
       store[name] = Array.isArray(list) ? all : Object.fromEntries(all.map((item) => [idOf(item), item]));
     },
 
-    // Asks for one object of the list
+    // Asks for one object of the list, or changes it: the answer is the object
     async readOne(store, id, ask) {
       const { changes } = stateOf(store);
       const asked = (count += 1);

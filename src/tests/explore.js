@@ -125,6 +125,14 @@ async function chooseFile(field) {
   await new Promise((resolve) => { setTimeout(resolve, 20); });
 }
 
+export const isObject = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
+// For `answer` below: two of each object and of each setting, so that there is something else to choose
+export function addSecond(path, data) {
+  if (path.includes("config")) return { ...data, ...Object.fromEntries(Object.entries(data).map(([name, value]) => [`${name}_2`, value])) };
+  if (!Array.isArray(data) || data.length !== 1 || !isObject(data[0])) return data;
+  return [data[0], Object.fromEntries(Object.entries(data[0]).map(([name, value]) => [name, /^(id|name|\w+_id)$/.test(name) ? `${value}-2` : value]))];
+}
+
 // The file of the part that an element belongs to
 export function fileOf(element) {
   let part = element.__vueParentComponent;
@@ -142,7 +150,8 @@ const kindOf = (element) =>
 // `later` does the same, but only after a click has shown new parts and their fields are filled: the page reads everything
 // again, and each button of these parts is pressed. Then the server sends the first data again. In the end this happens
 // once more with all buttons of the page. `onReadAgain` counts how often.
-// `refuse` gets each request, for example "POST" and "/api/v2/agents", and returns the error that the page gets, if any.
+// `refuse` gets each request, for example "POST" and "/api/v2/agents", and returns the error that the page gets, if any. It can
+// also return an answer of its own, such as { data: ... }.
 // `isFilledIn` writes something into every field, ticks every box, chooses something in every list and every file before each
 // action, and presses the buttons beside a new field at once. A page then sends what it does not send without a name, for example.
 // `leavesBoxes` leaves the boxes with a tick as they are, also with `isFilledIn`.
@@ -163,6 +172,7 @@ export async function explore(view, look, order = SYSTEMS, options = {}) {
   const answers = makeAnswers(order);
   const ask = async (method, url, body) => {
     const error = await refuse(method, url, body);
+    if (error?.data) return error;
     if (error) throw error;
     const [path, data] = answers.find(([path]) => path.test(url)) ?? [/./, []];
     // The server answers a change with the whole object
