@@ -81,7 +81,7 @@ const potentialLinksToAdd = computed(() => {
         let command = potentialLinkCommand.value;
         factGroup.forEach((fact) => {
             let factNameLength = fact.split('|', 1)[0], restOfFact = fact.slice(1+factNameLength.length);
-            command = command.replaceAll(`#{${restOfFact.slice(0, parseInt(factNameLength))}}`, restOfFact.slice(parseInt(factNameLength)));
+            command = command.replaceAll(`#{${restOfFact.slice(0, parseInt(factNameLength))}}`, () => restOfFact.slice(parseInt(factNameLength)));
         });
 
         links.push({

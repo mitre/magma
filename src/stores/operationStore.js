@@ -88,7 +88,7 @@ export const useOperationStore = defineStore("operationStore", {
           : "";
       let date = `(${new Date().toISOString()})`;
       newOp.name = stringToReplace
-        ? newOp.name.replace(stringToReplace, date)
+        ? newOp.name.replace(stringToReplace, () => date)
         : `${newOp.name} ${date}`;
       try {
         await this.createOperation($api, newOp);

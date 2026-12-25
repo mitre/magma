@@ -10,12 +10,12 @@ const functions = {
 const popups = new Map([["bulma-toast", "message"]]);
 
 // A template writes .innerHTML for a property and ^srcdoc for an attribute
-const nameOf = (node) => (typeof node?.value === "string" ? node.value.replace(/^[.^]/, "") : node?.name);
-const isCall = ({ type }) => ["CallExpression", "OptionalCallExpression"].includes(type);
+export const nameOf = (node) => (typeof node?.value === "string" ? node.value.replace(/^[.^]/, "") : node?.name);
+export const isCall = ({ type }) => ["CallExpression", "OptionalCallExpression"].includes(type);
 const isDocument = (node) => node.type === "Identifier" && node.name === "document";
 
 // True for a text that never changes and for a text node
-function isPlain(node) {
+export function isPlain(node) {
   switch (node?.type) {
     case "StringLiteral":
     case "NullLiteral":
@@ -43,7 +43,7 @@ function findInCall({ callee, arguments: given }) {
   return Object.hasOwn(functions, name) ? given[functions[name]] : undefined;
 }
 
-const readScript = (code) => babelParse(code, { sourceType: "module", plugins: ["typescript"] }).program;
+export const readScript = (code) => babelParse(code, { sourceType: "module", plugins: ["typescript"] }).program;
 
 // The names a script gives to a library for pop-ups, each with the option that holds the words
 function findPopups(code) {
@@ -90,17 +90,23 @@ function findInScript(code, names) {
   return places;
 }
 
-// Finds the places of a source file that take page markup. A template is read in its compiled form,
-// where v-html and a bound property are both an option called innerHTML.
-export function findMarkup(file, source) {
+// The scripts of a source file, and its template in the compiled form
+export function readCodes(file, source) {
   const { template, script, scriptSetup } = file.endsWith(".vue") ? parse(source).descriptor : { script: { content: source } };
   const codes = [script, scriptSetup].filter(Boolean).map(({ content }) => content);
-  // The scripts and the template of a component share the imported names
-  const names = new Map(codes.flatMap(findPopups));
   if (template) {
     // The same settings as in the build
     const preprocess = { preprocessLang: template.lang, preprocessOptions: { doctype: "html" } };
     codes.push(compileTemplate({ source: template.content, filename: file, id: file, ...preprocess }).code);
   }
+  return codes;
+}
+
+// Finds the places of a source file that take page markup. In the compiled form of a template v-html and a bound property are
+// both an option called innerHTML.
+export function findMarkup(file, source) {
+  const codes = readCodes(file, source);
+  // The scripts and the template of a component share the imported names
+  const names = new Map(codes.flatMap(findPopups));
   return codes.flatMap((code) => findInScript(code, names));
 }

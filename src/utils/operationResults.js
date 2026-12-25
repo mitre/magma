@@ -286,7 +286,7 @@ const inOneLine = (command) => String(command ?? "").replace(/\r?\n/g, "");
 function readCommand(link) {
   const { id, command, plaintext_command: plain } = link;
   if (!plain || command === plain || command === inOneLine(link.executor?.command)) return command ?? "";
-  return plain.replaceAll("#{origin_link_id}", id);
+  return plain.replaceAll("#{origin_link_id}", () => id);
 }
 
 function readLink(link, chain, hasEnded) {

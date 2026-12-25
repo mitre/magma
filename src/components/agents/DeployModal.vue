@@ -74,7 +74,7 @@ function changePlatform(platform) {
 
 function getCommandField(command) {
     agentFields.value.forEach((field) => {
-        command = command.replaceAll(`#{${field.name}}`, field.value);
+        command = command.replaceAll(`#{${field.name}}`, () => field.value);
     });
     return command;
 }
