@@ -43,11 +43,11 @@ function saveSource() {
 
 // When the server refuses, the chosen source stays
 function createSource(duplicate) {
-  changeOnce("fact source", "created", async () => sourceStore.selectSource(await sourceStore.createSource($api, duplicate)), duplicate);
+  changeOnce("fact source", "created", async () => sourceStore.selectSource(await sourceStore.createSource($api, duplicate)), duplicate && selectedId.value);
 }
 
 function deleteSource() {
-  changeOnce("fact source", "deleted", () => sourceStore.deleteSource($api));
+  changeOnce("fact source", "deleted", () => sourceStore.deleteSource($api), `delete ${selectedId.value}`);
 }
 
 function downloadSource() {

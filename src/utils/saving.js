@@ -1,4 +1,4 @@
-import { reactive, ref } from "vue";
+import { ref, shallowReactive } from "vue";
 import { describeFailure, showError } from "@/utils/errorUtil";
 
 const SLOW = 1000;
@@ -38,22 +38,24 @@ export async function tryChange(thing, done, send) {
 }
 
 // For a button whose change must not be made twice: another click does nothing until the answer is there. A part that
-// changes several objects gives each of them a `key`.
+// changes several objects gives each of them a `key`. Where a person chooses between several values, `choice` is the value:
+// only a repeat of the last one does nothing, so that A, B and A again end with A.
 export function useOnce() {
-  const keys = reactive(new Set());
-  async function once(send, key = "") {
-    if (keys.has(key)) return undefined;
-    keys.add(key);
+  const changes = shallowReactive(new Map());
+  async function once(send, key = "", choice = "") {
+    if (changes.get(key)?.choice === choice) return undefined;
+    const change = { choice };
+    changes.set(key, change);
     try {
       return await send();
     } finally {
-      keys.delete(key);
+      if (changes.get(key) === change) changes.delete(key);
     }
   }
   return {
     once,
-    changeOnce: (thing, done, send, key) => once(() => tryChange(thing, done, send), key),
-    isSending: (key = "") => keys.has(key),
+    changeOnce: (thing, done, send, key, choice) => once(() => tryChange(thing, done, send), key, choice),
+    isSending: (key = "") => changes.has(key),
   };
 }
 

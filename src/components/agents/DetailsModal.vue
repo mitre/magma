@@ -54,7 +54,10 @@ function saveAgent() {
 }
 
 async function killAgent() {
-    if (await changeOnce("agent", "killed", () => agentStore.killAgent($api, selectedAgent.value.paw))) modals.value.agents.showDetails = false;
+    const { paw } = selectedAgent.value;
+    const isKilled = await changeOnce("agent", "killed", () => agentStore.killAgent($api, paw), paw);
+    // The window can show another agent by now
+    if (isKilled && selectedAgent.value.paw === paw) modals.value.agents.showDetails = false;
 }
 </script>
 

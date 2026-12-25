@@ -69,8 +69,8 @@ section(v-if="isLinkEditable(props.link)")
         span Copy
     
 .buttons.p-2(v-if="isLinkEditable(props.link)")
-    button.button.is-primary(@click="changeOnce('command', 'approved', () => operationStore.updateLink($api, -3, editableCommand, props.link))") Approve
-    button.button.is-danger.ml-auto(@click="changeOnce('command', 'discarded', () => operationStore.updateLink($api, -2, null, props.link))") Discard 
+    button.button.is-primary(@click="changeOnce('command', 'approved', () => operationStore.updateLink($api, -3, editableCommand, props.link), props.link.id, `approve ${editableCommand}`)") Approve
+    button.button.is-danger.ml-auto(@click="changeOnce('command', 'discarded', () => operationStore.updateLink($api, -2, null, props.link), props.link.id, 'discard')") Discard 
 </template>
 
 <style>

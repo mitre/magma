@@ -226,15 +226,15 @@ function selectOperation() {
 }
 
 // Another choice for the same field goes out at once: nobody waits to stop an operation
-const updateOperation = (field, value) => changeOnce("operation", "changed", () => operationStore.updateOperation($api, field, value), `${field} ${value}`);
+const updateOperation = (field, value) => changeOnce("operation", "changed", () => operationStore.updateOperation($api, field, value), `${operationStore.selectedOperationID} ${field}`, value);
 
 // The two controls show again what the operation has when the change was not made
 async function updateAuto({ target }) {
-  if (!(await updateOperation("autonomous", target.checked ? 1 : 0))) target.checked = operationStore.currentOperation?.autonomous === 1;
+  if ((await updateOperation("autonomous", target.checked ? 1 : 0)) === false) target.checked = operationStore.currentOperation?.autonomous === 1;
 }
 
 async function updateObfuscator({ target }) {
-  if (!(await updateOperation("obfuscator", target.value))) target.value = operationStore.currentOperation?.obfuscator;
+  if ((await updateOperation("obfuscator", target.value)) === false) target.value = operationStore.currentOperation?.obfuscator;
 }
 
 function isRerun() {
@@ -404,7 +404,7 @@ Graph(@scroll="highlightLink")
                 a.icon.is-medium.ml-3.mr-3(v-if ="!isRerun()" @click="updateOperation('state', 'run_one_link')" v-tooltip="'Run one link'")
                     font-awesome-icon.fa-2x(icon="fas fa-play")
                     span.mt-5 1
-                a.icon.is-medium.ml-3.mr-3(v-if="isRerun()" @click="once(() => operationStore.rerunOperation($api), 'run again')" v-tooltip="'Re-run Operation'")
+                a.icon.is-medium.ml-3.mr-3(v-if="isRerun()" @click="once(() => operationStore.rerunOperation($api), operationStore.selectedOperationID)" v-tooltip="'Re-run Operation'")
                     font-awesome-icon.fa-2x(icon="fas fa-redo")
         .column.is-4.is-flex.is-justify-content-right.is-align-items-center.is-flex-wrap-wrap.pt-0.pb-0
             span.is-size-6 Obfuscator: 

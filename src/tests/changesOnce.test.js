@@ -1,5 +1,5 @@
 import { flushPromises } from "@vue/test-utils";
-import { createPinia, setActivePinia } from "pinia";
+import { createPinia, getActivePinia, setActivePinia } from "pinia";
 import { vi } from "vitest";
 
 import { addSecond, explore, fileOf, prepare, views } from "./explore";
@@ -76,7 +76,7 @@ test("only the known parts send something twice after a double click", () => {
 // The same button of another row is another choice. A page that waits for the first answer has to show it.
 const nameButton = (button) => `${button.tagName} ${button.className} ${button.getAttribute("data-tooltip") ?? button.textContent.trim()}`;
 const rowOf = (button) => button.closest("tr, li");
-const isOff = (button) => button.matches(":disabled, [aria-disabled=true]");
+const isOff = (button) => button.matches(":disabled, [aria-disabled=true], .is-loading");
 const beside = new Set();
 test.each(Object.keys(views))("%s does not ignore the same button of another row while it waits for an answer", async (file) => {
   const ignored = new Set();
@@ -104,6 +104,114 @@ test.each(Object.keys(views))("%s does not ignore the same button of another row
 test("buttons that send something in several rows were found", () => {
   // As many as today. Lower it only with a reason.
   expect(beside.size).toBeGreaterThanOrEqual(4);
+});
+
+async function send(element, event) {
+  vi.setSystemTime(Date.now() + 1);
+  element.dispatchEvent(new Event(event, { bubbles: true, cancelable: true }));
+  await flushPromises();
+}
+// Calls `onWaiting` after a click whose request waits for its answer, once for each kind of button. `sendBy` does what a person
+// does next, and returns what this has sent. `answer` refuses all that waits.
+async function clickThrough(file, onWaiting) {
+  const seen = new Set();
+  let waiting = [];
+  const refuse = (method, url, body) => (method === "GET" ? undefined : new Promise((resolve) => { waiting.push({ method, url, body: JSON.stringify(body), resolve }); }));
+  const answer = async () => {
+    waiting.splice(0).forEach(({ resolve }) => resolve(makeRefusal()));
+    await flushPromises();
+  };
+  const sendBy = async (act) => {
+    const count = waiting.length;
+    await act();
+    return waiting.slice(count);
+  };
+  const onAction = async (repeat, element) => {
+    const [request] = waiting;
+    const name = request && `${nameOf(fileOf(element) ?? file)}: ${request.method} ${nameRequest(request.url)}`;
+    const kind = `${request?.url} ${request?.body} ${nameButton(element)}`;
+    if (request && !seen.has(kind)) await onWaiting({ request, name, repeat, element, sendBy, answer });
+    seen.add(kind);
+    await answer();
+  };
+  for (const isFromTheEnd of [false, true]) await explore(views[file], () => {}, undefined, { answer: addSecond, refuse, onAction, isFilledIn: true, isFromTheEnd });
+}
+
+// Other values that a person can choose beside this one, each with the way back: the options of a list, a switch, and the
+// buttons beside a button
+function findOthers(element, repeat) {
+  if (element.type === "checkbox") return [[repeat, repeat]];
+  if (!element.matches("select")) return [...(element.parentElement?.children ?? [])].filter((button) => button !== element && button.tagName === element.tagName && !isOff(button)).map((button) => [() => send(button, "click"), repeat]);
+  const choose = (index) => () => { element.selectedIndex = index; return send(element, "change"); };
+  const { selectedIndex } = element;
+  return [...element.options].filter(({ index, disabled }) => index !== selectedIndex && !disabled).map(({ index }) => [choose(index), choose(selectedIndex)]);
+}
+// Whether a request sends another value for the same thing. A list that has grown is no other value.
+const isOtherValue = (one, other) => {
+  const values = JSON.parse(one.body ?? "{}");
+  return Object.entries(JSON.parse(other.body ?? "{}")).some(([key, value]) => !Array.isArray(value) && JSON.stringify(value) !== JSON.stringify(values[key]));
+};
+const chosenAgain = new Set();
+test.each(Object.keys(views))("%s sends the last choice, also when it is the first one again", async (file) => {
+  const dropped = new Set();
+  await clickThrough(file, async ({ request, name, repeat, element, sendBy, answer }) => {
+    const isSameThing = ({ method, url }) => method === request.method && url === request.url;
+    const isOther = (sent) => isSameThing(sent) && isOtherValue(request, sent);
+    for (const [chooseOther, goBack] of findOthers(element, repeat)) {
+      let isSent = (await sendBy(chooseOther)).some(isOther);
+      if (isSent) isSent = (await sendBy(goBack)).some((last) => isSameThing(last) && last.body === request.body);
+      else {
+        // Most buttons beside this one do something else. The others send something when nothing waits any more.
+        await answer();
+        if (!(await sendBy(chooseOther)).some(isOther)) continue;
+      }
+      const control = `${name} ${nameButton(element).slice(0, 60)}`;
+      chosenAgain.add(control);
+      if (!isSent) dropped.add(control);
+    }
+  });
+  expect([...dropped]).toEqual([]);
+}, 300000);
+
+test("controls with several values were found", () => {
+  // As many as today. Lower it only with a reason.
+  expect(chosenAgain.size).toBeGreaterThanOrEqual(7);
+});
+
+// The stores keep the chosen object as `selected...`: the object itself, or its id. `addSecond` has made the other one.
+function findChosen() {
+  return Object.values(getActivePinia().state.value).flatMap((state) => Object.entries(state)
+    .filter(([key, value]) => key.startsWith("selected") && value && !Array.isArray(value))
+    .map(([key, value]) => ({ state, key, value, id: typeof value === "string" ? value : value.id ?? value.paw ?? value.adversary_id })));
+}
+const nameOther = (id) => (id.endsWith("-2") ? id.slice(0, -2) : `${id}-2`);
+const chooseOther = ({ state, key, value, id }) => { state[key] = value === id ? nameOther(id) : Object.fromEntries(Object.entries(value).map(([name, part]) => [name, part === id ? nameOther(id) : part])); };
+const forOther = new Set();
+test.each(Object.keys(views))("%s does not ignore the same button for another object while it waits for an answer", async (file) => {
+  const ignored = new Set();
+  await clickThrough(file, async ({ request, name, element, sendBy, answer }) => {
+    const chosen = findChosen().find(({ id }) => id && request.url.split("/").includes(id));
+    if (!chosen) return;
+    const isForOther = ({ url }) => url.split("/").includes(nameOther(chosen.id));
+    const press = () => send(element, element.matches("select, [type=checkbox]") ? "change" : "click");
+    chooseOther(chosen);
+    await flushPromises();
+    if (element.isConnected && !isOff(element)) {
+      const isSent = (await sendBy(press)).some(isForOther);
+      // Some buttons do not belong to the chosen object. The others send something when nothing waits any more.
+      if (!isSent) await answer();
+      if (!isSent && (await sendBy(press)).some(isForOther)) ignored.add(name);
+      if (isSent || ignored.has(name)) forOther.add(name);
+    }
+    chosen.state[chosen.key] = chosen.value;
+    await flushPromises();
+  });
+  expect([...ignored]).toEqual([]);
+}, 300000);
+
+test("buttons for the chosen object were found", () => {
+  // As many as today. Lower it only with a reason.
+  expect(forOther.size).toBeGreaterThanOrEqual(9);
 });
 
 // The server takes the first change of a click and refuses the next one

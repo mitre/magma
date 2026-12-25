@@ -130,7 +130,10 @@ export const isObject = (value) => value !== null && typeof value === "object" &
 export function addSecond(path, data) {
   if (path.includes("config")) return { ...data, ...Object.fromEntries(Object.entries(data).map(([name, value]) => [`${name}_2`, value])) };
   if (!Array.isArray(data) || data.length !== 1 || !isObject(data[0])) return data;
-  return [data[0], Object.fromEntries(Object.entries(data[0]).map(([name, value]) => [name, /^(id|name|\w+_id)$/.test(name) ? `${value}-2` : value]))];
+  const rename = (item) => Object.fromEntries(Object.entries(item).map(([name, value]) => [name, /^(id|name|\w+_id)$/.test(name) ? `${value}-2` : value]));
+  const second = rename(data[0]);
+  // The commands of an operation are its own
+  return [data[0], { ...second, ...(second.chain && { chain: second.chain.map(rename) }) }];
 }
 
 // The file of the part that an element belongs to

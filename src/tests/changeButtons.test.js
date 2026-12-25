@@ -5,8 +5,13 @@ import { vi } from "vitest";
 import CreateEditAbility from "../components/abilities/CreateEditAbility.vue";
 import CreateModal from "../components/operations/CreateModal.vue";
 import UploadModal from "../components/payloads/UploadModal.vue";
+import DetailsModal from "../components/agents/DetailsModal.vue";
+import AgentDetailsModal from "../components/operations/AgentDetailsModal.vue";
+import CommandPopup from "../components/operations/CommandPopup.vue";
 import AgentsView from "../views/AgentsView.vue";
+import FactSourcesView from "../views/FactSourcesView.vue";
 import OperationsView from "../views/OperationsView.vue";
+import { useAgentStore } from "../stores/agentStore";
 import { useCoreDisplayStore } from "../stores/coreDisplayStore";
 import { useOperationStore } from "../stores/operationStore";
 import { tryChange, useOnce } from "../utils/saving";
@@ -68,6 +73,23 @@ test("a change is sent once until its answer is there, whatever the answer is", 
   expect([isSending("a"), isSending("b")]).toEqual([false, true]);
   once(send, "a");
   expect(send).toHaveBeenCalledTimes(3);
+});
+
+test("only a repeat of the last choice does nothing, until its own answer is there", async () => {
+  const { once } = useOnce();
+  const answers = [];
+  const choose = (choice) => once(() => new Promise((resolve) => answers.push(resolve)), "a", choice);
+  for (const choice of ["one", "other", "one", "one"]) choose(choice);
+  expect(answers).toHaveLength(3);
+  // The answer to the first "one" is not the answer to the last one
+  answers[0]();
+  await flushPromises();
+  choose("one");
+  expect(answers).toHaveLength(3);
+  answers[2]();
+  await flushPromises();
+  choose("one");
+  expect(answers).toHaveLength(4);
 });
 
 test("a double click on Start makes one operation", async () => {
@@ -141,6 +163,70 @@ test.each([
   expect(outside()).toEqual([`${text} The server refused this. ${reason}`]);
 });
 
+// The agents that the server was asked for
+const paws = (method) => $api[method].mock.calls.map(([url]) => url.split("/").at(-1));
+test.each([[DetailsModal, "agents", "showDetails"], [AgentDetailsModal, "operations", "showAgentDetails"]])(
+  "another agent can be killed while the first one is on its way, and its window stays open (%#)", async (component, page, name) => {
+    open(component);
+    const store = useAgentStore();
+    const windows = useCoreDisplayStore().modals[page];
+    windows[name] = true;
+    for (const paw of ["a", "b"]) {
+      store.selectedAgent = { ...operationAnswer.host_group[0], paw };
+      await flushPromises();
+      const kill = wrapper.findAll("footer button").find((button) => button.text().includes("Kill"));
+      await kill.trigger("click");
+      await kill.trigger("click");
+    }
+    expect(paws("post")).toEqual(["a", "b"]);
+    waiting.shift().accept();
+    await flushPromises();
+    expect(windows[name]).toBe(true);
+    await answer("accept");
+    expect(windows[name]).toBe(false);
+  }
+);
+
+test("another ability can be deleted while the first one is on its way, and its window stays open", async () => {
+  const makeProps = (ability_id) => ({ ability: { ability_id, name: "Look", executors: [] }, active: true, creating: false });
+  open(CreateEditAbility, makeProps("a"));
+  for (const id of ["a", "b"]) {
+    await wrapper.setProps(makeProps(id));
+    await flushPromises();
+    await wrapper.findAll("footer button").find((button) => button.text().includes("Delete")).trigger("click");
+  }
+  expect(paws("delete")).toEqual(["a", "b"]);
+  waiting.shift().accept();
+  await flushPromises();
+  expect(wrapper.emitted("close")).toBeUndefined();
+  await answer("accept");
+  expect(wrapper.emitted("close")).toHaveLength(1);
+});
+
+test("two fact sources can be copied one right after the other", async () => {
+  open(FactSourcesView, {}, { sources: ["a", "b"].map((id) => ({ id, name: id, facts: [], rules: [], relationships: [] })) });
+  await flushPromises();
+  for (const id of ["a", "b"]) {
+    await wrapper.find("select").setValue(id);
+    await buttonNamed("Duplicate Source").trigger("click");
+    await buttonNamed("Duplicate Source").trigger("click");
+  }
+  expect($api.post).toHaveBeenCalledTimes(2);
+});
+
+test("a command can be changed or discarded while its approval is on its way", async () => {
+  const link = { ...operationAnswer.chain[0], status: -1, finish: null, output: "False" };
+  open(CommandPopup, { link });
+  useOperationStore().$patch({ operations: { o: { ...operationAnswer, id: "o", state: "running" } }, selectedOperationID: "o" });
+  await flushPromises();
+  await buttonNamed("Approve").trigger("click");
+  await buttonNamed("Approve").trigger("click");
+  await wrapper.find("textarea").setValue("whoami");
+  await buttonNamed("Approve").trigger("click");
+  await buttonNamed("Discard").trigger("click");
+  expect($api.patch.mock.calls.map(([, { status, command }]) => [status, command])).toEqual([[-3, link.command], [-3, "whoami"], [-2, link.command]]);
+});
+
 // The controls of an operation that waits: what a person does, and the change that the server gets
 const clickOn = (name) => () => wrapper.find(`[data-tooltip="${name}"]`).trigger("click");
 const obfuscatorList = () => wrapper.findAll("select").find(({ element }) => [...element.options].some(({ value }) => value === "base64"));
@@ -153,7 +239,7 @@ const controls = {
 };
 async function openOperation(values) {
   const operation = { ...operationAnswer, state: "paused", obfuscator: "plain-text", autonomous: 1, ...values };
-  open(OperationsView, {}, { operations: [operation], obfuscators: [{ name: "plain-text" }, { name: "base64" }] });
+  open(OperationsView, {}, { operations: [operation, { ...operation, id: "another", name: "Another" }], obfuscators: ["plain-text", "base64", "caesar"].map((name) => ({ name })) });
   await flushPromises();
   useOperationStore().selectedOperationID = operation.id;
   await flushPromises();
@@ -187,6 +273,56 @@ test.each(pairs.flatMap((pair) => [[...pair, "in order"], [...pair, "the other w
     expect([obfuscatorList().element.value, wrapper.find("#switchManual").element.checked]).toEqual([now[1].obfuscator, now[1].autonomous === 1]);
   }
 );
+
+// A control with the values that a person chooses one after the other, and how to read it
+const choices = {
+  obfuscator: [(value) => obfuscatorList().setValue(value), ["base64", "caesar", "base64"], () => obfuscatorList().element.value],
+  autonomous: [(value) => wrapper.find("#switchManual").setValue(value === 1), [0, 1, 0], () => Number(wrapper.find("#switchManual").element.checked)],
+  state: [(value) => controls[{ running: "Play", cleanup: "Stop", run_one_link: "Run one link" }[value]][0](), ["running", "run_one_link", "running"], () => useOperationStore().currentOperation.state],
+};
+test.each(Object.keys(choices))("the last choice for %s counts, also when it is the first one again", async (field) => {
+  const [choose, values, read] = choices[field];
+  const operation = await openOperation();
+  $api.get.mockClear().mockImplementation(() => new Promise(() => {}));
+  for (const value of values) await choose(value);
+  expect(changesSent()).toEqual(values.map((value) => ({ [field]: value })));
+  for (const [index, request] of waiting.splice(0).entries()) {
+    request.accept({ ...operation, [field]: values[index] });
+    await flushPromises();
+  }
+  expect(read()).toBe(values.at(-1));
+  expect(outside()).toEqual([]);
+});
+
+test("a choice that is on its way stays in its control when it is repeated", async () => {
+  await openOperation();
+  for (const field of ["obfuscator", "autonomous"]) {
+    const [choose, [value], read] = choices[field];
+    await choose(value);
+    // The page has put the control back, because a change before this one was refused
+    if (field === "autonomous") wrapper.find("#switchManual").element.checked = true;
+    await choose(value);
+    await flushPromises();
+    expect(read()).toBe(value);
+  }
+  expect(changesSent()).toEqual([{ obfuscator: "base64" }, { autonomous: 0 }]);
+});
+
+test.each([
+  ["Stop", "patch", { state: "running" }],
+  ["Re-run Operation", "post", { state: "finished" }],
+])("%s goes to the operation that was chosen next, too", async (name, method, values) => {
+  const { id } = await openOperation(values);
+  const press = controls[name]?.[0] ?? clickOn(name);
+  await press();
+  const [[, first]] = $api[method].mock.calls;
+  useOperationStore().selectedOperationID = "another";
+  await flushPromises();
+  await press();
+  expect($api[method]).toHaveBeenCalledTimes(2);
+  if (method === "post") expect($api.post.mock.calls[1][1].name).toContain("Another");
+  else expect($api.patch.mock.calls).toEqual([[`/api/v2/operations/${id}`, first], ["/api/v2/operations/another", first]]);
+});
 
 test("an operation that is Manual can be Autonomous again", async () => {
   await openOperation({ autonomous: 0 });

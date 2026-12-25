@@ -98,7 +98,10 @@ function validateAndSave() {
 }
 
 async function deleteAbility() {
-  if (await changeOnce("ability", "deleted", () => abilityStore.deleteAbility($api, abilityToEdit.value.ability_id))) emit("close");
+  const { ability_id } = abilityToEdit.value;
+  const isDeleted = await changeOnce("ability", "deleted", () => abilityStore.deleteAbility($api, ability_id), ability_id);
+  // The window can show another ability by now
+  if (isDeleted && abilityToEdit.value.ability_id === ability_id) emit("close");
 }
 </script>
 
