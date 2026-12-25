@@ -217,6 +217,21 @@ describe("the page of the fact sources", () => {
     expect($api.post.mock.lastCall[1].facts).toEqual([{ trait: "later", value: "", score: 0 }]);
   });
 
+  test("a score that was written before the value stays when the source is saved", async () => {
+    await open();
+    await press("Add Fact");
+    await field("Fact trait").setValue("later");
+    await field("Fact score").setValue("5");
+    await press("Add Rule");
+    await field("Rule trait").setValue("later");
+    await field("Rule match").setValue("x");
+    await pressIcon("fa-save", 0, 1);
+    expect(sent().facts).toEqual([{ trait: "later", value: "", score: "5" }]);
+    await field("Fact value").setValue("v");
+    await save(0);
+    expect(rows()).toEqual([["later", "v", "5"]]);
+  });
+
   test("an open rule stays open and shows what the server has added", async () => {
     await open([{ trait: "t", value: "v", score: 1 }]);
     await press("Add Rule");
@@ -416,6 +431,15 @@ describe("the page of the fact sources", () => {
     await giveAnswers(isMade);
     expect(rows()).toEqual([["t", value, "1"]]);
     expect(store.hasUnsavedChanges).toBe(false);
+  });
+
+  test("what is written after a save is not in the list before it is saved", async () => {
+    await open([{ trait: "t", value: "v", score: 1 }]);
+    await edit(0);
+    await save(0);
+    await edit(0);
+    await field("Fact value").setValue("later");
+    expect(useSourceStore().sources[0].facts).toMatchObject([{ trait: "t", value: "v", score: 1 }]);
   });
 
   test("what somebody writes while the answer is on its way stays", async () => {
