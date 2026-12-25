@@ -165,6 +165,23 @@ test.each([
 
 // The agents that the server was asked for
 const paws = (method) => $api[method].mock.calls.map(([url]) => url.split("/").at(-1));
+test("all agents are removed while some of them are on their way, and none is asked for twice", async () => {
+  const statuses = { a: "alive", b: "dead", c: "dead", d: "alive" };
+  open(AgentsView, {}, { agents: Object.entries(statuses).map(([paw, status]) => ({ ...operationAnswer.host_group[0], paw, status })) });
+  await flushPromises();
+  const choose = (name) => wrapper.findAll(".dropdown-item").find((item) => item.text() === name).trigger("click");
+  await wrapper.findAll("tbody .delete")[0].trigger("click");
+  expect(paws("delete")).toEqual(["a"]);
+  await choose("Remove dead agents");
+  expect(paws("delete")).toEqual(["a", "b", "c"]);
+  await choose("Remove all agents");
+  expect(paws("delete")).toEqual(["a", "b", "c", "d"]);
+  await choose("Kill all agents");
+  expect(paws("post")).toEqual(["a", "b", "c", "d"]);
+  await answer("refuse");
+  expect(outside()).toHaveLength(4);
+});
+
 test.each([[DetailsModal, "agents", "showDetails"], [AgentDetailsModal, "operations", "showAgentDetails"]])(
   "another agent can be killed while the first one is on its way, and its window stays open (%#)", async (component, page, name) => {
     open(component);

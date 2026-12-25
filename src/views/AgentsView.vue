@@ -11,10 +11,10 @@ import { useAuthStore } from "@/stores/authStore";
 import { explainTeam, getAgentStatus } from "@/utils/agentUtil.js";
 import { useFreshLists } from "@/utils/freshLists";
 import { getSystemName } from "@/utils/abilityUtil";
-import { useOnce } from "@/utils/saving";
+import { tryChange, useOnce } from "@/utils/saving";
 
 const $api = inject("$api");
-const { changeOnce } = useOnce();
+const { once, changeOnce } = useOnce();
 
 const agentStore = useAgentStore();
 const { agents, selectedAgent } = storeToRefs(agentStore);
@@ -33,15 +33,15 @@ onBeforeUnmount(() => {
     clearInterval(agentRefreshInterval.value);
 })
 
-const removeAgent = ({ paw }) => changeOnce("agent", "removed", () => agentStore.deleteAgent($api, paw), paw);
+const removeAgent = ({ paw }) => changeOnce("agent", "removed", () => agentStore.deleteAgent($api, paw), `removed ${paw}`);
 
-// One message when some of them stay. `list` names them in it.
+// One message when some of them stay. `list` names them in it. An agent whose change is on its way is not asked for again.
 function changeAll(chosen, list, done, change) {
-    return changeOnce(`whole list of ${list}`, done, async () => {
-        const results = await Promise.allSettled(chosen.map(({ paw }) => change($api, paw)));
+    return tryChange(`whole list of ${list}`, done, async () => {
+        const results = await Promise.allSettled(chosen.map(({ paw }) => once(() => change($api, paw), `${done} ${paw}`)));
         const failure = results.find(({ status }) => status === "rejected");
         if (failure) throw failure.reason;
-    }, done);
+    });
 }
 
 const removeDeadAgents = () => changeAll(agents.value.filter((agent) => getAgentStatus(agent) === "dead"), "dead agents", "removed", agentStore.deleteAgent);
