@@ -125,14 +125,20 @@ test("the window of an ability closes only when the ability was deleted", async 
   expect(wrapper.emitted("close")).toHaveLength(1);
 });
 
-test("one message says that some agents stay", async () => {
-  open(AgentsView, {}, { agents: ["a", "b", "c"].map((paw) => ({ ...operationAnswer.host_group[0], paw })) });
+test.each([
+  ["Remove dead agents", "delete", ["b", "c"], "The whole list of dead agents was not removed."],
+  ["Remove all agents", "delete", ["a", "b", "c", "d"], "The whole list of agents was not removed."],
+  ["Kill all agents", "post", ["a", "b", "c", "d"], "The whole list of agents was not killed."],
+])("%s asks for these agents only, and one message says that some of them stay", async (name, method, paws, text) => {
+  const statuses = { a: "alive", b: "dead", c: "dead", d: "pending kill" };
+  open(AgentsView, {}, { agents: Object.entries(statuses).map(([paw, status]) => ({ ...operationAnswer.host_group[0], paw, status })) });
   await flushPromises();
-  await wrapper.findAll("a, button").find((item) => /remove all/i.test(item.text())).trigger("click");
-  expect($api.delete).toHaveBeenCalledTimes(3);
+  await wrapper.findAll(".dropdown-item").find((item) => item.text() === name).trigger("click");
+  expect($api[method].mock.calls.map(([url]) => url.split("/").at(-1)).sort()).toEqual(paws);
+  expect(waiting).toHaveLength(paws.length);
   waiting.splice(0).forEach((request, index) => request[index ? "refuse" : "accept"]());
   await flushPromises();
-  expect(outside()).toEqual([`The whole list of agents was not removed. The server refused this. ${reason}`]);
+  expect(outside()).toEqual([`${text} The server refused this. ${reason}`]);
 });
 
 // The controls of an operation that waits: what a person does, and the change that the server gets

@@ -35,18 +35,18 @@ onBeforeUnmount(() => {
 
 const removeAgent = ({ paw }) => changeOnce("agent", "removed", () => agentStore.deleteAgent($api, paw), paw);
 
-// One message when some of them stay
-function changeAll(chosen, done, change) {
-    return changeOnce("whole list of agents", done, async () => {
+// One message when some of them stay. `list` names them in it.
+function changeAll(chosen, list, done, change) {
+    return changeOnce(`whole list of ${list}`, done, async () => {
         const results = await Promise.allSettled(chosen.map(({ paw }) => change($api, paw)));
         const failure = results.find(({ status }) => status === "rejected");
         if (failure) throw failure.reason;
     }, done);
 }
 
-const removeDeadAgents = () => changeAll(agents.value.filter((agent) => getAgentStatus(agent) === "dead"), "removed", agentStore.deleteAgent);
-const removeAllAgents = () => changeAll(agents.value, "removed", agentStore.deleteAgent);
-const killAllAgents = () => changeAll(agents.value, "killed", agentStore.killAgent);
+const removeDeadAgents = () => changeAll(agents.value.filter((agent) => getAgentStatus(agent) === "dead"), "dead agents", "removed", agentStore.deleteAgent);
+const removeAllAgents = () => changeAll(agents.value, "agents", "removed", agentStore.deleteAgent);
+const killAllAgents = () => changeAll(agents.value, "agents", "killed", agentStore.killAgent);
 </script>
 
 <template lang="pug">
