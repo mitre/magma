@@ -406,7 +406,7 @@ OperationResults(v-if="showResults && operationStore.currentOperation" :operatio
 FilterBar(v-if="operationStore.currentOperation && !showResults" v-model:choices="tableFilter.filters" :links="operationStore.currentOperation.chain" :count="filteredChain.length")
 
 //- Table
-table.table.is-fullwidth.is-narrow.is-striped.mb-8#link-table(v-if="operationStore.currentOperation" v-show="!showResults")
+table.table.is-dense.is-fullwidth.is-narrow.is-striped.mb-8#link-table(v-if="operationStore.currentOperation" v-show="!showResults")
     thead
         tr
           th
@@ -425,7 +425,7 @@ table.table.is-fullwidth.is-narrow.is-striped.mb-8#link-table(v-if="operationSto
                   font-awesome-icon(icon="fas fa-angle-up")
                 span.icon(:style="{ color: getSortIconColor('status', 'down') }")
                   font-awesome-icon(icon="fas fa-angle-down")
-          th
+          th.ability-name
             div.is-flex.is-flex-direction-row.is-align-items-center.gap-5(@click="handleTableSort('abilityName')" :style="{ cursor: 'pointer', width: 'fit-content' }")
               span Ability Name
               div.is-flex.is-flex-direction-column.is-justify-content-center
@@ -479,10 +479,10 @@ table.table.is-fullwidth.is-narrow.is-striped.mb-8#link-table(v-if="operationSto
                 .is-flex.is-align-items-center(style="border-bottom-width: 0px !important")
                     .link-status.mr-2(:style="{ color: getLinkStatus(link).color}") 
                     span(:style="{ color: getLinkStatus(link).color}") {{ getLinkStatus(link).text }}
-            td {{ link.ability.name }}
-            td {{ link.ability.tactic }}
-            td {{ link.paw }}
-            td {{ link.host }}
+            td.ability-name {{ link.ability.name }}
+            td.tactic {{ link.ability.tactic }}
+            td.paw {{ link.paw }}
+            td.host {{ link.host }}
             td.is-whole {{ link.pid ? link.pid : "N/A" }}
             td
                 //- button.button(v-tooltip="b64DecodeUnicode(link.command)" @click="handleViewCommand(link)") View Command
@@ -564,6 +564,33 @@ OutputModal(v-if="selectedOutputLink" :link="selectedOutputLink")
   box-shadow: 0 -2px 10px rgba(0, 0, 0, 1);
   padding: 5rem;
   margin-bottom: 15rem !important;
+}
+/* Ten columns, two of them with wide buttons. The host gets what the others leave, and in a wide window the ability gets
+   most of the rest. */
+#link-table .ability-name {
+  max-width: 10.6em;
+  width: 30%;
+}
+#link-table .tactic {
+  max-width: 7.9em;
+}
+#link-table .paw {
+  max-width: 6.8em;
+}
+#link-table .host {
+  max-width: calc(var(--page) - 60.3em);
+}
+#link-table th,
+#link-table td {
+  padding-left: 0.4em;
+  padding-right: 0.4em;
+}
+#link-table .dropdown-trigger .button {
+  padding-left: 0.6em;
+  padding-right: 0.6em;
+}
+#link-table .icon {
+  width: 1rem;
 }
 
 .gap-5 {

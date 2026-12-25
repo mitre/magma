@@ -44,14 +44,14 @@ async function saveRelationships() {
             font-awesome-icon(icon="fas fa-plus")
         span Add Relationship
 
-table.table.is-striped.is-fullwidth
+table.table.is-dense.is-striped.is-fullwidth
     thead
         tr
             th Source Name
-            th Source Value
+            th.source-value Source Value
             th Edge
             th Target Name
-            th Target Value
+            th.target-value Target Value
             th
     tbody
         tr(v-for="(relationship, index) of selectedSource.relationships")
@@ -60,7 +60,7 @@ table.table.is-striped.is-fullwidth
                 span(v-else) {{ relationship.source.trait }}
             td
                 span {{ relationship.source.value }}
-            td
+            td.edge
                 input.input(v-if="relationshipIndexToEdit === index" v-model="relationship.edge" placeholder="Relationship edge")
                 span(v-else) {{ relationship.edge }}
             td
@@ -84,3 +84,24 @@ table.table.is-striped.is-fullwidth
                             font-awesome-icon(icon="fa-trash")
 
 </template>
+
+<style scoped>
+/* Six columns. The names and the values share what the edge, the two buttons and the box around the table leave. */
+.table th,
+.table td {
+    padding: 0.5em;
+}
+td {
+    max-width: calc((var(--page) - 112px - 9em) / 4);
+}
+.edge {
+    max-width: 8em;
+}
+/* What is left goes to the values, most of it to the target: a password, a hash */
+.source-value {
+    width: 22%;
+}
+.target-value {
+    width: 40%;
+}
+</style>

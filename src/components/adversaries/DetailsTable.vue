@@ -348,9 +348,9 @@ p.is-sr-only(role="status") {{ announcement }}
                 th
                     span.is-sr-only Move
                 th Ordering 
-                th Name 
+                th.step Name 
                 th Tactic
-                th Technique
+                th.technique Technique
                 th Executors
                 th Requires 
                 th Unlocks 
@@ -382,9 +382,9 @@ p.is-sr-only(role="status") {{ announcement }}
                     button.step-name(type="button") {{ getStepName(step) }}
                     p.help.has-text-warning(v-for="note in getStepNotes(step)") {{ note }}
                     StepValues(:rows="step.rows")
-                td 
+                td.tactic
                     span(v-if="step.known" :style="`border-bottom: 2px ridge ${hashStringToColor(step.ability.tactic)}`") {{ step.ability.tactic }}
-                td {{ step.ability?.technique_name }}
+                td.technique {{ step.ability?.technique_name }}
                 td 
                     span(v-for="{ system, text } in getExecutorDetail('platforms', step.ability)" v-tooltip="text")
                         span.icon.is-small.mr-2
@@ -452,9 +452,18 @@ DeleteAdversaryConfirmationModal
     cursor: grab;
 }
 
-/* Long values may break anywhere, which would make the column one letter wide */
+/* Eleven columns. The technique gets what the others leave, and in a wide window it shares the rest with the name. */
 .step {
-    min-width: 12rem;
+    min-width: 11.25rem;
+    max-width: 11.25rem;
+    width: 35%;
+}
+.tactic {
+    max-width: 8rem;
+}
+.technique {
+    max-width: calc(var(--page) - 55.5rem);
+    width: 25%;
 }
 
 .step-name {
@@ -465,11 +474,12 @@ DeleteAdversaryConfirmationModal
     font: inherit;
     text-align: left;
     cursor: pointer;
+    max-width: 100%;
 }
 
-.table th,
-.table td {
-    padding: 0.5em 1em;
+.table.is-narrow th,
+.table.is-narrow td {
+    padding: 0.25em 0.4em;
 }
 
 .red-row {

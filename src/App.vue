@@ -44,6 +44,8 @@ onMounted(() => {
 
 main {
     width: calc(100% - 220px);
+    /* What the menu, the margins and the scroll bar leave of the window. The columns get no narrower than in one of 1280 pixels. */
+    --page: calc(max(1280px, 100vw) - 260px);
 }
 
 /* A long line scrolls inside its window. The window itself stays on the screen, with its buttons. */
@@ -53,21 +55,33 @@ main {
 
 /* What users and agents write can be long, without a space. It breaks anywhere, so that the buttons beside it stay on the
    screen. Our own words beside it stay whole. */
-td,
 li,
 h3,
 .checkbox {
     overflow-wrap: anywhere;
+}
+/* In a table a word stays whole up to this width. A table with many columns has a smaller one for each. */
+td {
+    max-width: 21rem;
+}
+td,
+:where(td) li {
+    overflow-wrap: break-word;
+}
+/* A text beside something else in its cell gives way in the same way */
+td .is-flex > span:not(.icon, .tag) {
+    min-width: 0;
 }
 th,
 label,
 .is-whole {
     overflow-wrap: normal;
 }
-/* A plugin decides about its own page */
+/* On the page of a plugin the plugin decides where a word may break. Its lists and fields have the same limits as ours. */
 :where(.is-plugin) td,
 :where(.is-plugin) li,
 :where(.is-plugin) h3 {
+    max-width: none;
     overflow-wrap: normal;
 }
 /* A button or a tag that shows such a value. It gets a second line only when there is no room for one. */
@@ -84,6 +98,12 @@ label,
 /* The buttons of a row stay beside each other */
 td .buttons {
     flex-wrap: nowrap;
+}
+/* A table with many columns. In a narrow window its letters are smaller, so that the usual names stay whole. */
+@media (max-width: 1439px) {
+    .table.is-dense {
+        font-size: 0.875rem;
+    }
 }
 /* The open list still shows the whole name */
 .select:not(.is-fullwidth, .is-multiple) {

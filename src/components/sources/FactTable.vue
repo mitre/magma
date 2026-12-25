@@ -130,9 +130,9 @@ const getFactOriginColor = (originType) => {
         span Add Facts from Adversary
 
 table.table.is-striped.is-fullwidth
-    colgroup(width="36%")
     colgroup(width="30%")
-    colgroup(width="14%")
+    colgroup(width="30%")
+    colgroup(width="20%")
     colgroup(width="20%")
     thead
         tr
@@ -144,7 +144,7 @@ table.table.is-striped.is-fullwidth
         tr(v-for="(fact, index) of selectedSource.facts")
             td 
                 input.input(v-if="factIndexToEdit === index" v-model="fact.trait" placeholder="Fact trait")
-                div.is-flex.is-flex-direction-row.is-flex-wrap-wrap(v-else)
+                div.is-flex.is-flex-direction-row(v-else)
                   span {{ fact.trait || "---" }}
                   #fact-source-icon.tag.ml-2(v-if="fact.origin_type" :class="getFactOriginColor(fact.origin_type)" v-tooltip="`Origin: ${fact.origin_type.toLowerCase()}`") {{ getFactOriginShort(fact.origin_type) }}
             td 

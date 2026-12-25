@@ -109,9 +109,9 @@ table.table.is-striped.is-hoverable.is-fullwidth(v-if="agents.length" @mouseente
             th
     tbody
         tr(v-for="agent in agents" :key="agent.paw" @click="selectedAgent = { ...agent }; modals.agents.showDetails = true")
-            td {{ agent.paw }}
-            td {{ agent.host }}
-            td {{ agent.group }}
+            td.name {{ agent.paw }}
+            td.host {{ agent.host }}
+            td.name {{ agent.group }}
             td {{ getSystemName(agent.platform) }}
             td {{ agent.contact }}
             td.is-whole {{ agent.pid }}
@@ -139,9 +139,15 @@ tr {
     cursor: pointer;
 }
 
-/* Ten columns, and the last one has the button */
+/* Ten columns, and the last one has the button. The host gets what the others leave. */
 .table th,
 .table td {
-    padding: 0.5em 1em;
+    padding: 0.5em;
+}
+.name {
+    max-width: 8.5rem;
+}
+.host {
+    max-width: calc(var(--page) - 51rem);
 }
 </style>

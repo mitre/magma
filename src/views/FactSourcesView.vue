@@ -155,10 +155,3 @@ hr.mt-2
                     RelationshipTable(v-model:row="openRows.relationships")
 
 </template>
-
-<style scoped>
-/* Two tables stand beside each other only when the usual names fit on one line */
-.tile.is-parent {
-    min-width: min(100%, 34rem);
-}
-</style>
