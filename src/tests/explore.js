@@ -71,7 +71,7 @@ function makeAnswers(order) {
     [/\/sources$/, [source]],
     [/\/sources\//, source],
     [/\/schedules$/, [{ id: "c-1", schedule: "0 1 * * *", task: { ...operation, source: { id: source.id }, planner: { id: "atomic" } } }]],
-    [/\/payloads$/, ["tool.sh", "data/payloads/tool.sh"]],
+    [/\/payloads$/, ["tool.sh", "data/payloads/tool.sh", "data/payloads/other.sh"]],
     [/\/health$/, { access: "RED", version: "1", plugins: [{ name: "demo", enabled: true }] }],
     [/\/plugins$/, [
       { name: "demo", enabled: true, state: "on", live: ["on", "off", "reload"] },

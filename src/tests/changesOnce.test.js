@@ -103,7 +103,7 @@ test.each(Object.keys(views))("%s does not ignore the same button of another row
 
 test("buttons that send something in several rows were found", () => {
   // As many as today. Lower it only with a reason.
-  expect(beside.size).toBeGreaterThanOrEqual(3);
+  expect(beside.size).toBeGreaterThanOrEqual(4);
 });
 
 // The server takes the first change of a click and refuses the next one
