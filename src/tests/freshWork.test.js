@@ -148,25 +148,28 @@ describe("a profile", () => {
     expect(useAdversaryStore().hasUnsavedChanges).toBe(true);
   });
 
-  test.each([
-    ["New Profile", () => {}],
-    ["Import", async () => {
-      const input = document.body.querySelector("input[type=file]");
-      Object.defineProperty(input, "files", { value: [new File(["name: Other\natomic_ordering:\n- a-1\n"], "a.yml")] });
-      input.dispatchEvent(new Event("change"));
-      await vi.waitFor(() => expect(find("Import", shown()).disabled).toBe(false));
-      await click(find("Import", shown()));
-    }],
-  ])("still has the typed text after %s", async (opener, goOn) => {
+  const importFile = async (text) => {
+    const input = document.body.querySelector("input[type=file]");
+    Object.defineProperty(input, "files", { value: [new File([text], "a.yml")] });
+    input.dispatchEvent(new Event("change"));
+    await vi.waitFor(() => expect(find("Import", shown()).disabled).toBe(false));
+    await click(find("Import", shown()));
+  };
+  const typeInOpenOne = async () => {
+    await click(find("Edit name and description"));
+    await type(document.body.querySelector("[aria-label='Adversary name']"), "Typed");
+    await click(find("Remove step 1, a-1"));
+  };
+  const makeNew = [["New Profile", () => {}], ["Import", () => importFile("name: Other\natomic_ordering:\n- a-1\n")]];
+
+  test.each(makeNew)("still has the typed text after %s", async (opener, goOn) => {
     answers.post = async (url, body) => {
       server.adversaries.push({ ...profile("new", []), ...JSON.parse(JSON.stringify(body)) });
       return { status: 200, data: structuredClone(server.adversaries.at(-1)) };
     };
     await open(AdversariesView);
     await choose("p-1");
-    await click(find("Edit name and description"));
-    await type(document.body.querySelector("[aria-label='Adversary name']"), "Typed");
-    await click(find("Remove step 1, a-1"));
+    await typeInOpenOne();
     await click(find(opener));
     await goOn();
     expect(useAdversaryStore().selectedAdversary.adversary_id).toBe("new");
@@ -175,6 +178,45 @@ describe("a profile", () => {
     expect(useAdversaryStore().selectedAdversary.name).toBe("Typed");
     expect(steps()).toEqual(["a-2"]);
     expect(document.body.textContent).toContain("Not saved yet");
+  });
+
+  test.each([
+    ...makeNew.map(([opener, goOn]) => [opener, opener, goOn]),
+    ["Import of a file with its id, after somebody else has deleted it", "Import", () => {
+      server.adversaries.shift();
+      return comeBack().then(() => importFile("id: p-1\nname: Other\natomic_ordering:\n- a-1\n"));
+    }],
+  ])("still has the typed text when the server refuses %s", async (what, opener, goOn) => {
+    answers.post = refused;
+    await open(AdversariesView);
+    await choose("p-1");
+    await typeInOpenOne();
+    await click(find(opener));
+    await goOn();
+    expect(sent.at(-1).method).toBe("post");
+    expect(document.body.textContent + messages).toContain("Not like this");
+    expect(useAdversaryStore().selectedAdversary).toMatchObject({ adversary_id: "p-1", name: "Typed" });
+    expect(steps()).toEqual(["a-2"]);
+    expect(document.body.textContent).toContain("Not saved yet");
+  });
+
+  test.each(["p-1", "p-2"])("that is imported does not get the typed text of a deleted one with its id, while %s is open", async (opened) => {
+    answers.post = async (url, body) => {
+      server.adversaries.push({ ...profile("", []), ...JSON.parse(JSON.stringify(body)) });
+      return { status: 200, data: structuredClone(server.adversaries.at(-1)) };
+    };
+    await open(AdversariesView);
+    await choose("p-1");
+    await typeInOpenOne();
+    await choose(opened);
+    server.adversaries = [profile("p-2", ["a-2"])];
+    await click(find("Import"));
+    await comeBack();
+    await importFile("id: p-1\nname: Imported\natomic_ordering:\n- a-1\n");
+    expect(server.adversaries.at(-1)).toMatchObject({ adversary_id: "p-1", name: "Imported" });
+    expect(useAdversaryStore().selectedAdversary).toMatchObject({ adversary_id: "p-1", name: "Imported" });
+    expect(steps()).toEqual(["a-1"]);
+    expect(document.body.textContent).not.toContain("Not saved yet");
   });
 
   // The rows would change places under the mouse

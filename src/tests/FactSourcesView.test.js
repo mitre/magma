@@ -27,7 +27,8 @@ async function openPage(refuses) {
   const plugins = [createTestingPinia({ createSpy: vi.fn, stubActions: false })];
   const page = mount(FactSourcesView, { global: { plugins, provide: { $api } } });
   const store = useSourceStore();
-  store.selectedSource = chosen;
+  await flushPromises();
+  store.selectSource(chosen);
   await flushPromises();
   const press = async (label) => {
     await page.findAll("button").find((button) => button.text() === label).trigger("click");
@@ -36,10 +37,12 @@ async function openPage(refuses) {
   return { page, store, chosen, press };
 }
 
-test.each(["New Source", "Delete Source"])("the chosen source stays when the server refuses: %s", async (label) => {
+test.each(["New Source", "Delete Source"])("the chosen source stays, with what is typed in it, when the server refuses: %s", async (label) => {
   const { page, store, chosen, press } = await openPage(true);
+  store.selectedSource.name = "Typed";
   await press(label);
-  expect(store.selectedSource).toEqual(chosen);
+  expect(store.selectedSource).toEqual({ ...chosen, name: "Typed" });
+  expect(store.hasUnsavedChanges).toBe(true);
   expect(page.text()).toContain("Download Report");
 });
 

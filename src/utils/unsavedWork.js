@@ -42,8 +42,24 @@ export function unsavedWork({ fields, idOf, textOf, settle }) {
     if (!isChanged(store)) settle(store, data);
   }
 
+  // For an object that is deleted on the server. An answer to a save of it that comes later changes nothing any more
+  function forget(store, id) {
+    delete store.drafts[id];
+    store.saves[id]?.waiting.splice(0);
+    delete store.saves[id];
+    if (idOf(store) === id) store.savedText = textOf(store);
+  }
+
   return {
     isChanged,
+    forget,
+
+    // Before a new object is asked for. Call the answer with its id. It can have the id of an object that somebody else has
+    // deleted and that has changes here: these are not for the new one. What was opened later is the new one itself.
+    startNew(store) {
+      const known = [idOf(store), ...Object.keys(store.drafts)];
+      return (id) => { if (known.includes(id)) forget(store, id); };
+    },
 
     // Before another object is opened, or the same one again. Returns true if that one has changes: they are back then.
     // Otherwise the store shows it as the server has it.

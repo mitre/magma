@@ -2,8 +2,8 @@ import { createPinia, setActivePinia } from "pinia";
 import { vi } from "vitest";
 import { toRaw } from "vue";
 
-// Somebody saves, goes on, saves again, opens another object or makes a new one, which is open then. The server can refuse a
-// save, and its answers come at any time and in any order. When all of them are there, a page without changes says so and
+// Somebody saves, goes on, saves again, opens another object or makes a new one, which is open then. That one can have the id
+// of an object that somebody else has deleted. The server can refuse a save or a new object, and its answers come at any time and in any order. When all of them are there, a page without changes says so and
 // shows what somebody else saves next. Otherwise the next save would undo that without a word. What was typed and not saved is
 // still there.
 // The test finds the stores that tell unsaved changes, and their actions, itself. It tries every order of the steps below.
@@ -22,6 +22,8 @@ const STEPS = {
   "open the other one": (page) => page.toggle(),
   "open the same one again": (page) => page.select(),
   "make a new one": (page) => page.create(),
+  "a new one that the server refuses": (page) => page.create(true),
+  "make a new one with the id of the first, which somebody else has deleted": (page) => page.replaceFirst(),
   "read the list": (page) => page.read(),
   "first answer": (page) => page.answer(0),
   "last answer": (page) => page.answer(-1),
@@ -60,14 +62,22 @@ function openPage(use) {
     get: async () => ({ data: copy(server) }),
     put: change,
     patch: change,
-    post: (url, body) => new Promise((resolve) => {
+    post: (url, body) => new Promise((resolve, reject) => {
+      if (isRefused) {
+        waiting.push(() => reject(new Error("refused")));
+        return;
+      }
       const id = `new ${ids.length}`;
       ids.push(id);
       server.push(makeObject(id, copy(body)));
       const data = copy(server.at(-1));
       waiting.push(() => resolve({ status: 200, data }));
     }),
-    delete: (url) => new Promise((resolve) => {
+    delete: (url) => new Promise((resolve, reject) => {
+      if (isRefused) {
+        waiting.push(() => reject(new Error("refused")));
+        return;
+      }
       server.splice(server.findIndex(({ id }) => url.endsWith(`/${id}`)), 1);
       waiting.push(() => resolve({ status: 204 }));
     }),
@@ -99,10 +109,22 @@ function openPage(use) {
     select() { store[select](store[listName].find(({ id }) => id === ids[open])); },
     toggle() { return this.choose(open ? 0 : 1); },
     // The store opens the new one, or it gives it to the page, which does so
-    async create() {
-      const made = await store[create]($api);
-      if (made) store[select](made);
-      open = ids.indexOf(store[selectedName].id);
+    async create(refuses = false, api = $api) {
+      isRefused = refuses;
+      try {
+        const made = await store[create](api);
+        if (made) store[select](made);
+        open = ids.indexOf(store[selectedName].id);
+      } catch (error) {
+        if (!refuses) throw error;
+      }
+    },
+    // As with a file that is imported. Nobody can go on before the answer is there, because the window is over the page
+    replaceFirst() {
+      delete typed[ids[0]];
+      delete older[ids[0]];
+      server[0] = makeObject(ids[0], { name: `new ${(made += 1)}` });
+      return this.create(false, { ...$api, post: async () => ({ status: 200, data: copy(server[0]) }) });
     },
     change() {
       const { name } = store[selectedName];
@@ -117,7 +139,10 @@ function openPage(use) {
       if (!refuses) delete typed[ids[open]];
       store[save]($api).catch(() => {});
     },
-    remove: () => store[remove]($api),
+    remove(refuses = false) {
+      isRefused = refuses;
+      return store[remove]($api);
+    },
     answer: (at) => waiting.splice(at, 1)[0]?.(),
   };
 }
@@ -183,6 +208,53 @@ test.each(stores.flatMap(([name, use]) => [[name, "before", use], [name, "after"
   await page.choose(0);
   expect(page.shown()).toMatchObject({ id: IDS[0], name: page.typed[IDS[0]] });
   expect(page.store.hasUnsavedChanges).toBe(true);
+});
+
+// The list can be read before the answer is there, and the new one opened from it
+test.each(stores)("%s keeps what was typed in a new object before the answer to it", async (name, use) => {
+  const page = openPage(use);
+  await page.read();
+  page.create();
+  await page.read();
+  await page.choose(page.ids.length - 1);
+  page.change();
+  page.answer(0);
+  await settle();
+  expect(page.shown()).toMatchObject({ id: page.ids.at(-1), name: page.typed[page.ids.at(-1)] });
+  expect(page.store.hasUnsavedChanges).toBe(true);
+});
+
+test.each(stores)("%s keeps what was typed when the server refuses to delete", async (name, use) => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  const page = openPage(use);
+  await page.read();
+  await page.choose(1);
+  page.change();
+  await page.choose(0);
+  page.change();
+  const answer = expect(page.remove(true)).rejects.toThrow("refused");
+  page.answer(0);
+  await answer;
+  for (const index of [0, 1]) {
+    await page.choose(index);
+    expect(page.shown()).toMatchObject({ id: IDS[index], name: page.typed[IDS[index]] });
+    expect(page.store.hasUnsavedChanges).toBe(true);
+  }
+});
+
+test.each(stores)("%s does not bring a deleted object back with a late answer to its save", async (name, use) => {
+  const page = openPage(use);
+  await page.read();
+  await page.choose(0);
+  page.change();
+  page.save();
+  page.remove();
+  page.answer(-1);
+  await settle();
+  page.answer(0);
+  await settle();
+  expect(page.store[page.listName].map(({ id }) => id)).toEqual([IDS[1]]);
+  expect(page.store.saves).toEqual({});
 });
 
 test.each(stores)("%s keeps the text that is typed while another object is deleted", async (name, use) => {

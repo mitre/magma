@@ -53,6 +53,7 @@ export const useAdversaryStore = defineStore("adversaryStore", {
     },
     // Creating and saving throw the error of the request, the caller shows it
     async createAdversary($api, adversary = null) {
+      const forgetOld = work.startNew(this);
       const response = await $api.post(
         "/api/v2/adversaries",
         adversary || {
@@ -61,6 +62,7 @@ export const useAdversaryStore = defineStore("adversaryStore", {
           atomic_ordering: [],
         }
       );
+      forgetOld(response.data.adversary_id);
       adversaries.keep(this, response.data);
       this.adversaries.sort((a, b) => a.name > b.name);
       this.selectAdversary(response.data);
@@ -79,7 +81,7 @@ export const useAdversaryStore = defineStore("adversaryStore", {
       try {
         const { adversary_id } = this.selectedAdversary;
         await $api.delete(`/api/v2/adversaries/${adversary_id}`);
-        delete this.drafts[adversary_id];
+        work.forget(this, adversary_id);
         // The user may have opened another profile in the meantime
         if (this.selectedAdversary.adversary_id === adversary_id) this.closeAdversary();
         adversaries.drop(this, adversary_id);

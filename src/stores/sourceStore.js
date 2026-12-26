@@ -82,9 +82,11 @@ export const useSourceStore = defineStore("sourceStore", {
                 holdBackEmptyFacts(src);
             }
             
+            const forgetOld = work.startNew(this);
             try {
                 const response = await $api.post("/api/v2/sources", src);
                 const newSource = response.data;
+                forgetOld(newSource.id);
                 sources.keep(this, newSource);
                 return newSource;
             } catch(error) {
@@ -96,7 +98,7 @@ export const useSourceStore = defineStore("sourceStore", {
             try {
                 const { id } = this.selectedSource;
                 await $api.delete(`/api/v2/sources/${id}`);
-                delete this.drafts[id];
+                work.forget(this, id);
                 // The user may have opened another source in the meantime
                 if (this.selectedSource.id === id) this.selectedSource = {};
                 sources.drop(this, id);
