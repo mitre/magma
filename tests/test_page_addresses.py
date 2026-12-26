@@ -3,7 +3,8 @@
 The test finds the addresses in the sources and compares them with the routes of Caldera, so it runs from the folder of Caldera:
 python -m pytest plugins/magma/tests
 
-It does not see an address that is put together while a page runs, such as '/api' + name, nor what a value of the page in an address is.
+It does not see an address that a page puts together from words without a slash, such as ['api', name].join('/'), nor what a value in an
+address is.
 """
 import re
 from pathlib import Path
@@ -97,16 +98,26 @@ async def test_every_address_leads_to_something(find_fault):
     assert {*OUTSIDE, *BY_PLUGINS} <= {address for *_, address in found}
 
 
+WAYS_TO_WRITE = [
+    '$api.get("%s")', "$api.get('%s', {})", '$api\n  .get(\n    `%s`,\n    x)', 'fetch("%s")', 'open("%s" + name)', 'const address = "%s?a=${b}";',
+    'a(href="%s")', '''a(:href="'%s'")''', "url('%s#a')", '`${window.location.origin}%s`', '`${x({ y })}%s`', '`%s?file=${encodeURIComponent(name)}`',
+]
+ADDRESSES = {
+    'not in the API': ['/api/rest', '/api/agents', '/file/download_exfil', '/plugin/access/executor', '/plugin/${name}/x'],
+    'no route': ['/api/v2/agent', '/api/v2/schedules/${id}/x'],
+    None: ['/api/v2/exfil_files', '/api/v2/exfil_files/${path}', '/plugin/${name}/gui', '/api/docs'],
+}
+CODE = {
+    'not in the API': ['$api.get("api/rest")', 'fetch("file/download_exfil")', "'/api' + name", "'/file/' + name", 'push("/operation")'],
+    'no route': ['$api.delete("/api/v2/agents")'],
+    'no such file': ['img(src="/src/assets/none.png")', '"/gui/js/none.js"'],
+    None: ['$api.delete("/api/v2/agents/x")', '"/gui/js/core.js"', 'push("/operations")'],
+}
+
+
 @pytest.mark.parametrize('code, fault', [
-    *((code % address, fault) for code in (
-        '$api.get("%s")', "$api.get('%s', {})", '$api\n  .get(\n    `%s`,\n    x)', 'fetch("%s")', 'a(href="%s")', '''a(:href="'%s'")''', '`${window.location.origin}%s`', '`${x({ y })}%s`',
-        'const address = "%s?a=${b}";', '`%s?file=${encodeURIComponent(name)}`', "url('%s#a')", 'open("%s" + name)')
-      for address, fault in (
-        ('/api/rest', 'not in the API'), ('/api/agents', 'not in the API'), ('/file/download_exfil', 'not in the API'), ('/plugin/access/executor', 'not in the API'),
-        ('/plugin/${name}/x', 'not in the API'), ('/api/v2/agent', 'no route'), ('/api/v2/schedules/${id}/x', 'no route'), ('/api/v2/exfil_files', None),
-        ('/api/v2/exfil_files/${path}', None), ('/plugin/${name}/gui', None), ('/api/docs', None))),
-    ('$api.get("api/rest")', 'not in the API'), ('fetch("file/download_exfil")', 'not in the API'), ('$api.delete("/api/v2/agents")', 'no route'), ('$api.delete("/api/v2/agents/x")', None),
-    ('img(src="/src/assets/none.png")', 'no such file'), ('"/gui/js/none.js"', 'no such file'), ('"/gui/js/core.js"', None), ('push("/operations")', None), ('push("/operation")', 'not in the API'),
+    *((way % address, fault) for fault, addresses in ADDRESSES.items() for address in addresses for way in WAYS_TO_WRITE),
+    *((code, fault) for fault, examples in CODE.items() for code in examples),
 ])
 async def test_what_it_says_about(find_fault, code, fault):
     addresses = _find_addresses(code)
