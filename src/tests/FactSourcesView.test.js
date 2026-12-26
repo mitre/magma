@@ -52,3 +52,203 @@ test("no source is chosen after the chosen one is deleted", async () => {
   expect(store.selectedSource).toEqual({});
   expect(page.text()).not.toContain("Download Report");
 });
+
+// What somebody else saves meanwhile, the list gets when the person comes back to the page. When nothing on the page is unsaved
+// any more, it has to be there too: the next save sends the whole source and would take it away on the server.
+describe("what somebody else has saved", () => {
+  const copy = (value) => JSON.parse(JSON.stringify(value));
+  // With the texts in the order of the fields on the page
+  const own = {
+    facts: { trait: "own", value: "own value", score: 1 },
+    rules: { trait: "own", action: "ALLOW", match: "own match" },
+    relationships: { source: { trait: "own" }, edge: "own edge", target: { trait: "own target" } },
+  };
+  const other = JSON.parse(JSON.stringify(own).replaceAll("own", "other"));
+  const lists = Object.keys(own);
+  const tables = Object.keys(import.meta.glob("../components/sources/*.vue"));
+
+  let server, page, store, answers, isRefused, $api;
+  beforeEach(async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    server = { id: "s-1", name: "Mine", adjustments: [], ...Object.fromEntries(lists.map((list) => [list, [copy(own[list])]])) };
+    answers = [];
+    isRefused = false;
+    const put = (url, body) => new Promise((resolve, reject) => {
+      if (isRefused) {
+        answers.push(() => reject(new Error("refused")));
+        return;
+      }
+      server = copy(body);
+      const data = copy(server);
+      answers.push(() => resolve({ data }));
+    });
+    $api = { get: async (url) => ({ data: url.endsWith("/sources") ? [copy(server)] : [] }), put };
+    page = mount(FactSourcesView, { attachTo: document.body, global: { plugins: [createTestingPinia({ createSpy: vi.fn, stubActions: false })], provide: { $api } } });
+    await flushPromises();
+    store = useSourceStore();
+    store.selectSource(store.sources[0]);
+    await flushPromises();
+  });
+  afterEach(() => page.unmount());
+
+  const write = (value) => (store.selectedSource.facts[0].value = value);
+  const save = (refuses = false) => {
+    isRefused = refuses;
+    store.saveSource($api).catch(() => {});
+  };
+  const answer = async () => {
+    answers.shift()();
+    await flushPromises();
+  };
+  const readList = async () => {
+    window.dispatchEvent(new Event("focus"));
+    await flushPromises();
+  };
+  // The other person adds something to each list, at the end or at the start
+  const addOther = (at = 1) => {
+    lists.forEach((list) => server[list].splice(at, 0, copy(other[list])));
+    return readList();
+  };
+
+  test.each([
+    ["was read between two saves, the second one refused", async () => {
+      write("mine");
+      save();
+      save(true);
+      await answer();
+      await addOther();
+      await answer();
+    }],
+    ["was read while a text was typed that is taken back", async () => {
+      write("mine");
+      await addOther();
+      write(own.facts.value);
+    }],
+  ])("it %s", async (way, go) => {
+    await go();
+    await flushPromises();
+    expect(store.hasUnsavedChanges).toBe(false);
+    expect(page.text()).toContain("other value");
+    save();
+    await answer();
+    expect(server.facts.map(({ trait }) => trait)).toEqual(["own", "other"]);
+  });
+
+  const nameIt = async (meanwhile) => {
+    await page.find("h3 + button").trigger("click");
+    await meanwhile();
+    await page.find("input").setValue("Typed");
+    await page.findAll("button").find((button) => button.text() === "Save").trigger("click");
+    await answer();
+  };
+  test("it was read while the name was in the form", async () => {
+    await nameIt(addOther);
+    expect(server).toMatchObject({ name: "Typed", facts: [own.facts, other.facts] });
+  });
+  test("a source that somebody else has deleted is made again when a name is typed", async () => {
+    await nameIt(() => {
+      server.id = "s-2";
+      return readList();
+    });
+    expect(server).toMatchObject({ id: "s-1", name: "Typed", facts: [own.facts] });
+  });
+
+  test("the tables were found", () => {
+    expect(page.findAll("table")).toHaveLength(tables.length);
+    expect(tables).toHaveLength(lists.length);
+  });
+
+  // The first button of a row opens it, and saves it when it is open
+  describe.each(lists.map((list, table) => [list, table]))("while a row is open in the table of the %s:", (list, table) => {
+    const findRows = () => page.findAll("table")[table].findAll("tbody tr");
+    const press = (row) => row.find("button").trigger("click");
+    const findTexts = (row) => row.findAll("input").filter(({ element }) => element.value.startsWith("own"));
+    const findOpen = () => findRows().filter((row) => findTexts(row).length);
+
+    test("the row stays under the fingers when what is typed is taken back", async () => {
+      await press(findRows()[0]);
+      const fields = findTexts(findRows()[0]);
+      expect(fields.length).toBeGreaterThan(1);
+      for (const field of fields) {
+        const text = field.element.value;
+        await field.setValue("mine");
+        await addOther();
+        await field.setValue(text);
+        await flushPromises();
+        expect(store.hasUnsavedChanges).toBe(false);
+        expect(findRows()).toHaveLength(server[list].length);
+        expect(field.element.isConnected).toBe(true);
+      }
+    });
+
+    test.each([["behind", 1], ["before", 0]])("what comes %s it is still there after the row is written and saved", async (place, at) => {
+      await press(findRows()[0]);
+      await addOther(at);
+      expect(findRows()).toHaveLength(2);
+      const [row] = findOpen();
+      await findTexts(row)[0].setValue("mine");
+      await press(row);
+      await answer();
+      const mine = JSON.parse(JSON.stringify(own[list]).replace(/"own[^"]*"/, '"mine"'));
+      expect(server).toMatchObject({ ...Object.fromEntries(lists.map((name) => [name, expect.arrayContaining([other[name]])])), [list]: at ? [mine, other[list]] : [other[list], mine] });
+      expect(findOpen()).toEqual([]);
+    });
+
+    test("it stays the same one of two equal rows", async () => {
+      const readOpen = () => findRows().map((row) => row.findAll("input").length > 0);
+      server[list].push(copy(own[list]));
+      await readList();
+      await press(findRows()[1]);
+      await addOther(2);
+      expect(readOpen()).toEqual([false, true, false]);
+      const add = `add ${list.slice(0, -1)}`;
+      for (const count of [4, 5]) {
+        await page.findAll("button").find((button) => button.text().toLowerCase() === add).trigger("click");
+        await flushPromises();
+        expect(readOpen()).toEqual([...Array(count - 1).fill(false), true]);
+      }
+    });
+
+    test.each([1, 0])("the row stays when an earlier save of it is refused, with something else at %i", async (at) => {
+      await press(findRows()[0]);
+      const text = findTexts(findRows()[0])[0].element.value;
+      await findTexts(findRows()[0])[0].setValue("own, too");
+      isRefused = true;
+      await press(findRows()[0]);
+      await addOther(at);
+      await press(findRows()[0]);
+      const [field] = findTexts(findRows()[0]);
+      await field.setValue(text);
+      await answer();
+      expect(store.hasUnsavedChanges).toBe(false);
+      expect(findRows()).toHaveLength(2);
+      const [row] = findOpen();
+      expect(row.element).toBe(findRows()[1 - at].element);
+      expect(findTexts(row)[0].element.value).toBe(text);
+    });
+
+    test("it goes with the source that somebody else has deleted", async () => {
+      await press(findRows()[0]);
+      server.id = "s-2";
+      await readList();
+      expect(store.selectedSource).toEqual({});
+      expect(page.findAll("table")).toEqual([]);
+      store.selectSource(store.sources[0]);
+      await flushPromises();
+      expect(findOpen()).toEqual([]);
+    });
+
+    test("it closes when somebody else has changed just this one, or when another source is opened", async () => {
+      await press(findRows()[0]);
+      server[list][0] = copy(other[list]);
+      await readList();
+      expect(page.findAll("table")[table].findAll("input")).toEqual([]);
+      expect(findRows()[0].text()).toContain("other");
+      await press(findRows()[0]);
+      expect(page.findAll("table")[table].findAll("input").length).toBeGreaterThan(1);
+      store.selectSource({ ...copy(server), id: "s-2" });
+      await flushPromises();
+      expect(page.findAll("table")[table].findAll("input")).toEqual([]);
+    });
+  });
+});

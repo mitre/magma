@@ -1,5 +1,5 @@
 <script setup>
-import { ref, inject, watch } from "vue";
+import { ref, inject } from "vue";
 import { storeToRefs } from "pinia";
 import { toast } from "bulma-toast";
 
@@ -14,11 +14,10 @@ const $api = inject("$api");
 const sourceStore = useSourceStore();
 const { selectedSource } = storeToRefs(sourceStore);
 
-let factIndexToEdit = ref(-1);
+// The open row, for the page too
+const factIndexToEdit = defineModel("row", { default: -1 });
 // Whether nobody has written a score into the open row: with a value it gets the one of the server
 let isWaiting = false;
-// The row belongs to the source that was there before
-watch(selectedSource, () => (factIndexToEdit.value = -1));
 let showAbilitySelection = ref(false);
 let showAddFromAdversary = ref(false);
 

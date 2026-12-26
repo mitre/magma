@@ -13,10 +13,12 @@ const $api = inject("$api");
 const { changeOnce } = useOnce();
 
 const sourceStore = useSourceStore();
-const { sources, selectedSource } = storeToRefs(sourceStore);
+const { sources, selectedSource, hasUnsavedChanges } = storeToRefs(sourceStore);
 
 let isEditingName = ref(false);
 let newSourceName = ref("");
+// By list of the source: the row that somebody has open, -1 or nothing for none
+let openRows = ref({});
 
 const readAgain = useFreshLists(() => sourceStore.getSources($api));
 
@@ -30,12 +32,30 @@ const selectedId = computed({
   },
 });
 
-// Not while somebody types a new name: the form belongs to the source
-watch([sources, isEditingName], () => {
-  if (!isEditingName.value) sourceStore.followList();
+// The rows belong to the source that was there before
+watch(() => selectedSource.value.id, () => (openRows.value = {}));
+
+// An open row stays open, unless somebody else has changed or deleted just this one. Waiting until it is closed would not do:
+// what is written in it goes to the server with the whole source, and would undo what the list has got in the meantime
+function followList() {
+  const before = selectedSource.value;
+  sourceStore.followList();
+  const now = selectedSource.value;
+  if (now.id !== before.id) return;
+  openRows.value = Object.fromEntries(Object.entries(openRows.value).map(([list, row]) => {
+    const isOpenOne = (entry) => JSON.stringify(entry) === JSON.stringify(before[list][row]);
+    return [list, isOpenOne(now[list][row]) ? row : now[list].findIndex(isOpenOne)];
+  }));
+}
+
+// Also when the last answer to a save is there. Not while somebody types a new name: the form belongs to the source
+watch([sources, isEditingName, hasUnsavedChanges], () => {
+  if (!isEditingName.value) followList();
 });
 
 function saveSource() {
+  // The list may have been read again while the form was open. A source that somebody else has deleted is made again
+  if (sources.value.some(({ id }) => id === selectedId.value)) followList();
   selectedSource.value.name = newSourceName.value;
   tryChange("fact source", "saved", () => sourceStore.saveSource($api));
   isEditingName.value = false;
@@ -119,16 +139,16 @@ hr.mt-2
             article.tile.is-child
                 .box.content
                     h3 Facts
-                    FactTable
+                    FactTable(v-model:row="openRows.facts")
         .tile.is-parent
             article.tile.is-child
                 .box.content
                     h3 Rules
-                    RuleTable
+                    RuleTable(v-model:row="openRows.rules")
         .tile.is-parent
             article.tile.is-child
                 .box.content
                     h3 Relationships
-                    RelationshipTable
+                    RelationshipTable(v-model:row="openRows.relationships")
 
 </template>

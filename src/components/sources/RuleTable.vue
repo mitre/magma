@@ -1,5 +1,5 @@
 <script setup>
-import { ref, inject, watch } from "vue";
+import { inject } from "vue";
 import { storeToRefs } from "pinia";
 
 import { useSourceStore } from "@/stores/sourceStore.js";
@@ -10,9 +10,8 @@ const $api = inject("$api");
 const sourceStore = useSourceStore();
 const { selectedSource } = storeToRefs(sourceStore);
 
-let ruleIndexToEdit = ref(-1);
-// The row belongs to the source that was there before
-watch(selectedSource, () => (ruleIndexToEdit.value = -1));
+// The open row, for the page too
+const ruleIndexToEdit = defineModel("row", { default: -1 });
 
 function addRule() {
     // Without a match: the server has its own for a rule that has none

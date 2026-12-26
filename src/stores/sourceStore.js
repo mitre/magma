@@ -7,15 +7,12 @@ const work = unsavedWork({
     fields: ["selectedSource"],
     idOf: ({ selectedSource }) => selectedSource.id,
     textOf: ({ selectedSource }) => JSON.stringify(selectedSource),
+    // The page shows what the server has added, such as the score of a new fact. The object stays, and with it an open row.
+    // Without an answer the page follows the list when it can
     settle(store, data) {
-        if (data) {
-            // The page shows what the server has added, such as the score of a new fact. The object stays, and with it an open row
-            Object.assign(store.selectedSource, JSON.parse(JSON.stringify(data)));
-            store.savedText = JSON.stringify(store.selectedSource);
-        } else if (store.sources.some(({ id }) => id === store.selectedSource.id)) {
-            // Nothing was saved. The list may have been read again since then
-            store.followList();
-        }
+        if (!data) return;
+        Object.assign(store.selectedSource, JSON.parse(JSON.stringify(data)));
+        store.savedText = JSON.stringify(store.selectedSource);
     },
 });
 
