@@ -1,7 +1,7 @@
 """Every address in the code of the web pages leads to something that is there, and all work goes through /api/v2.
 
 The test finds the addresses in the sources and compares them with the routes of Caldera, so it runs from the folder of Caldera:
-python -m pytest plugins/magma/tests
+python -m pytest --asyncio-mode=auto plugins/magma/tests
 
 It does not see an address that a page puts together from words without a slash, such as ['api', name].join('/'), nor what a value in an
 address is.
