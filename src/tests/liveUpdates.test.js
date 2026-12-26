@@ -1,4 +1,5 @@
 import { flushPromises, mount } from "@vue/test-utils";
+import { toast } from "bulma-toast";
 import { createPinia } from "pinia";
 import { h } from "vue";
 import { vi } from "vitest";
@@ -10,7 +11,7 @@ import { WAIT, makeAgent, makeError, makeLink, makeOperation, makeServer } from 
 // What a page shows is what the server has now, also after a change by somebody else, by an agent or by the server itself, and
 // whatever goes wrong on the way. The pages ask for changes and load nothing on a timer. The tests find the pages, their
 // requests and the fields of the objects themselves, and compare each page with the same page opened anew.
-vi.mock("bulma-toast", () => ({ toast: () => {} }));
+vi.mock("bulma-toast", () => ({ toast: vi.fn() }));
 
 const SECOND = 1000;
 const MINUTE = 60 * SECOND;
@@ -594,7 +595,10 @@ test.each([["Commands", "an agent that leaves the operation", /\/hosts$/], ["Com
   }, 120000);
 
 // The person has gone on to the next operation while an answer about the one before was on its way, for example the one for the graph
-test("a late answer about the operation before leaves alone the one that is open", async () => {
+test.each([
+  ["answer", () => [10, 8 * SECOND]],
+  ["refusal", async () => { await new Promise((done) => setTimeout(done, 8 * SECOND)); throw makeError(500); }],
+])("a late %s about the operation before leaves alone the one that is open", async (_, answerLate) => {
   await openWith("OperationsView");
   const addresses = new Set(server.requests.map(({ url }) => url).filter((url) => url.includes("/op-1")));
   close(opened.pop());
@@ -602,11 +606,13 @@ test("a late answer about the operation before leaves alone the one that is open
   expect(addresses.size).toBeGreaterThanOrEqual(2);
   for (const address of addresses) {
     server = makeServer();
-    server.onRequest = (method, url) => (url === address ? [10, 8 * SECOND] : undefined);
+    server.onRequest = (method, url) => (url === address ? answerLate() : undefined);
     const page = await openWith("OperationsView");
     expect(server.requests.filter(({ url, end }) => url === address && !end), address).toHaveLength(1);
     await choose(page, "op-2");
+    vi.mocked(toast).mockClear();
     await pass(30 * SECOND);
+    expect(vi.mocked(toast), address).not.toHaveBeenCalled();
     await expectUpToDate("OperationsView", page, address);
     close(opened.pop());
   }
