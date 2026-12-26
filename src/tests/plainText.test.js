@@ -90,7 +90,7 @@ const answers = [
   [/^operations\/.+\/hosts$/, () => mark({ agents: { agent }, hosts: { host, otherHost } })],
   [/^operations\/.+\/steps$/, () => mark(stepsAnswer)],
   [/^operations\/.+\/result$/, () => ({ link: mark(chain[0]), result: btoa(JSON.stringify(mark(output))) })],
-  [/^exfil_files$/, () => ({ [mark("agent-folder")]: { [mark("operation-folder")]: { [mark("file-name")]: mark("/folder/file-name") } } })],
+  [/^exfil_files$/, () => ({ [mark("agent-folder")]: { [mark("operation-folder")]: { [mark("file-name")]: mark("/folder/file-name") }, [mark("other-file")]: mark("/other-file") } })],
   [/^\/(enter|logout)$/, () => ""],
 ];
 const unanswered = new Set();
@@ -118,7 +118,7 @@ async function change(url, body, settings) {
   }
   if (url === "/api/v2/payloads") return { data: { payloads: mark(["new-payload.txt"]) } };
   // A new object comes back as one object, not as a list
-  return { status: 200, data: [answer(url === "/api/rest" ? body.index : url)].flat()[0] };
+  return { status: 200, data: [answer(url)].flat()[0] };
 }
 Object.assign($api, { get: async (url, settings) => ({ status: 200, data: answer(url, settings) }), post: change, put: change, patch: change, delete: change });
 

@@ -1,11 +1,11 @@
 <script setup>
-import { reactive, ref, inject } from "vue";
+import { computed, reactive, ref, inject } from "vue";
 import { storeToRefs } from "pinia";
 import { useCoreStore } from "@/stores/coreStore";
 import { useOperationStore } from "@/stores/operationStore";
 import { useExfilledStore } from "@/stores/exfilledStore";
 import { useFreshLists } from "@/utils/freshLists";
-import { b64EncodeUnicode } from "@/utils/utils";
+import { encodePath } from "@/utils/utils";
 
 const $api = inject("$api");
 const coreStore = useCoreStore();
@@ -13,9 +13,14 @@ const exfilStore = useExfilledStore();
 const operationStore = useOperationStore();
 const { mainConfig } = storeToRefs(coreStore);
 const { operations } = storeToRefs(operationStore);
-const { files, exfilDir, numFiles } = storeToRefs(exfilStore);
+const { files, exfilDir, allFiles } = storeToRefs(exfilStore);
 const selectedOperationId = ref("");
+// The paths of the files with a tick, also of one that is gone from the list
 const selectedFiles = ref([]);
+const chosenFiles = computed(() => {
+  const paths = new Set(selectedFiles.value);
+  return allFiles.value.filter(({ path }) => paths.has(path));
+});
 const folderState = reactive({
   exfilDir: false,
 });
@@ -32,29 +37,14 @@ useFreshLists(async () => {
 });
 
 function toggleAllFiles() {
-  if (selectedFiles.value.length < numFiles.value) {
-    Object.keys(files.value).forEach((agentName) => {
-      Object.keys(files.value[agentName]).forEach((operation) => {
-        Object.keys(files.value[agentName][operation]).forEach((filename) => {
-          selectedFiles.value.push(files.value[agentName][operation][filename]);
-        });
-      });
-    });
-  } else {
-    selectedFiles.value = [];
-  }
+  selectedFiles.value = chosenFiles.value.length < allFiles.value.length ? allFiles.value.map(({ path }) => path) : [];
 }
 
 function downloadSelectedFiles() {
-  selectedFiles.value.forEach((filePath) => {
-    let filename = filePath.split(/[\/\\]/);
-    filename = filename[filename.length - 1];
-    let uri = `${
-      window.location.origin
-    }/file/download_exfil?file=${encodeURIComponent(b64EncodeUnicode(filePath))}`;
+  chosenFiles.value.forEach(({ name, address }) => {
     let downloadAnchorNode = document.createElement("a");
-    downloadAnchorNode.setAttribute("href", uri);
-    downloadAnchorNode.setAttribute("download", filename);
+    downloadAnchorNode.setAttribute("href", `/api/v2/exfil_files/${encodePath(address)}`);
+    downloadAnchorNode.setAttribute("download", name);
     document.body.appendChild(downloadAnchorNode);
     downloadAnchorNode.click();
     downloadAnchorNode.remove();
@@ -71,16 +61,16 @@ function downloadSelectedFiles() {
     span If an operation has exfilled files, you can view and download the files here
 hr
 
-p(v-if="numFiles === 0") The exfill directory ({{ exfilDir }}) is empty.
+p(v-if="!allFiles.length") The exfill directory ({{ exfilDir }}) is empty.
 .buttons(v-else)
   button.button.is-primary.is-small(@click="toggleAllFiles()")
-    span(v-text="selectedFiles.length < numFiles ? 'Select' : 'Unselect'")
+    span(v-text="chosenFiles.length < allFiles.length ? 'Select' : 'Unselect'")
     | &nbsp;All Files
-  button.button.is-primary.is-small(:disabled="!selectedFiles.length" @click="downloadSelectedFiles()")
+  button.button.is-primary.is-small(:disabled="!chosenFiles.length" @click="downloadSelectedFiles()")
     span.icon
       font-awesome-icon(icon="fas fa-angle-down" aria-hidden="true")
     span Download
-ul.tree(v-if="numFiles !== 0")
+ul.tree(v-if="allFiles.length")
   li.root.is-flex.is-align-items-center
     span.icon
       font-awesome-icon(v-if="folderState.exfilDir" icon="fas fa-folder-open" aria-hidden="true")
@@ -90,7 +80,7 @@ ul.tree(v-if="numFiles !== 0")
       font-awesome-icon(v-if="folderState.exfilDir" icon="fas fa-angle-up" aria-hidden="true")
       font-awesome-icon(v-if="!folderState.exfilDir" icon="fas fa-angle-down" aria-hidden="true")
   template(v-if="folderState.exfilDir" v-for="agentName of Object.keys(files)" :key="agentName")
-    li.root-child.is-flex.is-align-items-center
+    li.root-child.is-flex.is-align-items-center(v-if="agentName")
       span.icon
         font-awesome-icon(v-if="folderState[agentName]" icon="fas fa-folder-open" aria-hidden="true")
         font-awesome-icon(v-if="!folderState[agentName]" icon="fas fa-folder-closed" aria-hidden="true")
@@ -98,12 +88,13 @@ ul.tree(v-if="numFiles !== 0")
       span.icon(@click="folderState[agentName] = !folderState[agentName]")
         font-awesome-icon(v-if="folderState[agentName]" icon="fas fa-angle-up" aria-hidden="true")
         font-awesome-icon(v-if="!folderState[agentName]" icon="fas fa-angle-down" aria-hidden="true")
-    template(v-if="folderState[agentName]" v-for="operation of Object.keys(files[agentName])" :key="operation")
+    template(v-if="folderState[agentName] || !agentName" v-for="operation of Object.keys(files[agentName])" :key="operation")
       ul.tree
-        li.agentName-child
-          span.icon
-            font-awesome-icon(icon="fas fa-dragon" aria-hidden="true")
-          span(v-text="operation")
+        li.agentName-child(:class="{ 'has-no-name': !operation }")
+          template(v-if="operation")
+            span.icon
+              font-awesome-icon(icon="fas fa-dragon" aria-hidden="true")
+            span(v-text="operation")
           ul.tree
             template(v-for="filename of Object.keys(files[agentName][operation])" :key="filename")
               li.agent-child
@@ -165,6 +156,12 @@ ul.tree li.root-child:last-child:after {
 }
 ul.tree li.agentName-child:after {
   display: none;
+}
+ul.tree li.has-no-name:before {
+  display: none;
+}
+ul.tree li.has-no-name > ul.tree {
+  margin: 0px;
 }
 ul.tree li.agent-child:nth-last-child(2):after {
   display: none;

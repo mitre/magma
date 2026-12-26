@@ -19,10 +19,14 @@ const older = [
   "../stores/operationStore.js", "../stores/schedulesStore.js", "../stores/sourceStore.js", "../views/FactSourcesView.vue",
 ];
 
+// The server takes everything behind these as the way to one file, with a "/" between the names. See ExfilledFilesView.test.js.
+const ways = ["`/api/v2/exfil_files/"];
+const isWhole = (address, value) => value.startsWith("encodeURIComponent(") || (value.startsWith("encodePath(") && ways.some((way) => address.startsWith(`${way}\${`)));
+
 test("a value in an address stays one part of it", () => {
   // As many as today. Lower it only with a reason.
-  expect(addresses.length).toBeGreaterThanOrEqual(36);
-  const wrong = addresses.filter(({ address }) => [...address.matchAll(/\$\{([^}]*)\}/g)].some(([, value]) => !value.startsWith("encodeURIComponent(")));
+  expect(addresses.length).toBeGreaterThanOrEqual(39);
+  const wrong = addresses.filter(({ address }) => [...address.matchAll(/\$\{([^}]*)\}/g)].some(([, value]) => !isWhole(address, value)));
   expect([...new Set(wrong.map(({ file }) => file))].sort()).toEqual(older);
 });
 

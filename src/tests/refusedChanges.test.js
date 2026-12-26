@@ -6,7 +6,6 @@ import { vi } from "vitest";
 const older = "older than this test, its page cannot tell yet";
 const silent = {
   "abilityStore.saveAbility": older,
-  "exfilledStore.loadFiles": "reads a list, changes nothing",
   "operationStore.downloadOperationInfo": "reads a report, changes nothing",
   "operationStore.rerunOperation": older,
 };

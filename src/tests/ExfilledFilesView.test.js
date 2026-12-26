@@ -29,27 +29,83 @@ const names = [
   ["every byte", readName(everyByte), everyByte],
 ];
 
-test("each chosen file is asked for by its own name", async () => {
-  const folder = "/tmp/exfil/a/op/";
-  const files = { a: { op: Object.fromEntries(names.map(([, name]) => [name, folder + name])) } };
-  const $api = { get: vi.fn(async () => ({ data: [] })), post: vi.fn(async () => ({ data: files })) };
-  const asked = [];
-  const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function () { asked.push(new URL(this.href)); });
-  const page = mount(ExfilledFilesView, {
-    global: { plugins: [createTestingPinia({ createSpy: vi.fn, stubActions: false })], provide: { $api }, stubs: { "font-awesome-icon": true } },
+let page, server, asked;
+const button = (text) => page.findAll("button").find((found) => found.text().includes(text));
+async function open(files) {
+  server = { get: vi.fn(async (url) => ({ data: url === "/api/v2/exfil_files" ? files : [] })) };
+  page = mount(ExfilledFilesView, {
+    global: { plugins: [createTestingPinia({ createSpy: vi.fn, stubActions: false })], provide: { $api: server }, stubs: { "font-awesome-icon": true } },
   });
   await flushPromises();
-  await page.findAll("button").find((button) => button.text().includes("All Files")).trigger("click");
-  await page.findAll("button").find((button) => button.text() === "Download").trigger("click");
+}
+// The addresses that the page asks for: the names in them as bytes, and the name that the file gets
+async function download() {
+  asked = [];
+  const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function () { asked.push(this); });
+  await button("Download").trigger("click");
   click.mockRestore();
-  page.unmount();
-  const read = asked.map((address) => [...Buffer.from(address.searchParams.get("file"), "base64")]);
-  expect(read).toEqual(names.map(([, , bytes]) => [...Buffer.from(folder), ...bytes]));
+  return asked.map(({ pathname, download }) => {
+    const [, address] = pathname.split("/api/v2/exfil_files/");
+    return [[...address.matchAll(/%(..)|(.)/g)].map(([, code, letter]) => (code ? parseInt(code, 16) : letter.charCodeAt(0))), download];
+  });
+}
+afterEach(() => page?.unmount());
+
+test("each chosen file is asked for by its own name", async () => {
+  await open({ [names[1][1]]: { "op/a b": Object.fromEntries(names.map(([, name], index) => [name, `/tmp/exfil/${index}`])) } });
+  await button("All Files").trigger("click");
+  const folder = [...names[1][2], ...Buffer.from("/op/a b/")];
+  expect(await download()).toEqual(names.map(([, name, bytes]) => [[...folder, ...bytes], name]));
+});
+
+// FTP, DNS, Gist and Slack put the files of an agent beside the folders of its operations. "stray" was put there by somebody.
+const everywhere = {
+  one: { op: { a: "/x/one/op/a", b: "/x/one/op/b" }, "op/sub": { c: "/x/one/op/sub/c" }, d: "/x/one/d" },
+  // Names that every object has already
+  two: { e: "/x/two/e", ...JSON.parse('{ "__proto__": { "constructor": "/x/two/__proto__/constructor" } }') },
+  stray: "/x/stray",
+};
+const everyFile = ["one/d", "one/op/a", "one/op/b", "one/op/sub/c", "two/__proto__/constructor", "two/e", "stray"].sort();
+const read = (list) => list.map(([bytes]) => Buffer.from(bytes).toString()).sort();
+
+test("a file is shown and downloaded wherever it lies", async () => {
+  await open(everywhere);
+  const labels = () => page.findAll("label").map((label) => label.text());
+  await page.find(".root span.icon:last-child").trigger("click");
+  // Nothing has to be opened to see it
+  expect(labels()).toEqual(["stray"]);
+  for (const folder of page.findAll(".root-child span.icon:last-child")) await folder.trigger("click");
+  expect(labels().sort()).toEqual(everyFile.map((address) => address.split("/").at(-1)).sort());
+  for (const box of page.findAll("input")) await box.setValue(true);
+  expect(read(await download())).toEqual(everyFile);
+});
+
+test("the button for all files counts files, not folders", async () => {
+  await open(everywhere);
+  await page.find(".root span.icon:last-child").trigger("click");
+  for (const folder of page.findAll(".root-child span.icon:last-child")) await folder.trigger("click");
+  const boxes = page.findAll("input");
+  expect(boxes).toHaveLength(everyFile.length);
+  for (const box of boxes.slice(1)) await box.setValue(true);
+  expect(button("All Files").text()).toMatch(/^Select/);
+  await button("All Files").trigger("click");
+  // Each file once
+  expect(read(await download())).toEqual(everyFile);
+  expect(button("All Files").text()).toMatch(/^Unselect/);
+  await button("All Files").trigger("click");
+  expect(button("Download").element.disabled).toBe(true);
+});
+
+test("without a file the page says that the folder is empty", async () => {
+  await open({});
+  expect(page.text()).toContain("is empty.");
+  expect(page.findAll("button")).toEqual([]);
 });
 
 // btoa() fails for a character above U+00FF
-test("only one place turns a text into base64", () => {
-  const files = import.meta.glob(["../**/*.{vue,js}", "!./**", "!../plugins/**"], { query: "?raw", import: "default", eager: true });
-  const places = Object.entries(files).filter(([, source]) => /\bbtoa\b/.test(source)).map(([file]) => file);
-  expect(places).toEqual(["../utils/utils.js"]);
+test("no page turns a text into base64 by itself", () => {
+  const files = Object.entries(import.meta.glob(["../**/*.{vue,js}", "!./**", "!../plugins/**"], { query: "?raw", import: "default", eager: true }));
+  // As many as today. Lower it only with a reason.
+  expect(files.length).toBeGreaterThanOrEqual(115);
+  expect(files.filter(([, source]) => /\bbtoa\b/.test(source)).map(([file]) => file)).toEqual([]);
 });

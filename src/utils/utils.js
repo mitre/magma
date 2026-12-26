@@ -165,15 +165,14 @@ export function b64DecodeUnicode(str) {
 // Python reads a name from the disk as UTF-8, and each byte that is not UTF-8 as one of these characters. They become that byte again.
 const LONE_BYTES = { start: 0xdc00, first: 0xdc80, last: 0xdcff };
 
-// UTF-8 in base64, for any text
-export function b64EncodeUnicode(text) {
+// The way to a file, "folder/name", as a part of an address. encodeURIComponent() alone fails for a byte that is not UTF-8.
+export function encodePath(path) {
   const { start, first, last } = LONE_BYTES;
-  const encoder = new TextEncoder();
-  const bytes = [...text].flatMap((letter) => {
+  return [...path].map((letter) => {
     const code = letter.codePointAt(0);
-    return code >= first && code <= last ? [code - start] : [...encoder.encode(letter)];
-  });
-  return window.btoa(bytes.map((byte) => String.fromCharCode(byte)).join(""));
+    if (code >= first && code <= last) return `%${(code - start).toString(16)}`;
+    return letter === "/" ? letter : encodeURIComponent(letter);
+  }).join("");
 }
 
 export function cartesian(args) {

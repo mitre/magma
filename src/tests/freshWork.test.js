@@ -43,7 +43,7 @@ const servers = [["on a server that tells what is new", true], ["on a server wit
 const listOf = (url) => ({
   "/api/v2/abilities": "abilities", "/api/v2/adversaries": "adversaries", "/api/v2/agents": "agents", "/api/v2/sources": "sources", "/api/v2/operations": "operations",
   "/api/v2/objectives": "objectives", "/api/v2/planners": "planners", "/api/v2/obfuscators": "obfuscators", "/api/v2/config/main": "settings", "/api/v2/config/agents": "agentConfig",
-  "/api/v2/schedules": "schedules",
+  "/api/v2/schedules": "schedules", "/api/v2/exfil_files": "files",
 }[url]);
 
 beforeEach(() => {
@@ -536,13 +536,12 @@ test("the charts of the first page count what the server has now", async () => {
 });
 
 test("the files from the agents are the ones of now, and a chosen one stays chosen", async () => {
-  let files = { "h-one": { op: { "a.txt": "/x/a.txt", "b.txt": "/x/b.txt" } } };
-  answers.post = async () => ({ data: files });
+  server.files = { "h-one": { op: { "a.txt": "/x/a.txt", "b.txt": "/x/b.txt" } } };
   await open(ExfilledFilesView);
   await click(document.body.querySelectorAll(".root span.icon")[1]);
   await click(document.body.querySelectorAll(".root-child span.icon")[1]);
   await click(document.body.querySelector(".agent-child input"));
-  files = { "h-one": { op: { "a.txt": "/x/a.txt", "c.txt": "/x/c.txt" } } };
+  server.files = { "h-one": { op: { "a.txt": "/x/a.txt", "c.txt": "/x/c.txt" } } };
   await comeBack();
   expect([...document.body.querySelectorAll(".agent-child label")].map((label) => [label.textContent.trim(), label.querySelector("input").checked])).toEqual([["a.txt", true], ["c.txt", false]]);
 });

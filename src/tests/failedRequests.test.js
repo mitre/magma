@@ -49,8 +49,6 @@ const silentAbility = ["CreateEditAbility: PATCH abilities/*", "CreateEditAbilit
 const silentChanges = {
   AbilitiesView: silentAbility,
   AdversariesView: silentAbility,
-  // This one only asks for the list of files
-  ExfilledFilesView: ["POST api/*"],
   LoginView: ["POST enter"],
   OperationsView: [
     // This one only asks for a report
@@ -70,7 +68,7 @@ const silentLists = {
   AdversariesView: ["GET abilities", "GET adversaries", "GET objectives"],
   App: ["GET config/*", "GET health", "GET plugins"],
   ContactsView: ["GET contactlist", "GET contacts"],
-  ExfilledFilesView: ["GET config/*", "GET operations", "POST api/*"],
+  ExfilledFilesView: ["GET config/*", "GET exfil_files", "GET operations"],
   FactSourcesView: ["GET sources"],
   HomeView: ["GET abilities", "GET adversaries", "GET agents", "GET config/*", "GET operations"],
   ObfuscatorsView: ["GET obfuscators"],
