@@ -35,14 +35,26 @@ let filteredCommands = ref([]);
 useFreshLists(() => readAll(abilityStore.getAbilities($api), agentStore.getAgentConfig($api)), () => modals.value.agents.showDeploy);
 
 async function selectDeployableAbility() {
-    const { executors } = deployableAbilities.value.find(({ ability_id }) => ability_id === selectedAbilityId.value);
+    // The agent that is chosen right now. Its commands load over the network; another agent may be chosen before the
+    // answer comes, or an earlier answer may arrive after a later one, so we remember which agent this request is for.
+    const requestedAbilityId = selectedAbilityId.value;
+    const { executors } = deployableAbilities.value.find(({ ability_id }) => ability_id === requestedAbilityId);
     platforms.value = [...new Set(executors.map((executor) => executor.platform))];
     if (!platforms.value.includes(selectedPlatform.value)) {
         selectedPlatform.value = "";
     }
 
+    // Drop the commands of the agent chosen before, so none of them is shown while the new ones load.
+    deployCommands.value = [];
+    agentFieldConfig.value = {};
+    agentFields.value = [];
+    filteredCommands.value = [];
+
     try {
-        const response = await $api.get(`/api/v2/deploy_commands/${selectedAbilityId.value}`);
+        const response = await $api.get(`/api/v2/deploy_commands/${requestedAbilityId}`);
+        // A newer choice may have started while this answer was on its way, or this answer may be a late one: show it
+        // only while its agent is still the chosen one.
+        if (requestedAbilityId !== selectedAbilityId.value) return;
         deployCommands.value = response.data.abilities;
         agentFieldConfig.value = response.data.app_config;
         filterAbilityPlatforms();
