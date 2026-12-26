@@ -400,8 +400,8 @@ test("the choices for the steps of an operation stay with this operation", async
   await open(OperationsView, () => { useOperationStore().selectedOperationID = operationAnswer.id; });
   const rows = () => document.body.querySelectorAll("#link-table tbody tr").length;
   const all = rows();
-  await click(find("Filters"));
-  await click(shown().querySelector("input[type=checkbox]"));
+  await click(document.body.querySelector(".filter-bar [aria-expanded]"));
+  await click(document.body.querySelector(".filter-bar input[type=checkbox]"));
   expect(rows()).toBeLessThan(all);
   await type(document.body.querySelector(".operations-header select"), "other");
   expect(rows()).toBe(all);

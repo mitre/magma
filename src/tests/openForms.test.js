@@ -69,7 +69,7 @@ test.each(Object.keys(views))("%s drops what was written into a form on Cancel",
 test("only the known forms keep something after Cancel", () => {
   expect([...kept].sort()).toEqual(older);
   // As many as today. Lower it only with a reason.
-  expect(cancelled.size).toBeGreaterThanOrEqual(13);
+  expect(cancelled.size).toBeGreaterThanOrEqual(12);
 });
 
 // Every word that a person could have typed is another one after the page has read its data again

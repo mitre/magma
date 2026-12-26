@@ -6,10 +6,10 @@ import { useSourceStore } from "@/stores/sourceStore";
 import { describeError } from "@/utils/errorUtil";
 import { findTraits, isFoundOnly, listSources, listValues } from "@/utils/knownValues";
 import { addValues } from "@/utils/profileSteps";
+import { MAX_WITHOUT_SEARCH } from "@/utils/utils";
 
 const MAX_USES = 50;
 const MAX_SHOWN = 200;
-const MAX_WITHOUT_SEARCH = 10;
 
 // Offers the values of a fact source for the variables of one step. Emits the rows with the ticked ones.
 const props = defineProps({

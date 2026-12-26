@@ -992,7 +992,8 @@ describe("what a person has set while something new arrives", () => {
         set(element);
         await pass(SECOND);
         const title = page.find(".modal.is-active .modal-card-title");
-        const what = `${name}, ${title.exists() ? title.text() : "page"}: ${element.localName} ${number}`;
+        const place = title.exists() ? title.text() : element.closest("[role=group]")?.getAttribute("aria-label") ?? "page";
+        const what = `${name}, ${place}: ${element.localName} ${number}`;
         const value = read(element);
         const isConnected = element.isConnected;
         const hasFocus = document.activeElement === element;
@@ -1009,7 +1010,7 @@ describe("what a person has set while something new arrives", () => {
   }, 300000);
 
   // As many as today. Lower it only with a reason.
-  test("the fields were found", () => expect(found.size).toBeGreaterThanOrEqual(52));
+  test("the fields were found", () => expect(found.size).toBeGreaterThanOrEqual(41));
 });
 
 test("the windows about an operation that was deleted stay until it is left, and all others stay after it, too", async () => {
@@ -1035,7 +1036,7 @@ test("the windows about an operation that was deleted stay until it is left, and
   }
   expect(new Set(Object.values(during))).toEqual(new Set(["open"]));
   expect(after).toEqual({
-    "Start New Operation": "open", "Filter Operation": "open", "Link Output": "open",
+    "Start New Operation": "open", "Link Output": "open",
     "Delete Operation?": "closed", "Operation Details": "closed", "Operation Reports": "closed", "New Manual Command": "closed", "Add Potential Links": "closed",
   });
 });

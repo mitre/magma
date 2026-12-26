@@ -6,7 +6,6 @@ import {
   onBeforeUnmount,
   computed,
   watch,
-  reactive,
 } from "vue";
 import { storeToRefs } from "pinia";
 import { toast } from "bulma-toast";
@@ -24,7 +23,7 @@ import CommandPopup from "@/components/operations/CommandPopup.vue";
 import OutputPopup from "@/components/operations/OutputPopup.vue";
 import AddPotentialLinkModal from "@/components/operations/AddPotentialLinkModal.vue";
 import ManualCommand from "@/components/operations/ManualCommand.vue";
-import FiltersModal from "@/components/operations/FiltersModal.vue";
+import FilterBar from "@/components/operations/FilterBar.vue";
 import OperationResults from "@/components/operations/results/OperationResults.vue";
 import ObjectiveSummary from "@/components/objectives/ObjectiveSummary.vue";
 import { useOperationStore } from "@/stores/operationStore";
@@ -37,6 +36,7 @@ import {
   b64DecodeUnicode,
   getReadableTime,
 } from "@/utils/utils";
+import { filterLinks, noChoices } from "@/utils/linkFilter";
 import { getLinkStatus, nameOperationState } from "@/utils/operationUtil.js";
 import { describeError, isRefused, showError } from "@/utils/errorUtil";
 import { oneAtATime, readAll, useFreshLists } from "@/utils/freshLists";
@@ -79,71 +79,11 @@ const tableFilter = useFilters("operations", {
   operationID: "",
   sortBy: "",
   sortOrder: "",
-  filters: {
-    decide: [],
-    status: [],
-    abilityName: [],
-    paw: [],
-    tactic: [],
-    pid: [],
-    host: [],
-  },
+  filters: noChoices(),
 });
-const possibleFilters = reactive({
-  abilityName: [],
-  tactic: [],
-  pid: [],
-  paw: [],
-  host: [],
-});
-const updatePossibleFilters = (chain) => {
-  possibleFilters.abilityName.splice(0);
-  possibleFilters.tactic.splice(0);
-  possibleFilters.pid.splice(0);
-  possibleFilters.paw.splice(0);
-  possibleFilters.host.splice(0);
-
-  chain.forEach((chain) => {
-    if (!possibleFilters.abilityName.includes(chain.ability.name)) {
-      possibleFilters.abilityName.push(chain.ability.name);
-    }
-    if (!possibleFilters.tactic.includes(chain.ability.tactic)) {
-      possibleFilters.tactic.push(chain.ability.tactic);
-    }
-    if (!possibleFilters.paw.includes(chain.paw)) {
-      possibleFilters.paw.push(chain.paw);
-    }
-    if (!possibleFilters.pid.includes(chain.pid)) {
-      possibleFilters.pid.push(chain.pid);
-    }
-    if (!possibleFilters.host.includes(chain.host)) {
-      possibleFilters.host.push(chain.host);
-    }
-  });
-};
 
 const filteredChain = computed(() => {
-  let result = [...operationStore.currentOperation.chain];
-  updatePossibleFilters(result);
-  // Filter the data
-  if (tableFilter.filters) {
-    for (let property in tableFilter.filters) {
-      if (tableFilter.filters[property].length === 0) {
-        continue;
-      }
-      const filterValues = tableFilter.filters[property];
-      if (filterValues && filterValues.length > 0) {
-        result = result.filter((row) => {
-          if (property === "abilityName") {
-            return filterValues.includes(row.ability.name);
-          } else if (property === "tactic") {
-            return filterValues.includes(row.ability.tactic);
-          }
-          return filterValues.includes(row[property].toString());
-        });
-      }
-    }
-  }
+  const result = filterLinks(operationStore.currentOperation.chain, tableFilter.filters);
 
   // Sort the data
   if (tableFilter.sortBy) {
@@ -220,13 +160,7 @@ watch(() => operationStore.selectedOperationID, (id) => {
 const resetFilter = () => {
   tableFilter.sortBy = "";
   tableFilter.sortOrder = "";
-  tableFilter.filters.decide = [];
-  tableFilter.filters.status = [];
-  tableFilter.filters.abilityName = [];
-  tableFilter.filters.paw = [];
-  tableFilter.filters.tactic = [];
-  tableFilter.filters.host = [];
-  tableFilter.filters.pid = [];
+  tableFilter.filters = noChoices();
 };
 
 function selectOperation() {
@@ -409,10 +343,6 @@ Graph(@scroll="highlightLink")
                         font-awesome-icon.fa(icon="fas fa-plus")
                     span Potential Link
                 button.button(@click="modals.operations.showDetails = true" type="button") Operation Details
-                button.button(@click="modals.operations.showFilters = true" type="button")
-                  span.icon
-                    font-awesome-icon(icon="fas fa-filter")
-                  span Filters
         .column.is-4.pt-0.pb-0
             span.has-text-success.is-flex.is-justify-content-center {{ nameOperationState(operationStore.operations[operationStore.selectedOperationID].state) }}
             .is-flex.is-justify-content-center.is-align-items-center.pb-2
@@ -460,6 +390,8 @@ Graph(@scroll="highlightLink")
     button.button(type="button" :class="{ 'is-primary': showResults }" :aria-pressed="showResults" @click="showResults = true") Results
 
 OperationResults(v-if="showResults && operationStore.currentOperation" :operation="operationStore.currentOperation")
+
+FilterBar(v-if="operationStore.currentOperation && !showResults" v-model:choices="tableFilter.filters" :links="operationStore.currentOperation.chain" :count="filteredChain.length")
 
 //- Table
 table.table.is-fullwidth.is-narrow.is-striped.mb-8#link-table(v-if="operationStore.currentOperation" v-show="!showResults")
@@ -578,7 +510,6 @@ AddPotentialLinkModal(
     :isSending="isAddingPotentialLinks"
     @select="addPotentialLinks" 
     @close="showPotentialLinkModal = false")
-FiltersModal(:filters="tableFilter.filters" :possibleFilters="possibleFilters")
 OutputModal(v-if="selectedOutputLink" :link="selectedOutputLink")
 </template>
 

@@ -72,7 +72,7 @@ test("every window can be used with the keyboard and a screen reader", () => {
   const faulty = Object.fromEntries([...windows].filter(([, faults]) => faults.size).map(([part, faults]) => [part, [...faults]]));
   expect(faulty).toEqual(known);
   // As many as today. Lower it only with a reason.
-  expect(windows.size).toBeGreaterThanOrEqual(21);
+  expect(windows.size).toBeGreaterThanOrEqual(20);
 });
 
 // Each control by its part and its looks
@@ -92,7 +92,7 @@ const older = {
     "CreateEditAbility: textarea.textarea", "CreateModal: input", "CreateModal: select", "CreateScheduleModal: input",
     "CreateScheduleModal: select", "DeployModal: input", "DeployModal: select",
     "FactSourcesView: button", "FactSourcesView: input", "FactSourcesView: select.has-text-centered", "FactTable: button",
-    "FiltersModal: input", "Graph: button", "ManualCommand: select", "Navigation: button", "OperationsView: select",
+    "Graph: button", "ManualCommand: select", "Navigation: button", "OperationsView: select",
     "OperationsView: select.has-text-centered", "PayloadsView: button.delete",
     "RelationshipTable: button", "RuleTable: button", "SettingsView: button", "SettingsView: input",
     "agents/DetailsModal: input", "agents/DetailsModal: select",

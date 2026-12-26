@@ -34,9 +34,10 @@ const LINK_COLORS = {
   124: "cornflowerblue",
 };
 
+// An agent can answer with any number. Core counts each one that has no name as failed: Link.result_state
+const FAILED = 1;
+
 function getLinkStatus(link) {
-  return {
-    color: LINK_COLORS[link.status.toString()],
-    text: LINK_STATUSES[link.status.toString()],
-  };
+  const status = Object.hasOwn(LINK_STATUSES, link.status) ? link.status : FAILED;
+  return { color: LINK_COLORS[status], text: LINK_STATUSES[status] };
 }

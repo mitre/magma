@@ -1,3 +1,6 @@
+// A longer list of values to tick has a search box
+export const MAX_WITHOUT_SEARCH = 10;
+
 export function getHumanFriendlyTime(date) {
   if (!date) return "";
   let split = date.split("-");

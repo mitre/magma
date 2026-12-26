@@ -77,5 +77,5 @@ test("the parts were found", () => {
   // As many as today. Lower it only with a reason.
   expect(found.size).toBeGreaterThanOrEqual(27);
   expect([...found]).toContain("fieldset.mark");
-  expect(foundChoices.size).toBeGreaterThanOrEqual(41);
+  expect(foundChoices.size).toBeGreaterThanOrEqual(35);
 });

@@ -122,5 +122,6 @@ test.each(pages)("%s keeps what a list was shortened with", async (file) => {
 test("every one of them stays", () => {
   expect([...lost].sort()).toEqual([]);
   // As many as today. Lower it only with a reason.
-  expect(kept.size).toBeGreaterThanOrEqual(25);
+  // The bar above the commands of an operation has a test of its own: filterBarKept.test.js
+  expect(kept.size).toBeGreaterThanOrEqual(13);
 });

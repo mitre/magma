@@ -246,10 +246,12 @@ export async function explore(view, look, order = SYSTEMS, options = {}) {
   const kinds = {};
   const isNew = (element) => done.get(element) !== kindOf(element) && !(kinds[kindOf(element)] >= SYSTEMS.length);
   const seenFields = new WeakSet();
+  // Like the text of a search, a choice in a filter hides the rest of its list. So the boxes there stay empty.
+  const isFilter = (field) => Boolean(field.closest(".filter-bar"));
   async function fillAll() {
     for (const field of document.body.querySelectorAll("input[type=file]")) if (!seenFields.has(field)) await chooseFile(field);
     document.body.querySelectorAll(FIELDS).forEach(fillIn);
-    if (!leavesBoxes) document.body.querySelectorAll("input[type=checkbox]:not(:checked, :disabled)").forEach((box) => getAction(box) || box.click());
+    if (!leavesBoxes) document.body.querySelectorAll("input[type=checkbox]:not(:checked, :disabled)").forEach((box) => getAction(box) || isFilter(box) || box.click());
     for (const list of document.body.querySelectorAll("select:not(:disabled)")) {
       const first = [...list.options].findIndex((option) => !option.disabled);
       if (!list.selectedOptions[0]?.disabled || first < 0) continue;
@@ -266,7 +268,7 @@ export async function explore(view, look, order = SYSTEMS, options = {}) {
   async function pressBesideNewFields(opener, isReversed = true) {
     const places = new Set();
     document.body.querySelectorAll("input, textarea").forEach((field) => {
-      if (!seenFields.has(field)) places.add(field.closest(".modal, .box, section, tr") ?? document.body);
+      if (!seenFields.has(field) && !isFilter(field)) places.add(field.closest(".modal, .box, section, tr") ?? document.body);
       seenFields.add(field);
     });
     for (const place of places) {

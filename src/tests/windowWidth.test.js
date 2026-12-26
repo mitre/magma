@@ -23,7 +23,7 @@ const readStyles = (source) => parse(source).descriptor.styles.map(({ content })
 
 test("every window is found", () => {
   // As many as today. Lower it only with a reason.
-  expect(windows.filter(([file]) => !file.startsWith("../../../")).length).toBeGreaterThanOrEqual(22);
+  expect(windows.filter(([file]) => !file.startsWith("../../../")).length).toBeGreaterThanOrEqual(21);
   // The other kind of window. Before one is used, the styles below have to be read for it too.
   expect(Object.keys(sources).filter((file) => /modal-content(?![-\w])/.test(sources[file]))).toEqual([]);
 });
