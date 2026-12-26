@@ -14,7 +14,7 @@ const link = (id) => ({ id, output: "True", facts: [] });
 function controlledApi() {
   const pending = {};
   const api = {
-    get: jest.fn(
+    get: vi.fn(
       (url) =>
         new Promise((resolve, reject) => {
           const id = url.match(/links\/([^/]+)\/result/)[1];
@@ -51,7 +51,7 @@ const emptyTexts = (wrapper) =>
 
 let consoleError;
 beforeEach(() => {
-  consoleError = jest.spyOn(console, "error").mockImplementation(() => {});
+  consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
 });
 afterEach(() => consoleError.mockRestore());
 
