@@ -32,20 +32,21 @@ const liveProblem = useLiveUpdates({
 const isPointing = ref(false);
 watch([() => [...agents.value], isPointing], () => isPointing.value || agentStore.sortAgents());
 
-const removeAgent = ({ paw }) => changeOnce("agent", "removed", () => agentStore.deleteAgent($api, paw), `removed ${paw}`);
+const deleteAgent = (paw) => agentStore.deleteAgent($api, paw);
+const removeAgent = ({ paw }) => changeOnce("agent", "removed", () => deleteAgent(paw), `removed ${paw}`);
 
 // One message when some of them stay. `list` names them in it. An agent whose change is on its way is not asked for again.
 function changeAll(chosen, list, done, change) {
     return tryChange(`whole list of ${list}`, done, async () => {
-        const results = await Promise.allSettled(chosen.map(({ paw }) => once(() => change($api, paw), `${done} ${paw}`)));
+        const results = await Promise.allSettled(chosen.map(({ paw }) => once(() => change(paw), `${done} ${paw}`)));
         const failure = results.find(({ status }) => status === "rejected");
         if (failure) throw failure.reason;
     });
 }
 
-const removeDeadAgents = () => changeAll(agents.value.filter((agent) => getAgentStatus(agent) === "dead"), "dead agents", "removed", agentStore.deleteAgent);
-const removeAllAgents = () => changeAll(agents.value, "agents", "removed", agentStore.deleteAgent);
-const killAllAgents = () => changeAll(agents.value, "agents", "killed", agentStore.killAgent);
+const removeDeadAgents = () => changeAll(agents.value.filter((agent) => getAgentStatus(agent) === "dead"), "dead agents", "removed", deleteAgent);
+const removeAllAgents = () => changeAll(agents.value, "agents", "removed", deleteAgent);
+const killAllAgents = () => changeAll(agents.value, "agents", "killed", (paw) => agentStore.killAgent($api, paw));
 </script>
 
 <template lang="pug">

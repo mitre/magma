@@ -14,7 +14,7 @@ const FIRST_PATIENCE = 10; // the same for a question without a marker, because 
 const isVisible = () => document.visibilityState !== "hidden";
 
 // Gives each request a time limit, twice what the one before has taken: the server can be slow, or the answer long.
-// Returns a function that gets the request, a function with the options for $api
+// Returns a function that gets the request, a function that takes the options for the request
 export function limitTime() {
   let patience = PATIENCE;
   return async (request) => {
