@@ -5,7 +5,7 @@ import { findVariables } from "./profileSteps";
  */
 
 // Requirements of an ability that no value of a step can meet: the agent, or its computer, has to find the value
-const FOUND_ONLY = ["paw_provenance", "reachable"];
+const FOUND_ONLY = ["paw_provenance", "reachable", "reported_by_agent"];
 
 export function findTraits(ability) {
   return [...new Set(Object.values(findVariables(ability)).flat())];
