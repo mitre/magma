@@ -1,6 +1,7 @@
 import { flushPromises, mount } from "@vue/test-utils";
 import { createTestingPinia } from "@pinia/testing";
 import * as echarts from "echarts";
+import { getActivePinia } from "pinia";
 import { h } from "vue";
 import { vi } from "vitest";
 
@@ -76,7 +77,8 @@ const send = (method) => async (url, body) => {
   return { status: 200, data: { ...body } };
 };
 const findOperation = (url) => server.operations.find(({ id }) => url === `/api/v2/operations/${id}`);
-async function open(view, before = () => {}, isLive = true) {
+// The stores outlive a page: somebody who goes from page to page has the same `pinia`
+async function open(view, before = () => {}, isLive = true, pinia = createTestingPinia({ createSpy: vi.fn, stubActions: false })) {
   changes = isLive ? makeChanges() : undefined;
   const $api = {
     get: async (url) => {
@@ -86,7 +88,6 @@ async function open(view, before = () => {}, isLive = true) {
     },
     ...Object.fromEntries(["post", "put", "patch", "delete"].map((method) => [method, send(method)])),
   };
-  const pinia = createTestingPinia({ createSpy: vi.fn, stubActions: false });
   before();
   wrapper = mount({ render: () => h("div", h(view)) }, {
     attachTo: document.body,
@@ -415,6 +416,26 @@ test.each(servers)("an operation that somebody else has deleted stays on the pag
   const { operations, selectedOperationID } = useOperationStore();
   wrapper.unmount();
   await open(OperationsView, () => Object.assign(useOperationStore(), { operations, selectedOperationID }), isLive);
+  expect(useOperationStore().selectedOperationID).toBe("");
+  expect(document.body.querySelector("#link-table")).toBeNull();
+});
+
+// Leaving the page takes away only what is known to be deleted by then
+test.each(servers)("an operation that somebody else deletes while the person is on another page is gone on the way back, %s", async (where, isLive) => {
+  await open(OperationsView, () => { useOperationStore().selectedOperationID = operationAnswer.id; }, isLive);
+  const pinia = getActivePinia();
+  const goTo = async (view) => {
+    wrapper.unmount();
+    await open(view, undefined, isLive, pinia);
+  };
+  await goTo(AgentsView);
+  await goTo(OperationsView);
+  // Without a change by somebody else it is still the chosen one
+  expect(useOperationStore().selectedOperationID).toBe(operationAnswer.id);
+  expect(document.body.querySelector("#link-table")).not.toBeNull();
+  await goTo(AgentsView);
+  server.operations = [];
+  await goTo(OperationsView);
   expect(useOperationStore().selectedOperationID).toBe("");
   expect(document.body.querySelector("#link-table")).toBeNull();
 });
