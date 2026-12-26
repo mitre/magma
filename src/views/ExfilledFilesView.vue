@@ -13,7 +13,7 @@ const exfilStore = useExfilledStore();
 const operationStore = useOperationStore();
 const { mainConfig } = storeToRefs(coreStore);
 const { operations } = storeToRefs(operationStore);
-const { files, exfilDir, allFiles } = storeToRefs(exfilStore);
+const { files, exfilDir, allFiles, isLoaded } = storeToRefs(exfilStore);
 const selectedOperationId = ref("");
 // The paths of the files with a tick, also of one that is gone from the list
 const selectedFiles = ref([]);
@@ -61,8 +61,8 @@ function downloadSelectedFiles() {
     span If an operation has exfilled files, you can view and download the files here
 hr
 
-p(v-if="!allFiles.length") The exfill directory ({{ exfilDir }}) is empty.
-.buttons(v-else)
+p(v-if="isLoaded && !allFiles.length") The exfill directory ({{ exfilDir }}) is empty.
+.buttons(v-else-if="allFiles.length")
   button.button.is-primary.is-small(@click="toggleAllFiles()")
     span(v-text="chosenFiles.length < allFiles.length ? 'Select' : 'Unselect'")
     | &nbsp;All Files

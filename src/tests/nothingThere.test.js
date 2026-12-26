@@ -90,5 +90,5 @@ test.each(Object.keys(views))("%s does not say too early that there is nothing",
 
 test("the words were found", () => {
   // As many as today. Lower it only with a reason.
-  expect(count).toBeGreaterThanOrEqual(9);
+  expect(count).toBeGreaterThanOrEqual(12);
 });
