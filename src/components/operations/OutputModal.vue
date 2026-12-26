@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, watch, onMounted } from "vue";
+import { ref } from "vue";
 import { storeToRefs } from "pinia";
 
 import { useLinkOutput } from "@/utils/linkOutput";
@@ -15,31 +15,10 @@ const props = defineProps({
   link: Object,
 });
 
-const facts = computed(() => props.link.facts);
-
-const { stdout, stderr, emptyText, getLinkOutput, retryIfFailed } =
-  useLinkOutput(() => props.link);
-
-// Watch the id: while an operation runs, each list refresh replaces the link
-// object, and reopening the same link should keep the output already loaded.
-watch(
-  () => props.link.id,
-  () => getLinkOutput()
+const { facts, stdout, stderr, emptyText } = useLinkOutput(
+  () => props.link,
+  () => modals.value.operations.showOutput
 );
-
-// Opening the same link again after a failed load tries again. "post" runs this
-// after the link has changed, so opening another link only asks for that one.
-watch(
-  () => modals.value.operations.showOutput,
-  (isOpen) => {
-    if (isOpen) retryIfFailed();
-  },
-  { flush: "post" }
-);
-
-onMounted(() => {
-  getLinkOutput();
-});
 </script>
 
 <template lang="pug">

@@ -82,13 +82,16 @@ function writeValues(values, executorFacts) {
   return facts;
 }
 
-export function readSteps(atomicOrdering, abilities) {
-  return (atomicOrdering ?? []).map((step) => {
+// A step that is the same in `knownRows`, at the same place, stays the same row on the screen
+export function readSteps(atomicOrdering, abilities, knownRows = []) {
+  return (atomicOrdering ?? []).map((step, index) => {
+    const known = knownRows[index];
+    const isSame = known?.source !== undefined && JSON.stringify(known.source) === JSON.stringify(step);
     const ability_id = isObject(step) ? step.ability_id : step;
     const metadata = isObject(step?.metadata) ? step.metadata : {};
     const ability = abilities.find((known) => known.ability_id === ability_id);
     return {
-      row_id: newId(),
+      row_id: isSame ? known.row_id : newId(),
       ability_id,
       ability,
       known: Boolean(ability),

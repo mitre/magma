@@ -17,7 +17,9 @@ function controlledApi() {
     get: vi.fn(
       (url) =>
         new Promise((resolve, reject) => {
-          const id = url.match(/links\/([^/]+)\/result/)[1];
+          const [, id, part] = url.match(/links\/([^/]+)(\/result)?/);
+          // The facts of the link are asked for apart
+          if (!part) return resolve({ data: link(id) });
           pending[id] = {
             reply: (stdout) => resolve({ data: { result: encode(stdout) } }),
             fail: () => reject(new Error("network error")),
@@ -161,7 +163,7 @@ function mountPage(api) {
 }
 
 const requestedLinks = (api) =>
-  api.get.mock.calls.map(([url]) => url.match(/links\/([^/]+)\/result/)[1]);
+  api.get.mock.calls.flatMap(([url]) => url.match(/links\/([^/]+)\/result/)?.[1] ?? []);
 
 test("opening the same link again after a failed load asks again", async () => {
   const { api, pending } = controlledApi();
@@ -218,11 +220,12 @@ test("the popup says when output could not be loaded, and asks again when it ope
     "Could not be loaded",
   ]);
 
-  wrapper.vm.retryIfFailed();
+  await wrapper.setProps({ isShown: true });
   pending.whoami.reply("zain");
   await flushPromises();
   expect(shownOutput(wrapper)).toBe("zain");
 
-  wrapper.vm.retryIfFailed();
+  await wrapper.setProps({ isShown: false });
+  await wrapper.setProps({ isShown: true });
   expect(requestedLinks(api)).toEqual(["whoami", "whoami"]);
 });

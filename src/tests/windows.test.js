@@ -2,7 +2,7 @@ import axe from "axe-core";
 import { flushPromises } from "@vue/test-utils";
 import { vi } from "vitest";
 
-import { explore, fileOf, prepare, views } from "./explore";
+import { explore, fileOf, isChange, prepare, views } from "./explore";
 
 // A person without a mouse, or who cannot see the page, can use every window and every button. The test finds the pages, their
 // windows and everything that takes a click itself.
@@ -17,7 +17,7 @@ const nameOf = (file) => {
   return parts.filter((part) => part.endsWith(`/${name}.vue`)).length > 1 ? `${folder}/${name}` : name;
 };
 const partOf = (element, file) => nameOf(fileOf(element) ?? file);
-const refuse = (method) => (method === "GET" ? undefined : new Error("refused"));
+const refuse = (method, url) => (isChange(method, url) ? new Error("refused") : undefined);
 const findWindows = () => [...document.body.querySelectorAll(".modal.is-active")];
 async function pressEscape() {
   document.activeElement.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));

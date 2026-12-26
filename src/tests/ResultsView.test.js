@@ -61,10 +61,13 @@ const marks = () => wrapper.findAll("fieldset");
 const box = (index, state) => marks()[index].find(`input[value=${state}]`);
 // "D" and "N" for a tick at Detected and at Not Detected, "-" for none, for each command
 const ticks = () => marks().map((pair) => ["D", "N"].filter((_, index) => pair.findAll("input")[index].element.checked).join("") || "-").join(" ");
-const poll = async () => {
-  await wrapper.setProps({ operation: JSON.parse(JSON.stringify(wrapper.props("operation"))) });
+// A change of the operation, for example a new step. The page waits a few seconds before it asks for the results again.
+async function follow(operation) {
+  await wrapper.setProps({ operation });
+  await vi.advanceTimersByTimeAsync(5000);
   await flushPromises();
-};
+}
+const poll = () => follow(JSON.parse(JSON.stringify(wrapper.props("operation"))));
 async function openAll() {
   for (const button of wrapper.findAll("button.details")) await button.trigger("click");
 }
@@ -73,8 +76,14 @@ const said = () => wrapper.find("[role=status]").text();
 const details = () => wrapper.findAll("dl").map((entry) => Object.fromEntries(entry.findAll("dt").map((term) => [term.text(), term.element.nextElementSibling.textContent.replace(/\s+/g, " ").trim()])));
 const buttonNamed = (name) => wrapper.findAll("button").find((button) => (button.attributes("aria-label") ?? button.text()).startsWith(name));
 
-beforeEach(() => vi.clearAllMocks());
-afterEach(() => wrapper.unmount());
+beforeEach(() => {
+  vi.clearAllMocks();
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"], shouldAdvanceTime: true });
+});
+afterEach(() => {
+  wrapper.unmount();
+  vi.useRealTimers();
+});
 
 describe("a server without the new fields", () => {
   beforeEach(() => show());
@@ -189,16 +198,19 @@ describe("a server that records steps and marks", () => {
 
   test("an answer that was asked for earlier and comes later is not shown", async () => {
     const answers = [];
-    $api.get.mockImplementation(() => new Promise((resolve) => answers.push(resolve)));
+    $api.get.mockImplementation((url) => (url.endsWith("/steps") ? new Promise((resolve) => answers.push(resolve)) : getAnswer(url)));
     await poll();
-    await poll();
-    const changed = structuredClone(stepsAnswer);
+    // After a tick the page asks at once
+    await box(2, "detected").setValue(true);
+    await flushPromises();
+    expect(answers).toHaveLength(2);
+    const changed = structuredClone(server.steps);
     changed.steps[0].runs[0].detection.state = "not_detected";
     answers[1]({ data: changed });
     await flushPromises();
     answers[0]({ data: stepsAnswer });
     await flushPromises();
-    expect(ticks()).toBe("N N -");
+    expect(ticks()).toBe("N N D");
   });
 
   test("the mark that somebody else set later wins", async () => {
@@ -617,8 +629,7 @@ describe("the lines of the steps", () => {
     const steps = structuredClone(stepsAnswer);
     steps.steps[0].runs[0].found = [1, 2, 3, 4, 5].map((digit) => ({ name: "a", value: `${digit}`.repeat(1000) }));
     server.steps = steps;
-    await wrapper.setProps({ operation });
-    await flushPromises();
+    await follow(operation);
     expect(wrapper.find(".step").text().length).toBeLessThan(1500);
     expect(wrapper.find(".found").text()).toMatch(/… and 2 more$/);
     await openAll();

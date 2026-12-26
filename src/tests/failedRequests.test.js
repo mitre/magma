@@ -2,7 +2,7 @@ import { flushPromises } from "@vue/test-utils";
 import { vi } from "vitest";
 
 import { useCoreDisplayStore } from "../stores/coreDisplayStore";
-import { explore, fileOf, prepare, views } from "./explore";
+import { explore, fileOf, isChange, prepare, views } from "./explore";
 
 // A person has to see when the server could not do something, and why. Otherwise a page says "done" after a refused change,
 // or "there is none" for a list that it could not read. The test finds the pages, their buttons and their requests itself.
@@ -68,14 +68,13 @@ const claimedChanges = {
 const silentLists = {
   AbilitiesView: ["GET abilities"],
   AdversariesView: ["GET abilities", "GET adversaries", "GET objectives"],
-  AgentsView: ["GET agents"],
   App: ["GET config/*", "GET health", "GET plugins"],
   ContactsView: ["GET contactlist", "GET contacts"],
   ExfilledFilesView: ["GET config/*", "GET operations", "POST api/*"],
   FactSourcesView: ["GET sources"],
   HomeView: ["GET abilities", "GET adversaries", "GET agents", "GET config/*", "GET operations"],
   ObfuscatorsView: ["GET obfuscators"],
-  OperationsView: ["GET agents", "GET obfuscators", "GET operations"],
+  OperationsView: ["GET agents", "GET obfuscators"],
   PayloadsView: ["GET payloads"],
   PlannersView: ["GET planners"],
   PluginView: ["GET plugin/*/gui"],
@@ -90,8 +89,8 @@ const silentWindows = {
   App: ["GET plugins"],
   OperationsView: [
     "GET abilities", "GET adversaries", "GET agents", "GET obfuscators", "GET objectives", "GET operations",
-    // The graph, which reads its data again after each change of the operation. It only says that this did not work.
-    "GET operations/*",
+    // The scores of the facts in the output window. It shows those that the page has, and asks again by itself.
+    "GET operations/*/links/*",
     "GET operations/*/links/*/result", "GET operations/*/steps", "GET planners", "GET sources",
   ],
   SchedulesView: ["GET adversaries", "GET agents", "GET obfuscators", "GET objectives", "GET planners", "GET sources"],
@@ -106,7 +105,10 @@ test.each(Object.keys(views))("%s says why a change was refused", async (file) =
     if (method === "GET") return undefined;
     const { reason, error } = makeError();
     sent.add(`${method} ${url}`);
-    refused.push({ request: nameRequest(method, url), reason });
+    const request = nameRequest(method, url);
+    // A page repeats its question for changes by itself, and shows why the last one failed
+    if (!isChange(method, url)) refused = refused.filter((other) => other.request !== request);
+    refused.push({ request, reason });
     return error;
   };
   const look = (element) => {

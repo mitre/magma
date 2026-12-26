@@ -128,6 +128,14 @@ describe("reading and writing the steps of a profile", () => {
     expect(row.row_id).not.toBe(unknown.row_id);
   });
 
+  test("a step that is the same as before stays the same row, so that the table keeps its place", () => {
+    const steps = ["who-am-i", step("list-folder", { linux: facts({ "dir.path": "/etc" }) }, { step_id: "a" }), "gone"];
+    const before = readSteps(steps, abilities);
+    const changed = [steps[0], step("list-folder", { linux: facts({ "dir.path": "/tmp" }) }, { step_id: "a" }), steps[2], "who-am-i"];
+    const isSame = readSteps(changed, abilities, before).map(({ row_id }, index) => row_id === before[index]?.row_id);
+    expect(isSame).toEqual([true, false, true, false]);
+  });
+
   test("an object without a step id gets one and keeps the rest", () => {
     const values = { linux: facts({ "dir.path": "/etc" }) };
     const rows = readSteps([step("list-folder", values), { ability_id: "who-am-i" }], abilities);

@@ -1,7 +1,7 @@
 import { flushPromises } from "@vue/test-utils";
 import { vi } from "vitest";
 
-import { explore, prepare, views } from "./explore";
+import { explore, isChange, prepare, views } from "./explore";
 
 // Somebody who chooses one object and then another one sees the last one, also when the answers for the first one come later.
 // The test finds the pages, their lists and the requests itself. It compares each page with one that got all answers in order.
@@ -35,8 +35,8 @@ const readPage = () => document.body.textContent.replace(/\s+/g, " ");
 async function visit(view, listIndex, buttonIndex, isLate) {
   let held = null;
   let result = null;
-  const refuse = (method) => {
-    if (method !== "GET") return new Error("refused");
+  const refuse = (method, url) => {
+    if (isChange(method, url)) return new Error("refused");
     return held ? new Promise((resolve) => { held.push(resolve); }) : undefined;
   };
   await explore(view, async () => {

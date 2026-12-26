@@ -5,6 +5,7 @@ import { getActivePinia } from "pinia";
 import { vi } from "vitest";
 import { routeLocationKey, routerKey } from "vue-router";
 
+import { makeChanges } from "./changesServer";
 import operationAnswer from "./fixtures/operationAnswer.json";
 import recorded from "./fixtures/objectivesRecorded.json";
 import { useAdversaryStore } from "@/stores/adversaryStore";
@@ -28,16 +29,18 @@ const answers = {
   "/api/v2/planners": [{ id: "atomic", name: "atomic" }],
 };
 const inWords = "At least 3 user names (host.user.name)";
-let $api, router, wrapper;
+let $api, router, wrapper, changes;
 
 async function open(component, more = {}, props = {}) {
   const all = { ...answers, ...more };
+  changes = makeChanges();
   $api = {
     get: vi.fn(async (url) => {
       if (url.endsWith("/no-such-objective")) throw { response: { status: server.missing[0], data: server.missing[1] } };
       return { data: structuredClone(all[url] ?? []) };
     }),
     patch: vi.fn(async (url, data) => ({ status: 200, data })),
+    post: (url, ...question) => changes.answer(...question),
   };
   router = { push: vi.fn(), replace: vi.fn() };
   mountView(component, props, createTestingPinia({ createSpy: vi.fn, stubActions: false }));
@@ -141,26 +144,23 @@ describe("whoever starts a profile sees its objective", () => {
 describe("the operation page", () => {
   const { goals_running, goals_reached, just_created } = server.operations;
   const strip = () => wrapper.find(".objective.is-strip");
-  const list = (operation) => ({ "/api/v2/operations": [{ ...operationAnswer, ...operation }] });
-  const one = (operation) => ({ [`/api/v2/operations/${operation.id}`]: { ...operationAnswer, ...operation } });
-
-  async function choose(first, next = first) {
-    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
-    await open(OperationsView, { ...list(first), ...one(next) });
+  async function choose(operation) {
+    const shown = { ...operationAnswer, ...operation };
+    await open(OperationsView, { "/api/v2/operations": [shown], [`/api/v2/operations/${operation.id}`]: shown });
     const choice = wrapper.find("select");
-    await choice.setValue(first.id);
+    await choice.setValue(operation.id);
     await flushPromises();
   }
 
-  test("shows the objective above commands and results, and follows it every 3 seconds", async () => {
-    await choose(goals_running, goals_reached);
+  test("shows the objective above commands and results, and follows it", async () => {
+    await choose(goals_running);
     expect(strip().text()).toContain("2 of 3");
     expect(strip().element.compareDocumentPosition(wrapper.find("#link-table").element)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
     await button("Results").trigger("click");
     expect(strip().text()).toContain("2 of 3");
     // Once on the page
     expect(wrapper.text().split(goals_running.objective.name)).toHaveLength(2);
-    vi.advanceTimersByTime(3000);
+    changes.tell({ ...operationAnswer, ...goals_reached, id: goals_running.id });
     await flushPromises();
     expect(strip().text()).not.toContain("2 of 3");
     expect(strip().find("[role=status]").text()).toBe("Goal reached: at least 3 user names. All goals reached, no more steps start.");

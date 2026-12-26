@@ -6,6 +6,7 @@ import { vi } from "vitest";
 import App from "../App.vue";
 import operationAnswer from "./fixtures/operationAnswer.json";
 import stepsAnswer from "./fixtures/stepsAnswer.json";
+import { CHANGES, tellEverything } from "./changesServer";
 
 // For tests about everything that a person can see. Opens a view with a server that has some of everything, clicks on
 // everything and chooses every option of every list. It finds the views, the buttons and the lists itself.
@@ -52,12 +53,13 @@ function makeAnswers(order) {
   const source = { id: "s-1", name: "Facts", facts: [{ trait: "demo.zone", value: "UTC", name: "demo.zone" }], rules: [], relationships: [] };
   return [
     [/\/v2\/agents$/, agents],
+    [/\/v2\/agents\/[^/]+$/, agents[0]],
     [/\/config\/agents$/, { deployments: [ability.ability_id], bootstrap_abilities: [] }],
     [/\/config\/main$/, { plugins: ["demo"], reports_dir: "/tmp" }],
     [/\/deploy_commands\//, { abilities: SYSTEMS.map((platform) => ({ ...deployed, platform })), app_config: {} }],
     [/\/abilities$/, [ability]],
     [/\/adversaries$/, [adversary]],
-    [/\/operations\/summary$/, [{ id: operation.id, hosts, agents }]],
+    [/\/operations\/[^/]+\/hosts$/, { hosts, agents: Object.fromEntries(agents.map((agent) => [agent.paw, agent])) }],
     [/\/operations\/[^/]+\/steps$/, { ...stepsAnswer, steps: [{ ...stepsAnswer.steps[0], not_run: notRun }] }],
     [/\/operations\/[^/]+$/, operation],
     [/\/operations$/, [operation]],
@@ -152,9 +154,9 @@ const kindOf = (element) =>
 // `answer` can change what the server sends for a path, and gets the address too. Each error of a page goes to `onError`.
 // `later` does the same, but only after a click has shown new parts and their fields are filled: the page reads everything
 // again, and each button of these parts is pressed. Then the server sends the first data again. In the end this happens
-// once more with all buttons of the page. `onReadAgain` counts how often.
+// once more with all buttons of the page. `onReadAgain` counts how often, and `beforeReadAgain` can note what is there before.
 // `refuse` gets each request, for example "POST" and "/api/v2/agents", and returns the error that the page gets, if any. It can
-// also return an answer of its own, such as { data: ... }.
+// also return an answer of its own, such as { data: ... }. isChange() tells whether the request changes something.
 // `isFilledIn` writes something into every field, ticks every box, chooses something in every list and every file before each
 // action, and presses the buttons beside a new field at once. A page then sends what it does not send without a name, for example.
 // `leavesBoxes` leaves the boxes with a tick as they are, also with `isFilledIn`.
@@ -162,28 +164,69 @@ const kindOf = (element) =>
 // function that clicks once more, if a person could, and the element.
 // `state` is what the stores hold already, for example from the last visit.
 // `isOnlyOpened` stops before the first click. `isFromTheEnd` begins with the last button, so that "Add" comes before "Back".
-const refuseChanges = (method) => (method === "GET" ? undefined : new Error("refused"));
+export const isChange = (method, url) => method !== "GET" && url !== CHANGES;
+const refuseChanges = (method, url) => (isChange(method, url) ? new Error("refused") : undefined);
 export async function explore(view, look, order = SYSTEMS, options = {}) {
-  const { answer = (path, data) => data, onError = () => {}, later, onReadAgain = () => {}, refuse = refuseChanges, isOnlyOpened = false, isFromTheEnd = false, isFilledIn = false, leavesBoxes = false, onAction, state } = options;
+  const { answer = (path, data) => data, onError = () => {}, later, beforeReadAgain = () => {}, onReadAgain = () => {}, refuse = refuseChanges, isOnlyOpened = false, isFromTheEnd = false, isFilledIn = false, leavesBoxes = false, onAction, state } = options;
   let isLater = false;
-  // What the page does every few seconds, without waiting for it
+  // What the page does every few seconds, or after a few seconds, without waiting for it
   const repeated = new Map();
   if (later) {
-    vi.stubGlobal("setInterval", (action) => { repeated.set(repeated.size + 1, action); return repeated.size; });
-    vi.stubGlobal("clearInterval", (id) => repeated.set(id, () => {}));
+    const { setTimeout: start, clearTimeout: end } = globalThis;
+    let last = 0;
+    const repeat = (action) => { repeated.set(last += 1, action); return last; };
+    vi.stubGlobal("setInterval", repeat);
+    vi.stubGlobal("clearInterval", (id) => repeated.delete(id));
+    vi.stubGlobal("setTimeout", (action, time, ...given) => {
+      if (!(time > 2000)) return start(action, time, ...given);
+      const id = repeat(() => { repeated.delete(id); return action(); });
+      return id;
+    });
+    vi.stubGlobal("clearTimeout", (id) => (repeated.delete(id) ? undefined : end(id)));
   }
+  // The questions for changes that wait for an answer
+  const waiting = new Set();
+  // What the page can hear of is in the lists of the server
+  function tellChanges({ operation: opened }) {
+    const [operations, agents] = ["/api/v2/operations", "/api/v2/agents"].map((url) => {
+      const [path, data] = answers.find(([path]) => path.test(url));
+      return [(isLater ? later : answer)(path.source, structuredClone(data), url)].flat().filter(Boolean);
+    });
+    return tellEverything({ operations, agents }, opened);
+  }
+  let isDeleted = false;
+  const answerChanges = (question, signal) => new Promise((resolve, reject) => {
+    if (!question.since || isDeleted) {
+      isDeleted = false;
+      return resolve({ data: { cursor: "first", reset: true } });
+    }
+    // As if the server had started again: then the page loads everything
+    const tell = (isReset) => { waiting.delete(tell); resolve({ data: isReset ? { cursor: "first", reset: true } : tellChanges(question) }); };
+    waiting.add(tell);
+    return signal.addEventListener("abort", () => { waiting.delete(tell); reject(new Error("canceled")); });
+  });
   const answers = makeAnswers(order);
-  const ask = async (method, url, body) => {
+  const ask = async (method, url, body, options) => {
     const error = await refuse(method, url, body);
     if (error?.data) return error;
     if (error) throw error;
+    if (options?.signal?.aborted) throw new Error("canceled");
+    if (url === CHANGES) return answerChanges(body, options.signal);
     const [path, data] = answers.find(([path]) => path.test(url)) ?? [/./, []];
-    // The server answers a change with the whole object
-    if (method !== "GET") return { status: 200, data: { ...body, ...structuredClone(Array.isArray(data) ? data[0] : data), id: "new" } };
+    if (method !== "GET") {
+      // The server answers a change with the whole object
+      const changed = { ...body, ...structuredClone(Array.isArray(data) ? data[0] : data), id: "new" };
+      // It keeps a new operation, because the page asks what there is. A deleted one comes back with the next question for changes,
+      // so that the rest of the page can be tried.
+      const operations = answers.find(([path]) => path.test("/api/v2/operations"))[1];
+      if (data === operations && !data.some(({ id }) => id === "new")) data.push(structuredClone(changed));
+      isDeleted ||= method === "DELETE" && data === answers.find(([path]) => path.test("/operations/deleted"))[1];
+      return { status: 200, data: changed };
+    }
     return { data: (isLater ? later : answer)(path.source, structuredClone(data), url) };
   };
   // The server refuses every change, so that nothing disappears on the way
-  const $api = Object.fromEntries(["get", "post", "put", "patch", "delete"].map((name) => [name, (url, body) => ask(name.toUpperCase(), url, body)]));
+  const $api = Object.fromEntries(["get", "post", "put", "patch", "delete"].map((name) => [name, (url, body, options) => ask(name.toUpperCase(), url, body, options)]));
   const shown = new Set();
   const wrapper = mount({ render: () => h("div", h(view, { pluginName: "demo" })) }, {
     attachTo: document.body,
@@ -259,10 +302,14 @@ export async function explore(view, look, order = SYSTEMS, options = {}) {
   }
   async function readAgain(value) {
     isLater = value;
-    for (const action of repeated.values()) await action();
-    // Somebody comes back from another window
-    window.dispatchEvent(new Event("focus"));
-    await flushPromises();
+    for (const isReset of [false, true]) {
+      for (const tell of [...waiting]) tell(isReset);
+      await flushPromises();
+      for (const action of [...repeated.values()]) await action();
+      // Somebody comes back from another window
+      window.dispatchEvent(new Event("focus"));
+      await flushPromises();
+    }
   }
   async function tryLater(isNewPart) {
     // Vue ignores an event on its way up that is not newer than the part
@@ -272,6 +319,7 @@ export async function explore(view, look, order = SYSTEMS, options = {}) {
       field.dispatchEvent(new Event("input", { bubbles: true }));
     }
     await flushPromises();
+    beforeReadAgain();
     await readAgain(true);
     onReadAgain();
     for (const button of document.body.querySelectorAll("button")) {

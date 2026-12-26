@@ -40,6 +40,7 @@ import {
 import { getLinkStatus, nameOperationState } from "@/utils/operationUtil.js";
 import { describeError, isRefused, showError } from "@/utils/errorUtil";
 import { oneAtATime, readAll, useFreshLists } from "@/utils/freshLists";
+import { showNow, useLiveUpdates } from "@/utils/liveUpdates";
 import { useOnce } from "@/utils/saving";
 
 const $api = inject("$api");
@@ -51,13 +52,25 @@ const agentStore = useAgentStore();
 const coreStore = useCoreStore();
 const { modals } = storeToRefs(coreDisplayStore);
 
-let updateInterval;
+// Until the page has the operations for the first time
+let isArriving = true;
+const liveProblem = useLiveUpdates({
+  kind: "operations",
+  load: async (options) => {
+    await operationStore.loadOperations($api, options, isArriving);
+    isArriving = false;
+  },
+  loadOne: (id, options) => operationStore.loadOperation($api, id, options),
+  apply: (changes) => operationStore.applyChanges(changes),
+  getOpened: () => operationStore.selectedOperationID,
+});
+
 let showPotentialLinkModal = ref(false);
 const potentialLinkError = ref("");
 const isAddingPotentialLinks = ref(false);
 let selectedOutputLink = ref(null);
-// The hover popup of each link with output, by link id.
-const outputPopups = {};
+// The step whose output is shown beside the table while the mouse is there
+const hoveredLinkID = ref("");
 let showResults = ref(false);
 
 // START SORTING AND FILTERING
@@ -185,16 +198,23 @@ const getSortIconColor = (property, direction) => {
 };
 //END SORTING AND FILTERING
 
-const readAgain = useFreshLists(async (isOpening) => {
-  await readAll(operationStore.getOperations($api, isOpening), coreStore.getObfuscators($api), agentStore.getAgents($api));
-  if (isOpening) selectOperation();
-});
+useFreshLists(() => readAll(coreStore.getObfuscators($api), agentStore.getAgents($api)));
 const readObfuscators = oneAtATime(() => coreStore.getObfuscators($api));
 
 onBeforeUnmount(() => {
   // Links that are still on their way tell their result outside the window
   addedLinks = [];
-  if (updateInterval) clearInterval(updateInterval);
+  operationStore.dropDeleted();
+});
+
+watch(() => operationStore.selectedOperationID, (id) => {
+  const wasDeleted = operationStore.deletedID !== "";
+  operationStore.dropDeleted();
+  selectOperation();
+  if (id && !wasDeleted) return;
+  // The operation is gone, and the windows about it with it
+  Object.assign(modals.value.operations, { showDelete: false, showDetails: false, showDownload: false, showAddManualCommand: false });
+  showPotentialLinkModal.value = false;
 });
 
 const resetFilter = () => {
@@ -210,20 +230,12 @@ const resetFilter = () => {
 };
 
 function selectOperation() {
-  if (updateInterval) clearInterval(updateInterval);
   if (operationStore.selectedOperationID === "") return;
   if (tableFilter.operationID !== operationStore.selectedOperationID) resetFilter();
   tableFilter.operationID = operationStore.selectedOperationID;
-  updateInterval = setInterval(async () => {
-    if (operationStore.selectedOperationID !== "" &&
-        operationStore.operations[operationStore.selectedOperationID].state !== "finished")
-    {
-      await operationStore.getOperation($api, operationStore.selectedOperationID);
-    } else {
-      clearInterval(updateInterval);
-    }
-  }, "3000");
 }
+// The one from the last visit
+selectOperation();
 
 // Another choice for the same field goes out at once: nobody waits to stop an operation
 const updateOperation = (field, value) => changeOnce("operation", "changed", () => operationStore.updateOperation($api, field, value), `${operationStore.selectedOperationID} ${field}`, value);
@@ -341,6 +353,10 @@ function handleViewOutput(link) {
   selectedOutputLink.value = link;
   modals.value.operations.showOutput = true;
 }
+// The window shows the step as it is now. When the operation is gone, it stays as it was.
+watch(() => operationStore.currentOperation?.chain, (chain) => {
+  selectedOutputLink.value = chain?.find(({ id }) => id === selectedOutputLink.value?.id) ?? selectedOutputLink.value;
+});
 </script>
 
 <template lang="pug">
@@ -351,9 +367,9 @@ function handleViewOutput(link) {
         .is-flex.is-justify-content-center
             .control.mr-2
                 .select
-                    select.has-text-centered(v-model="operationStore.selectedOperationID" @change="selectOperation()" @mouseenter="readAgain()" @focus="readAgain()")
+                    select.has-text-centered(v-model="operationStore.selectedOperationID" @mouseenter="showNow()" @focus="showNow()")
                         option(disabled selected value="") Select an operation 
-                        option(v-for="operation in operationStore.operations" :key="operation.id" :value="operation.id") {{ `${operation.name} - ${operation.chain.length} decisions | ${getHumanFriendlyTimeISO8601(operation.start)}` }}
+                        option(v-for="operation in operationStore.operations" :key="operation.id" :value="operation.id") {{ `${operation.name} - ${operation.links_total ?? operation.chain.length} decisions | ${getHumanFriendlyTimeISO8601(operation.start)}` }}
             button.button.is-primary.mr-2(@click="modals.operations.showCreate = true" type="button") 
                 span.icon
                     font-awesome-icon(icon="fas fa-plus") 
@@ -369,6 +385,11 @@ function handleViewOutput(link) {
                     font-awesome-icon(icon="fas fa-trash")
                 span Delete Operation
 hr.mt-2
+
+//- Always there, so that a screen reader reads out what comes into it
+div(role="status")
+    p.mb-3(v-if="operationStore.deletedID && operationStore.currentOperation") The operation "{{ operationStore.currentOperation.name }}" was deleted.
+    p.mb-3.has-text-warning(v-if="liveProblem") {{ liveProblem }}
 
 //- The server fills in the objective when the operation starts
 ObjectiveSummary.box.px-4.py-3.mb-3(v-if="operationStore.currentOperation?.objective || operationStore.currentOperation?.stopped_because" :operation="operationStore.currentOperation")
@@ -532,12 +553,12 @@ table.table.is-fullwidth.is-narrow.is-striped.mb-8#link-table(v-if="operationSto
                             CommandPopup(:link="link")
             td
                 //- button.button(v-if="link.output === 'True'" @click="handleViewOutput(link)") View Output
-                .dropdown.is-hoverable(v-if="link.output === 'True'" @mouseenter="outputPopups[link.id]?.retryIfFailed()")
+                .dropdown.is-hoverable(v-if="link.output === 'True'" @mouseenter="hoveredLinkID = link.id" @mouseleave="hoveredLinkID = ''")
                     .dropdown-trigger
                         button.button(aria-haspopup="true" aria-controls="dropdown-menu" @click="handleViewOutput(link)") View Output
                     .dropdown-menu.command-popup(role="menu")
                         .dropdown-content
-                            OutputPopup(:link="link" :ref="(popup) => (outputPopups[link.id] = popup)")
+                            OutputPopup(:link="link" :isShown="hoveredLinkID === link.id")
                 span(v-else) No output
             td(v-if="operationStore.currentOperation.state === 'running'")
                 a.icon(@click="once(() => rerunLink(link), link.id)" v-tooltip="'Re-run Link'")

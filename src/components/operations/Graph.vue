@@ -5,6 +5,7 @@ import { getLinkStatus } from "@/utils/operationUtil.js";
 import { toast } from "bulma-toast";
 import { getAgentTooltipText } from "@/utils/agentUtil.js";
 import { getSystemName } from "@/utils/abilityUtil";
+import { usePacedLoad } from "@/utils/liveUpdates";
 
 import * as vNG from "v-network-graph";
 import configData from "@/utils/graphConfig";
@@ -50,26 +51,18 @@ const targetNodePos = computed(() => {
   return nodePos || { x: 0, y: 0 };
 });
 
-const buildGraph = async () => {
-  if (
-    Object.keys(operationStore.operations).length > 0 &&
-    operationStore.currentOperation
-  ) {
+// Resolves to false when the server did not give the data
+const buildGraph = async (options) => {
+  const operationID = operationStore.currentOperation?.id;
+  if (operationID) {
     const newNodes = {};
     const newEdges = {};
     const newPaths = {};
     // Get graph data
-    // TODO: Change to actual api endpoint
     try {
       // const graphData = graphDataUrl;
-      const operationsSummary = await $api.get("/api/v2/operations/summary");
-      const graphData = operationsSummary.data.find(
-        (operation) => operation.id === operationStore.currentOperation.id
-      );
-      if (!graphData) {
-        console.error("Could not find operation graph data");
-        return;
-      }
+      const { data: graphData } = await $api.get(`/api/v2/operations/${operationID}/hosts`, options);
+      if (operationID !== operationStore.currentOperation?.id) return;
       for (const hostKey in graphData.hosts) {
         const host = graphData.hosts[hostKey];
         newNodes[host.host] = {
@@ -95,10 +88,8 @@ const buildGraph = async () => {
         const agent = graphData.agents[agentKey];
         newNodes[agent.host].agents.push(agent);
       }
-      // graphData.agents.forEach((agent) => {
-      //   newNodes[agent.host].agents.push(agent);
-      // });
     } catch (error) {
+      if (operationID !== operationStore.currentOperation?.id) return;
       if (!hasError.value) {
         toast({
           message:
@@ -111,7 +102,7 @@ const buildGraph = async () => {
       }
       hasError.value = true;
       console.error(error);
-      return;
+      return false;
     }
     hasError.value = false;
     for (const node in nodes) {
@@ -124,7 +115,15 @@ const buildGraph = async () => {
     }
     // console.log(newEdges);
     Object.assign(edges, newEdges);
+    for (const path in paths) {
+      delete paths[path];
+    }
     Object.assign(paths, newPaths);
+    if (!nodes[targetNodeId.value]) targetNodeId.value = "";
+    if (!nodes[selectedNodeId.value]) {
+      selectedNodeId.value = undefined;
+      isSidebarOpen.value = false;
+    }
   }
 };
 
@@ -165,12 +164,19 @@ async function downloadGraphAsSvg() {
   window.URL.revokeObjectURL(url);
 }
 
-watch(
-  () => operationStore.currentOperation,
-  () => {
-    buildGraph();
-  }
-);
+// What the graph is made of. A change of anything else does not build it again.
+const graphParts = computed(() => {
+  const operation = operationStore.currentOperation;
+  if (!operation) return "";
+  return JSON.stringify([
+    operation.id,
+    // Agents find other hosts as facts
+    [...new Set(operation.chain.flatMap(({ paw, host, facts }) => [paw, ...facts.map(({ unique }) => unique)].map((name) => `${host} ${name}`)))],
+    operation.host_group.map(({ paw, host, platform, trusted, privilege, status, host_ip_addrs }) => [paw, host, platform, trusted, privilege, status, host_ip_addrs]),
+  ]);
+});
+const buildAgain = usePacedLoad(buildGraph);
+watch(graphParts, () => operationStore.currentOperation && buildAgain(operationStore.currentOperation.id), { immediate: true });
 
 watch(
   () => [targetNodePos.value, tooltipOpacity.value],
@@ -213,6 +219,13 @@ const scrollToLink = (link) => {
   linkElement.scrollIntoView({ behavior: "smooth", block: "center" });
   emit("scroll", linkElement);
 };
+
+// The graph does not follow each change of an agent
+function openAgent({ paw, ...agent }) {
+  const now = operationStore.currentOperation.host_group.find((other) => other.paw === paw);
+  agentStore.selectedAgent = { paw, ...agent, ...now };
+  modals.value.operations.showAgentDetails = true;
+}
 
 const eventHandlers = {
   "node:pointerover": ({ node }) => {
@@ -282,7 +295,7 @@ const eventHandlers = {
             td
               ul#agent-list
                 li(v-for="agent in nodes[selectedNodeId].agents" :key="agent.id")
-                  button.button.is-small(type="button" @click="modals.operations.showAgentDetails = true; agentStore.selectedAgent = agent" 
+                  button.button.is-small(type="button" @click="openAgent(agent)" 
                     :class="{'agent-button-trusted': agent.trusted, 'agent-button-untrusted': !agent.trusted}" v-tooltip="getAgentTooltipText(agent)") {{agent.paw}}
       span(v-if="isSidebarOpen && isGraphOpen" :style="{opacity: !isSidebarOpen ? 0 : 1}") Recent Actions
       table.table.sidebar-table(v-if="isSidebarOpen && isGraphOpen" :style="{opacity: !isSidebarOpen ? 0 : 1}")

@@ -2,7 +2,7 @@ import { flushPromises } from "@vue/test-utils";
 import { vi } from "vitest";
 import { parse } from "yaml";
 
-import { explore, prepare, views } from "./explore";
+import { explore, isChange, prepare, views } from "./explore";
 
 // What a page saves as a file can be read again, whatever words it holds: a command has commas, quotes and more than one line.
 // The test finds the pages, the buttons that save a file, and the files itself.
@@ -56,7 +56,7 @@ test.each(Object.keys(views))("%s saves files that can be read again", async (fi
     else if (this.href.startsWith("data:")) saved.push({ name: this.download, text: decodeURIComponent(this.href.replace(/^.*?,/, "")) });
   });
   const wrong = [];
-  const refuse = (method, url) => (method === "GET" || /report|event-logs/.test(url) ? undefined : new Error("refused"));
+  const refuse = (method, url) => (!isChange(method, url) || /report|event-logs/.test(url) ? undefined : new Error("refused"));
   // A window can offer several kinds of file
   let count = 0;
   const onAction = async (repeat, element) => {

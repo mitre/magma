@@ -15,8 +15,6 @@ beforeAll(() => {
   getComputedStyle(document.body);
 });
 
-const nameOf = (file) => file.match(/(\w+)\.vue$/)[1];
-
 // What a page has started and not ended
 let running;
 const started = new Set();
@@ -59,10 +57,6 @@ afterEach(() => {
 });
 const findRunning = () => [...running.timers].map(() => "a timer").concat(running.listeners.map(([, name]) => `a listener for ${name}`));
 
-// The page below is older than this test: it starts its timer when an answer comes, also after it was left. An entry
-// has to go when its page is repaired.
-const older = { OperationsView: ["a timer"] };
-
 const visited = {};
 test.each(Object.keys(views))("%s ends what it has started", async (file) => {
   await explore(views[file], () => {}, undefined, { isOnlyOpened: true });
@@ -92,10 +86,10 @@ test.each(Object.keys(views))("%s starts nothing when an answer comes after it w
     findRunning().forEach((name) => late.add(name));
     running.timers.forEach((id) => clearInterval(id));
   }
-  expect([...late]).toEqual(older[nameOf(file)] ?? []);
+  expect([...late]).toEqual([]);
 }, 300000);
 
 test("the timers and the listeners were found", () => {
   // As many as today. Lower it only with a reason.
-  expect([...started].sort()).toEqual(expect.arrayContaining(["every 3000 ms", "keydown", "resize"]));
+  expect([...started].sort()).toEqual(expect.arrayContaining(["keydown", "resize", "visibilitychange"]));
 });

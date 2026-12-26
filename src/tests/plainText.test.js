@@ -87,7 +87,7 @@ const answers = [
   [/^contacts\/./, () => mark([objects.contactReport])],
   [/^deploy_commands\/./, () => mark({ abilities: [objects.deployCommand], app_config: mainConfig })],
   [/^facts\/./, () => mark({ found: [objects.fact] })],
-  [/^operations\/summary$/, () => mark([{ ...objects.operation, agents: { agent }, hosts: { host, otherHost } }])],
+  [/^operations\/.+\/hosts$/, () => mark({ agents: { agent }, hosts: { host, otherHost } })],
   [/^operations\/.+\/steps$/, () => mark(stepsAnswer)],
   [/^operations\/.+\/result$/, () => ({ link: mark(chain[0]), result: btoa(JSON.stringify(mark(output))) })],
   [/^exfil_files$/, () => ({ [mark("agent-folder")]: { [mark("operation-folder")]: { [mark("file-name")]: mark("/folder/file-name") } } })],
@@ -106,7 +106,12 @@ function answer(url, { params = {} } = {}) {
 }
 
 const refusal = { response: { status: 400, data: {} } };
-async function change(url, body) {
+async function change(url, body, settings) {
+  // Nothing changes while the page is open
+  if (url === "/api/v2/changes") {
+    if (body.since) await new Promise((_, reject) => { settings.signal.addEventListener("abort", () => reject(new Error("canceled"))); });
+    return { data: { cursor: "first", reset: true } };
+  }
   if (server.refuses) {
     refusal.response.data.error = mark("The reason of the server.");
     throw refusal;

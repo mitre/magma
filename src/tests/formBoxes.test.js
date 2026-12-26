@@ -1,7 +1,7 @@
 import { flushPromises } from "@vue/test-utils";
 import { vi } from "vitest";
 
-import { explore, fileOf, prepare, views } from "./explore";
+import { explore, fileOf, isChange, prepare, views } from "./explore";
 
 // What a form shows is what it saves. The test finds the pages, their forms and their boxes itself: the boxes with a tick,
 // those of which one is chosen, and the fields and lists.
@@ -13,7 +13,7 @@ const partOf = (element, file) => nameOf(fileOf(element) ?? file);
 // What a click has sent, as the server gets it
 let sent = [];
 const refuse = (method, url, body) => {
-  if (method === "GET") return undefined;
+  if (!isChange(method, url)) return undefined;
   sent.push({ method, url, body: JSON.parse(JSON.stringify(body ?? {})) });
   return Object.assign(new Error("refused"), { response: { status: 400, data: { error: "refused" } } });
 };

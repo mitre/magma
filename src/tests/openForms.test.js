@@ -2,7 +2,7 @@ import { flushPromises } from "@vue/test-utils";
 import { getActivePinia } from "pinia";
 import { vi } from "vitest";
 
-import { explore, fileOf, prepare, views } from "./explore";
+import { explore, fileOf, isChange, prepare, views } from "./explore";
 
 // While a form is open, it belongs to the person who writes in it: "Cancel" drops what was written, and a page that reads its
 // data again leaves it alone. The test finds the pages, their forms and their fields itself.
@@ -42,7 +42,7 @@ const kept = new Set();
 test.each(Object.keys(views))("%s drops what was written into a form on Cancel", async (file) => {
   let sent = [];
   const refuse = (method, url) => {
-    if (method === "GET") return undefined;
+    if (!isChange(method, url)) return undefined;
     sent.push(`${method} ${url}`);
     return new Error("refused");
   };

@@ -6,6 +6,7 @@ import { useCoreStore } from "@/stores/coreStore";
 import { useOperationStore } from "@/stores/operationStore";
 import { describeFailure } from "@/utils/errorUtil";
 import { MARKS, describeConflict, findWaiting, holdBack, isOver, readOperation, readSteps } from "@/utils/operationResults";
+import { usePacedLoad } from "@/utils/liveUpdates";
 import { resultsToCsv } from "@/utils/resultsCsv";
 import { saveInTurn } from "@/utils/saving";
 import ResultCounts from "./ResultCounts.vue";
@@ -42,22 +43,27 @@ const waiting = computed(() => findWaiting(props.operation, results.value));
 // An operation that runs by itself asks for nothing
 const canWait = computed(() => !isOver(props.operation) && (waiting.value.length > 0 || !props.operation.autonomous));
 
-// The operation is replaced after each poll and after each change
-watch(() => props.operation, loadSteps, { immediate: true });
+// The report is worked out from all steps, so it is asked for only after a change. That an agent was heard again is none.
+const operationParts = computed(() => {
+  const { chain, host_group, ...others } = props.operation;
+  return JSON.stringify([others, host_group?.map(({ paw }) => paw)]);
+});
+const loadAgain = usePacedLoad(loadSteps);
+watch([() => props.operation.chain, operationParts], () => loadAgain(props.operation.id), { immediate: true });
 watch(() => props.operation.id, () => {
   message.value = "";
   hasFailed.value = false;
 });
 watch(results, nameSteps, { immediate: true });
 
-// Servers without this call answer 404. Then the view shows what the operation itself tells.
-async function loadSteps() {
+// Servers without this call answer 404. Then the view shows what the operation itself tells. Resolves to false after another error.
+async function loadSteps(options) {
   const { id } = props.operation;
   if (answer.value?.operation?.id !== id) answer.value = null;
   if (!canAskForSteps.value) return;
   const turn = (asked += 1);
   try {
-    const { data } = await $api.get(`/api/v2/operations/${encodeURIComponent(id)}/steps`);
+    const { data } = await $api.get(`/api/v2/operations/${encodeURIComponent(id)}/steps`, options);
     if (id !== props.operation.id || turn < shown) return;
     shown = turn;
     hasFailed.value = false;
@@ -69,6 +75,7 @@ async function loadSteps() {
     else {
       hasFailed.value = id === props.operation.id;
       console.error("Error getting the steps of the operation", error);
+      return false;
     }
   }
 }

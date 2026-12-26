@@ -1,22 +1,13 @@
 <script setup>
-import { computed, onMounted } from "vue";
-
 import { useLinkOutput } from "@/utils/linkOutput";
 
 const props = defineProps({
-    link: Object
+    link: Object,
+    // While the mouse is there
+    isShown: Boolean
 });
 
-const facts = computed(() => props.link.facts);
-
-const { stdout, stderr, emptyText, getLinkOutput, retryIfFailed } = useLinkOutput(() => props.link);
-
-onMounted(() => {
-    getLinkOutput();
-});
-
-// The table calls this each time the popup opens.
-defineExpose({ retryIfFailed });
+const { facts, stdout, stderr, emptyText } = useLinkOutput(() => props.link, () => props.isShown);
 </script>
 
 <template lang="pug">

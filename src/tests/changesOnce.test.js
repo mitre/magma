@@ -2,7 +2,7 @@ import { flushPromises } from "@vue/test-utils";
 import { createPinia, getActivePinia, setActivePinia } from "pinia";
 import { vi } from "vitest";
 
-import { addSecond, explore, fileOf, prepare, views } from "./explore";
+import { addSecond, explore, fileOf, isChange, prepare, views } from "./explore";
 
 // What a person asks for once has to happen once, and to the object that was chosen: a command that is sent twice runs twice.
 // The test finds the pages, their buttons and the requests itself.
@@ -45,7 +45,7 @@ test.each(Object.keys(views))("%s sends nothing twice after a double click", asy
   for (const [state, isFromTheEnd] of ["running", "paused", "finished"].flatMap((state) => [[state, false], [state, true]])) {
     const answer = (path, data) => JSON.parse(JSON.stringify(data), (key, value) => (key === "state" && value === "running" ? state : value));
     let waiting = [];
-    const refuse = (method, url, body) => (method === "GET" ? undefined : new Promise((resolve) => { waiting.push({ method, url, body: JSON.stringify(body), resolve }); }));
+    const refuse = (method, url, body) => (isChange(method, url) ? new Promise((resolve) => { waiting.push({ method, url, body: JSON.stringify(body), resolve }); }) : undefined);
     const onAction = async (repeat, element) => {
       if (waiting.length) {
         const first = [...waiting];
@@ -221,7 +221,7 @@ test.each(Object.keys(views))("%s tries again only what the server did not take"
   let taken = [];
   let count = 0;
   const refuse = (method, url, body) => {
-    if (method === "GET") return undefined;
+    if (!isChange(method, url)) return undefined;
     count += 1;
     if (count > 1) return makeRefusal();
     taken.push(JSON.stringify([method, url, body]));
@@ -254,7 +254,7 @@ test.each(Object.keys(views))("%s does not claim to know what happened when the 
   let asked = [];
   let before = new Set();
   const refuse = (method, url) => {
-    if (method === "GET") return undefined;
+    if (!isChange(method, url)) return undefined;
     if (method === "POST") asked.push(nameRequest(url));
     return Object.assign(new Error("Network Error"), { request: {} });
   };

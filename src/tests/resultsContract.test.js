@@ -38,8 +38,8 @@ function track(value, seen, path = "") {
   if (typeof value !== "object" || value === null) return value;
   const isList = Array.isArray(value);
   const note = (field) => {
-    // Vue and promises look for fields of their own
-    if (!isList && typeof field === "string" && !field.startsWith("__v_") && field !== "then") seen.add(`${path}.${field}`);
+    // Vue, promises and JSON look for fields of their own
+    if (!isList && typeof field === "string" && !field.startsWith("__v_") && !["then", "toJSON"].includes(field)) seen.add(`${path}.${field}`);
   };
   return new Proxy(value, {
     get(target, field, receiver) {

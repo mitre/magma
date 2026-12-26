@@ -90,7 +90,7 @@ export const useAdversaryStore = defineStore("adversaryStore", {
         throw error;
       }
     },
-    selectAdversary(adversary) {
+    selectAdversary(adversary, knownRows = []) {
       if (work.reopen(this, adversary.adversary_id)) {
         this.sentProfile = "";
         this.updateSelectedAdversaryAbilities();
@@ -99,7 +99,8 @@ export const useAdversaryStore = defineStore("adversaryStore", {
       this.selectedAdversary = JSON.parse(JSON.stringify(adversary));
       this.selectedAdversaryRows = readSteps(
         adversary.atomic_ordering,
-        abilityStore().abilities
+        abilityStore().abilities,
+        knownRows
       );
       this.savedText = JSON.stringify(this.editedProfile);
       this.sentProfile = JSON.stringify(adversary);
@@ -115,7 +116,7 @@ export const useAdversaryStore = defineStore("adversaryStore", {
       if (!adversary_id || this.hasUnsavedChanges) return;
       const adversary = this.adversaries.find((known) => known.adversary_id === adversary_id);
       if (!adversary) this.closeAdversary();
-      else if (JSON.stringify(adversary) !== this.sentProfile) this.selectAdversary(adversary);
+      else if (JSON.stringify(adversary) !== this.sentProfile) this.selectAdversary(adversary, this.selectedAdversaryRows);
     },
     // After an ability was changed, created or deleted
     updateSelectedAdversaryAbilities() {

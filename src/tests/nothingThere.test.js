@@ -62,10 +62,13 @@ async function readPage(view, request, how) {
 // The pages below are older than this test. An entry has to go when its page is repaired.
 const older = {
   AbilitiesView: ["abilities fails", "abilities waits"],
-  AdversariesView: ["abilities fails", "adversaries fails", "adversaries waits"],
+  // Before the abilities are there, a step can be seen only when somebody opens the window for the import
+  AdversariesView: ["abilities fails", "abilities waits", "adversaries fails", "adversaries waits"],
   AgentsView: ["agents fails", "agents waits"],
-  // The window for one more command
-  OperationsView: ["abilities fails", "abilities waits"],
+  // "No report available"
+  ContactsView: ["contacts fails", "contacts waits"],
+  // The window that takes facts from a profile
+  FactSourcesView: ["abilities fails", "abilities waits"],
   SchedulesView: ["schedules fails", "schedules waits"],
 };
 

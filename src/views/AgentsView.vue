@@ -1,5 +1,5 @@
 <script setup>
-import { inject, onMounted, onBeforeUnmount, ref } from "vue";
+import { inject, ref, watch } from "vue";
 import { storeToRefs } from "pinia";
 
 import { useAgentStore } from '@/stores/agentStore';
@@ -9,8 +9,8 @@ import ConfigModal from '@/components/agents/ConfigModal.vue';
 import DetailsModal from "@/components/agents/DetailsModal.vue";
 import { useAuthStore } from "@/stores/authStore";
 import { explainTeam, getAgentStatus } from "@/utils/agentUtil.js";
-import { useFreshLists } from "@/utils/freshLists";
 import { getSystemName } from "@/utils/abilityUtil";
+import { useLiveUpdates } from "@/utils/liveUpdates";
 import { tryChange, useOnce } from "@/utils/saving";
 
 const $api = inject("$api");
@@ -22,16 +22,15 @@ const coreDisplayStore = useCoreDisplayStore();
 const { modals } = storeToRefs(coreDisplayStore);
 const authStore = useAuthStore();
 
-let agentRefreshInterval = ref(null);
-
-useFreshLists(() => agentStore.getAgents($api));
-onMounted(() => {
-    agentRefreshInterval.value = setInterval(() => agentStore.getAgents($api), 3000);
+const liveProblem = useLiveUpdates({
+    kind: "agents",
+    load: (options) => agentStore.getAgents($api, options),
+    loadOne: (paw, options) => agentStore.getAgent($api, paw, options),
+    apply: (changes) => agentStore.applyChanges(changes),
 });
-
-onBeforeUnmount(() => {
-    clearInterval(agentRefreshInterval.value);
-})
+// Not while the mouse is in the table, so that a click does not hit the row of another agent that has just come there
+const isPointing = ref(false);
+watch([() => [...agents.value], isPointing], () => isPointing.value || agentStore.sortAgents());
 
 const removeAgent = ({ paw }) => changeOnce("agent", "removed", () => agentStore.deleteAgent($api, paw), `removed ${paw}`);
 
@@ -55,6 +54,10 @@ const killAllAgents = () => changeAll(agents.value, "agents", "killed", agentSto
     h2 Agents
     p You must deploy at least 1 agent in order to run an operation. Groups are collections of agents so hosts can be compromised simultaneously.
 hr
+
+//- Always there, so that a screen reader reads out what comes into it
+div(role="status")
+    p.mb-3.has-text-warning(v-if="liveProblem") {{ liveProblem }}
 
 //- Button row
 .columns.mb-4
@@ -90,7 +93,7 @@ hr
                     a.dropdown-item(@click="killAllAgents()") Kill all agents
 
 //- Agents table
-table.table.is-striped.is-hoverable.is-fullwidth(v-if="agents.length")
+table.table.is-striped.is-hoverable.is-fullwidth(v-if="agents.length" @mouseenter="isPointing = true" @mouseleave="isPointing = false")
     thead
         tr
             th id (paw)
@@ -104,7 +107,7 @@ table.table.is-striped.is-hoverable.is-fullwidth(v-if="agents.length")
             th last seen
             th
     tbody
-        tr(v-for="agent in agents" :key="agent.paw" @click="selectedAgent = agent; modals.agents.showDetails = true")
+        tr(v-for="agent in agents" :key="agent.paw" @click="selectedAgent = { ...agent }; modals.agents.showDetails = true")
             td {{ agent.paw }}
             td {{ agent.host }}
             td {{ agent.group }}

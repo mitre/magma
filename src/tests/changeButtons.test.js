@@ -15,6 +15,7 @@ import { useAgentStore } from "../stores/agentStore";
 import { useCoreDisplayStore } from "../stores/coreDisplayStore";
 import { useOperationStore } from "../stores/operationStore";
 import { tryChange, useOnce } from "../utils/saving";
+import { addChanges, makeChanges } from "./changesServer";
 import operationAnswer from "./fixtures/operationAnswer.json";
 
 // The buttons that change something. The tests in changesOnce, failedRequests and refusedChanges find all of them, this file
@@ -26,13 +27,13 @@ const noAnswer = Object.assign(new Error("Network Error"), { request: {} });
 
 let $api, wrapper, waiting;
 
-// `lists` has what the server sends, by the end of the address
-function open(component, props = {}, lists = {}) {
+// `lists` has what the server sends, by the end of the address. `isLive` when it tells the page what has changed.
+function open(component, props = {}, lists = {}, isLive = true) {
   waiting = [];
   const send = () => new Promise((resolve, reject) => waiting.push({ accept: (data = {}) => resolve({ status: 200, data }), refuse: () => reject(refusal) }));
   $api = { get: vi.fn(async (url) => ({ data: lists[url.split("/").at(-1)] ?? [] })), ...Object.fromEntries(["post", "put", "patch", "delete"].map((name) => [name, vi.fn(send)])) };
   const pinia = createTestingPinia({ createSpy: vi.fn, stubActions: false });
-  wrapper = mount(component, { props, attachTo: document.body, global: { plugins: [pinia], provide: { $api }, stubs: { "router-link": true, "v-network-graph": true }, directives: { tooltip: (element, { value }) => element.setAttribute("data-tooltip", value) } } });
+  wrapper = mount(component, { props, attachTo: document.body, global: { plugins: [pinia], provide: { $api: addChanges($api, isLive && makeChanges()) }, stubs: { "router-link": true, "v-network-graph": true }, directives: { tooltip: (element, { value }) => element.setAttribute("data-tooltip", value) } } });
 }
 const buttonNamed = (name) => wrapper.findAll("button").find((button) => button.text() === name);
 const outside = () => [...document.querySelectorAll(".notification")].map((toast) => toast.textContent);
@@ -254,9 +255,11 @@ const controls = {
   "Run one link": [clickOn("Run one link"), { state: "run_one_link" }],
   Stop: [clickOn("Stop"), { state: "cleanup" }],
 };
-async function openOperation(values) {
+async function openOperation(values, isLive) {
   const operation = { ...operationAnswer, state: "paused", obfuscator: "plain-text", autonomous: 1, ...values };
-  open(OperationsView, {}, { operations: [operation, { ...operation, id: "another", name: "Another" }], obfuscators: ["plain-text", "base64", "caesar"].map((name) => ({ name })) });
+  const operations = [operation, { ...operation, id: "another", name: "Another" }];
+  const lists = { operations, ...Object.fromEntries(operations.map((one) => [one.id, one])), obfuscators: ["plain-text", "base64", "caesar"].map((name) => ({ name })) };
+  open(OperationsView, {}, lists, isLive);
   await flushPromises();
   useOperationStore().selectedOperationID = operation.id;
   await flushPromises();
@@ -265,10 +268,11 @@ async function openOperation(values) {
 const changesSent = () => $api.patch.mock.calls.map(([, change]) => change);
 
 const pairs = Object.keys(controls).flatMap((first) => Object.keys(controls).filter((second) => second !== first).map((second) => [first, second]));
-test.each(pairs.flatMap((pair) => [[...pair, "in order"], [...pair, "the other way round"]]))(
-  "%s and then %s, with the answers %s: the server gets both, and the page shows them before it has read the list again",
-  async (first, second, order) => {
-    const operation = await openOperation();
+const servers = { "before it has heard of them": true, "before it has read the list again, on a server without live updates": false };
+test.each(pairs.flatMap((pair) => ["in order", "the other way round"].flatMap((order) => Object.keys(servers).map((when) => [...pair, order, when]))))(
+  "%s and then %s, with the answers %s: the server gets both, and the page shows them %s",
+  async (first, second, order, when) => {
+    const operation = await openOperation({}, servers[when]);
     $api.get.mockClear().mockImplementation(() => new Promise(() => {}));
     const changes = [first, second].map((name) => controls[name][1]);
     await controls[first][0]();
@@ -282,7 +286,8 @@ test.each(pairs.flatMap((pair) => [[...pair, "in order"], [...pair, "the other w
       await flushPromises();
     }
     expect(useOperationStore().currentOperation).toEqual(now[1]);
-    expect($api.get).toHaveBeenCalledWith("/api/v2/operations");
+    if (servers[when]) expect($api.get).not.toHaveBeenCalled();
+    else expect($api.get).toHaveBeenCalledWith("/api/v2/operations", expect.anything());
     wrapper.vm.$forceUpdate();
     await flushPromises();
     // These two are off once an operation stops

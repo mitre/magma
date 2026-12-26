@@ -4,6 +4,7 @@ import * as echarts from "echarts";
 import { h } from "vue";
 import { vi } from "vitest";
 
+import { addChanges, makeChanges } from "./changesServer";
 import operationAnswer from "./fixtures/operationAnswer.json";
 import AbilitiesView from "../views/AbilitiesView.vue";
 import AdversariesView from "../views/AdversariesView.vue";
@@ -35,7 +36,9 @@ const source = (id, value = "UTC") => ({ id, name: id, facts: [{ trait: "demo.zo
 const agent = (paw) => ({ paw, host: "h", group: "red", platform: "linux", executors: ["sh"], display_name: paw, last_seen: "2026-12-22T12:00:00Z", status: "alive", trusted: true });
 
 // `gate` can hold an answer back that was made already
-let server, sent, answers, gate, wrapper;
+let server, sent, answers, gate, wrapper, changes;
+// A server that tells an open page of operations or agents what is new, and one that does not know such a question
+const servers = [["on a server that tells what is new", true], ["on a server without live updates", false]];
 const listOf = (url) => ({
   "/api/v2/abilities": "abilities", "/api/v2/adversaries": "adversaries", "/api/v2/agents": "agents", "/api/v2/sources": "sources", "/api/v2/operations": "operations",
   "/api/v2/objectives": "objectives", "/api/v2/planners": "planners", "/api/v2/obfuscators": "obfuscators", "/api/v2/config/main": "settings", "/api/v2/config/agents": "agentConfig",
@@ -72,10 +75,12 @@ const send = (method) => async (url, body) => {
   if (answers[method]) return answers[method](url, body);
   return { status: 200, data: { ...body } };
 };
-async function open(view, before = () => {}) {
+const findOperation = (url) => server.operations.find(({ id }) => url === `/api/v2/operations/${id}`);
+async function open(view, before = () => {}, isLive = true) {
+  changes = isLive ? makeChanges() : undefined;
   const $api = {
     get: async (url) => {
-      const data = structuredClone(server[listOf(url)] ?? []);
+      const data = structuredClone(server[listOf(url)] ?? findOperation(url) ?? []);
       await gate();
       return { data };
     },
@@ -85,12 +90,13 @@ async function open(view, before = () => {}) {
   before();
   wrapper = mount({ render: () => h("div", h(view)) }, {
     attachTo: document.body,
-    global: { plugins: [pinia], provide: { $api }, stubs: { "font-awesome-icon": true, "v-network-graph": true }, directives: { tooltip: {} } },
+    global: { plugins: [pinia], provide: { $api: addChanges($api, changes) }, stubs: { "font-awesome-icon": true, "v-network-graph": true }, directives: { tooltip: {} } },
   });
   await flushPromises();
 }
 // The other person has done something, and this one comes back to the window
 async function comeBack() {
+  changes?.tellAll({ operations: server.operations, agents: server.agents });
   window.dispatchEvent(new Event("focus"));
   await flushPromises();
 }
@@ -349,11 +355,11 @@ describe("a fact source", () => {
   });
 });
 
-describe("the window for a new operation", () => {
+describe.each(servers)("the window for a new operation, %s,", (where, isLive) => {
   const field = (label) => [...shown().querySelectorAll(".field")].find((part) => part.querySelector("label")?.textContent.trim() === label).querySelector("select, input");
 
   test.each([["an operation", OperationsView, "New Operation", "Operation Name", "Start"], ["a schedule", SchedulesView, "Create Schedule", "Task Name", "Create"]])("for %s keeps every choice", async (what, view, opener, name, start) => {
-    await open(view);
+    await open(view, undefined, isLive);
     await click([...document.body.querySelectorAll("button")].find((button) => /^(new|create)/i.test(button.textContent.trim())));
     expect(field("Fact Source").selectedOptions[0].textContent.trim()).toBe("basic");
     expect(field("Planner").selectedOptions[0].textContent.trim()).toBe("atomic");
@@ -377,8 +383,8 @@ describe("the window for a new operation", () => {
   });
 });
 
-test("a command that is written for an agent goes to this agent, also when the list no longer has it", async () => {
-  await open(OperationsView, () => { useOperationStore().selectedOperationID = operationAnswer.id; });
+test.each(servers)("a command that is written for an agent goes to this agent, also when the list no longer has it, %s", async (where, isLive) => {
+  await open(OperationsView, () => { useOperationStore().selectedOperationID = operationAnswer.id; }, isLive);
   await click(find("Potential Link"));
   await click(shown().querySelector(".ability"));
   server.agents = [];
@@ -401,14 +407,14 @@ test("the choices for the steps of an operation stay with this operation", async
   expect(rows()).toBe(all);
 });
 
-test("an operation that somebody else has deleted stays on the page until it is left", async () => {
-  await open(OperationsView, () => { useOperationStore().selectedOperationID = operationAnswer.id; });
+test.each(servers)("an operation that somebody else has deleted stays on the page until it is left, %s", async (where, isLive) => {
+  await open(OperationsView, () => { useOperationStore().selectedOperationID = operationAnswer.id; }, isLive);
   server.operations = [];
   await comeBack();
   expect(document.body.querySelector("#link-table")).not.toBeNull();
   const { operations, selectedOperationID } = useOperationStore();
   wrapper.unmount();
-  await open(OperationsView, () => Object.assign(useOperationStore(), { operations, selectedOperationID }));
+  await open(OperationsView, () => Object.assign(useOperationStore(), { operations, selectedOperationID }), isLive);
   expect(useOperationStore().selectedOperationID).toBe("");
   expect(document.body.querySelector("#link-table")).toBeNull();
 });
@@ -426,8 +432,8 @@ test("settings follow the server, except the ones that somebody has typed in", a
   expect(fields()).toEqual(["Third", "/var"]);
 });
 
-test("the configuration of the agents keeps what is typed, also when the server refuses it", async () => {
-  await open(AgentsView);
+test.each(servers)("the configuration of the agents keeps what is typed, also when the server refuses it, %s", async (where, isLive) => {
+  await open(AgentsView, undefined, isLive);
   await click(find("Configuration"));
   const name = () => shown().querySelector("input[type=text]");
   await type(name(), "mine");

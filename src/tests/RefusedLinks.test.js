@@ -3,6 +3,7 @@ import { createTestingPinia } from "@pinia/testing";
 import { toast } from "bulma-toast";
 import { vi } from "vitest";
 
+import { makeChanges } from "./changesServer";
 import operationAnswer from "./fixtures/operationAnswer.json";
 import OperationsView from "../views/OperationsView.vue";
 import AddPotentialLinkModal from "../components/operations/AddPotentialLinkModal.vue";
@@ -16,16 +17,19 @@ const refusal = { response: { status: 403, data: { error: reason } } };
 const noAnswer = Object.assign(new Error("Network Error"), { request: {} });
 const operation = { ...operationAnswer, state: "running" };
 const other = { ...operation, id: "other", name: "other" };
-let $api, wrapper;
+let $api, wrapper, changes;
 
 beforeEach(async () => {
   vi.spyOn(console, "error").mockImplementation(() => {});
   toast.mockClear();
-  $api = { get: vi.fn(async (url) => ({ data: url.endsWith("/operations") ? structuredClone([operation, other]) : [] })), post: vi.fn(async () => ({ data: {} })) };
+  const answers = { operations: [operation, other], [`operations/${operation.id}`]: operation, "operations/other": other };
+  $api = { get: vi.fn(async (url) => ({ data: structuredClone(answers[url.replace("/api/v2/", "")] ?? []) })), post: vi.fn(async () => ({ data: {} })) };
+  changes = makeChanges();
+  const post = (url, ...given) => (url === "/api/v2/changes" ? changes.answer(...given) : $api.post(url, ...given));
   const initialState = { operationStore: { operations: { [operation.id]: operation, other }, selectedOperationID: operation.id } };
   wrapper = mount(OperationsView, {
     shallow: true,
-    global: { plugins: [createTestingPinia({ createSpy: vi.fn, stubActions: false, initialState })], provide: { $api } },
+    global: { plugins: [createTestingPinia({ createSpy: vi.fn, stubActions: false, initialState })], provide: { $api: { ...$api, post } } },
   });
   await flushPromises();
   await openWindow();
@@ -54,11 +58,12 @@ test("a refused potential link keeps the window open and says why, until it is o
 
 test("of several links it says how many were added, and shows them", async () => {
   $api.post.mockResolvedValueOnce({ data: {} }).mockRejectedValueOnce(refusal);
-  $api.get.mockClear();
   await add({ paw: "a" }, { paw: "b" }, { paw: "c" });
   expect(modal().props("error")).toBe(`Only 1 of 3 links were added. The server refused this. ${reason} Another try leaves out what was added.`);
   expect(sent()).toEqual(["a", "b"]);
-  expect($api.get).toHaveBeenCalledWith("/api/v2/operations");
+  changes.tell(operation, [{ ...operation.chain[0], id: "new", host: "host of the new link" }]);
+  await flushPromises();
+  expect(wrapper.find("#link-table").text()).toContain("host of the new link");
 });
 
 test("another try sends only the links that were not added", async () => {
