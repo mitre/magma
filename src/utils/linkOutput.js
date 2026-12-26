@@ -12,7 +12,6 @@ import { b64DecodeUnicode } from "@/utils/utils";
 export function useLinkOutput(getLink, isShown) {
   const $api = inject("$api");
   const operationStore = useOperationStore();
-  const addressOf = ({ id }) => `/api/v2/operations/${encodeURIComponent(operationStore.selectedOperationID)}/links/${encodeURIComponent(id)}`;
 
   const stdout = ref("");
   const stderr = ref("");
@@ -37,7 +36,9 @@ export function useLinkOutput(getLink, isShown) {
     if (link.output !== "True") return;
     loadState.value = "loading";
     try {
-      const response = await limit((options) => $api.get(`${addressOf(link)}/result`, options));
+      const response = await limit((options) => (
+        $api.get(`/api/v2/operations/${encodeURIComponent(operationStore.selectedOperationID)}/links/${encodeURIComponent(link.id)}/result`, options)
+      ));
       // Ignore a reply that arrives after another link was opened.
       if (getLink().id !== link.id) return;
       const result = JSON.parse(b64DecodeUnicode(response.data.result));
@@ -69,7 +70,7 @@ export function useLinkOutput(getLink, isShown) {
     if (!isShown()) return true;
     const link = getLink();
     try {
-      const { data } = await $api.get(addressOf(link), options);
+      const { data } = await $api.get(`/api/v2/operations/${encodeURIComponent(operationStore.selectedOperationID)}/links/${encodeURIComponent(link.id)}`, options);
       // The page can have heard of something newer meanwhile
       if (getLink().facts === link.facts) facts.value = data.facts ?? link.facts;
       return true;
