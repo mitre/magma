@@ -2,9 +2,10 @@ import { createPinia, setActivePinia } from "pinia";
 import { vi } from "vitest";
 import { toRaw } from "vue";
 
-// Somebody saves, goes on, saves again or opens another object. The server can refuse a save, and its answers come at any time
-// and in any order. When all of them are there, a page without changes says so and shows what somebody else saves next.
-// Otherwise the next save would undo that without a word. What was typed and not saved is still there.
+// Somebody saves, goes on, saves again, opens another object or makes a new one, which is open then. The server can refuse a
+// save, and its answers come at any time and in any order. When all of them are there, a page without changes says so and
+// shows what somebody else saves next. Otherwise the next save would undo that without a word. What was typed and not saved is
+// still there.
 // The test finds the stores that tell unsaved changes, and their actions, itself. It tries every order of the steps below.
 const stores = Object.entries(import.meta.glob("../stores/*.js", { eager: true })).flatMap(([file, module]) => {
   const use = Object.values(module).find((item) => typeof item === "function" && item.$id);
@@ -20,6 +21,7 @@ const STEPS = {
   "a save that the server refuses": (page) => page.save(true),
   "open the other one": (page) => page.toggle(),
   "open the same one again": (page) => page.select(),
+  "make a new one": (page) => page.create(),
   "read the list": (page) => page.read(),
   "first answer": (page) => page.answer(0),
   "last answer": (page) => page.answer(-1),
@@ -36,8 +38,10 @@ function openPage(use) {
   setActivePinia(createPinia());
   const store = use();
   const findAction = (start) => Object.keys(store).find((name) => name.startsWith(start) && typeof store[name] === "function");
-  const [get, select, save, remove] = ["get", "select", "save", "delete"].map(findAction);
-  const server = IDS.map((id) => ({ id, adversary_id: id, name: "start", description: "", objective: "", facts: [], rules: [], relationships: [], atomic_ordering: [] }));
+  const [get, select, save, create, remove] = ["get", "select", "save", "create", "delete"].map(findAction);
+  const ids = [...IDS];
+  const makeObject = (id, fields) => ({ name: "start", description: "", objective: "", facts: [], rules: [], relationships: [], atomic_ordering: [], ...fields, id, adversary_id: id });
+  const server = ids.map((id) => makeObject(id));
   const waiting = [];
   let made = 0;
   // Like the real server it adds a field to what it stores. The answer is what it has at that moment.
@@ -56,6 +60,13 @@ function openPage(use) {
     get: async () => ({ data: copy(server) }),
     put: change,
     patch: change,
+    post: (url, body) => new Promise((resolve) => {
+      const id = `new ${ids.length}`;
+      ids.push(id);
+      server.push(makeObject(id, copy(body)));
+      const data = copy(server.at(-1));
+      waiting.push(() => resolve({ status: 200, data }));
+    }),
     delete: (url) => new Promise((resolve) => {
       server.splice(server.findIndex(({ id }) => url.endsWith(`/${id}`)), 1);
       waiting.push(() => resolve({ status: 204 }));
@@ -68,9 +79,10 @@ function openPage(use) {
   const typed = {};
   // By object: the first text and the one before the last change
   const older = {};
-  const write = (text) => (typed[IDS[open]] = store[selectedName].name = text);
+  const write = (text) => (typed[ids[open]] = store[selectedName].name = text);
   return {
     typed,
+    ids,
     store,
     listName,
     server,
@@ -82,21 +94,27 @@ function openPage(use) {
     },
     async choose(index) {
       open = index;
-      if (store[selectedName].id !== IDS[index]) this.select();
+      if (store[selectedName].id !== ids[index]) this.select();
     },
-    select() { store[select](store[listName].find(({ id }) => id === IDS[open])); },
-    toggle() { return this.choose(1 - open); },
+    select() { store[select](store[listName].find(({ id }) => id === ids[open])); },
+    toggle() { return this.choose(open ? 0 : 1); },
+    // The store opens the new one, or it gives it to the page, which does so
+    async create() {
+      const made = await store[create]($api);
+      if (made) store[select](made);
+      open = ids.indexOf(store[selectedName].id);
+    },
     change() {
       const { name } = store[selectedName];
-      older[IDS[open]] = [older[IDS[open]]?.[0] ?? name, name];
+      older[ids[open]] = [older[ids[open]]?.[0] ?? name, name];
       write(`text ${(made += 1)}`);
     },
     putBack(at) {
-      if (older[IDS[open]]) write(older[IDS[open]][at]);
+      if (older[ids[open]]) write(older[ids[open]][at]);
     },
     save(refuses = false) {
       isRefused = refuses;
-      if (!refuses) delete typed[IDS[open]];
+      if (!refuses) delete typed[ids[open]];
       store[save]($api).catch(() => {});
     },
     remove: () => store[remove]($api),
@@ -110,14 +128,14 @@ async function findFault(use, order) {
   await page.read();
   await page.choose(0);
   for (const step of order) {
-    await STEPS[step](page);
+    STEPS[step](page);
     await settle();
   }
   while (page.isWaiting()) {
     page.answer(0);
     await settle();
   }
-  for (const [index, id] of IDS.entries()) {
+  for (const [index, id] of page.ids.entries()) {
     await page.choose(index);
     if (id in page.typed) {
       if (page.shown().name !== page.typed[id]) return "typed text is gone";
@@ -148,7 +166,24 @@ test.each(stores)("%s knows what is saved, however the answers come", async (nam
   // With the shortest example of each
   const examples = Object.entries(faults).map(([fault, orders]) => `${fault}: ${orders.sort((a, b) => a.length - b.length)[0]}`);
   expect(Object.fromEntries(Object.entries(faults).map(([fault, orders]) => [fault, orders.length])), examples.join("\n")).toEqual({});
-}, 120000);
+}, 300000);
+
+// Somebody can go on writing until the answer is there
+test.each(stores.flatMap(([name, use]) => [[name, "before", use], [name, "after", use]]))("%s keeps what was typed %s a new object is asked for", async (name, when, use) => {
+  const page = openPage(use);
+  await page.read();
+  await page.choose(0);
+  page.change();
+  page.create();
+  if (when === "after") page.change();
+  page.answer(0);
+  await settle();
+  expect(page.shown()).toMatchObject({ id: page.ids.at(-1), name: page.server.at(-1).name });
+  expect(page.store.hasUnsavedChanges).toBe(false);
+  await page.choose(0);
+  expect(page.shown()).toMatchObject({ id: IDS[0], name: page.typed[IDS[0]] });
+  expect(page.store.hasUnsavedChanges).toBe(true);
+});
 
 test.each(stores)("%s keeps the text that is typed while another object is deleted", async (name, use) => {
   const page = openPage(use);

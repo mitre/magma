@@ -214,6 +214,18 @@ describe("the steps of a profile", () => {
     expect(wrapper.text()).toContain("Not saved yet");
   });
 
+  test("a save that is answered with another code than 200 is not a save", async () => {
+    vi.spyOn(console, "error").mockImplementationOnce(() => {});
+    $api.patch.mockResolvedValueOnce({ status: 202, data: { ...profile, name: "Not this" } });
+    await button("Remove step 1, <b>Who</b> am I").trigger("click");
+    await button("Save").trigger("click");
+    await flushPromises();
+    expect(wrapper.find(".notification").text()).toContain("202");
+    expect(wrapper.text()).toContain("Not saved yet");
+    expect(names()).toEqual(["List a folder", "Undefined Ability"]);
+    expect(store.adversaries[0].name).toBe("Look around");
+  });
+
   // From now on the answer waits for the returned function. Without data the server refuses
   function holdAnswer() {
     let give;

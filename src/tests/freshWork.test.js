@@ -148,6 +148,52 @@ describe("a profile", () => {
     expect(useAdversaryStore().hasUnsavedChanges).toBe(true);
   });
 
+  test.each([
+    ["New Profile", () => {}],
+    ["Import", async () => {
+      const input = document.body.querySelector("input[type=file]");
+      Object.defineProperty(input, "files", { value: [new File(["name: Other\natomic_ordering:\n- a-1\n"], "a.yml")] });
+      input.dispatchEvent(new Event("change"));
+      await vi.waitFor(() => expect(find("Import", shown()).disabled).toBe(false));
+      await click(find("Import", shown()));
+    }],
+  ])("still has the typed text after %s", async (opener, goOn) => {
+    answers.post = async (url, body) => {
+      server.adversaries.push({ ...profile("new", []), ...JSON.parse(JSON.stringify(body)) });
+      return { status: 200, data: structuredClone(server.adversaries.at(-1)) };
+    };
+    await open(AdversariesView);
+    await choose("p-1");
+    await click(find("Edit name and description"));
+    await type(document.body.querySelector("[aria-label='Adversary name']"), "Typed");
+    await click(find("Remove step 1, a-1"));
+    await click(find(opener));
+    await goOn();
+    expect(useAdversaryStore().selectedAdversary.adversary_id).toBe("new");
+    expect(document.body.textContent).not.toContain("Not saved yet");
+    await choose("p-1");
+    expect(useAdversaryStore().selectedAdversary.name).toBe("Typed");
+    expect(steps()).toEqual(["a-2"]);
+    expect(document.body.textContent).toContain("Not saved yet");
+  });
+
+  // The rows would change places under the mouse
+  test("waits with the news while a step is dragged", async () => {
+    await open(AdversariesView);
+    await choose("p-1");
+    const drag = async (name) => {
+      const event = Object.assign(new Event(name, { bubbles: true }), { dataTransfer: { setData: () => {} } });
+      document.body.querySelector("td.drag").dispatchEvent(event);
+      await flushPromises();
+    };
+    await drag("dragstart");
+    server.adversaries = [profile("p-1", ["a-2"], "Changed")];
+    await comeBack();
+    expect(steps()).toEqual(["a-1", "a-2"]);
+    await drag("dragend");
+    expect(steps()).toEqual(["a-2"]);
+  });
+
   test("waits with the news until the form of a step is closed", async () => {
     server.abilities[0].executors[0].command = "ls #{dir.path}";
     await open(AdversariesView);
@@ -191,6 +237,24 @@ describe("a fact source", () => {
     await comeBack();
     await type(list(), "mine");
     expect(values()).toContain("Mars");
+  });
+
+  test.each(["New Source", "Duplicate Source"])("still has the typed text after %s", async (opener) => {
+    answers.post = async (url, body) => {
+      server.sources.push({ facts: [], rules: [], relationships: [], ...JSON.parse(JSON.stringify(body)), id: "new" });
+      return { status: 200, data: structuredClone(server.sources.at(-1)) };
+    };
+    await open(FactSourcesView);
+    await type(list(), "mine");
+    await click(document.body.querySelector("tbody button"));
+    await type([...document.body.querySelectorAll("tbody input")].find(({ value }) => value === "UTC"), "Mars");
+    await click(find(opener));
+    expect(list().value).toBe("new");
+    await type(list(), "basic");
+    expect(values()).not.toContain("Mars");
+    await type(list(), "mine");
+    expect(values()).toContain("Mars");
+    expect(server.sources.find(({ id }) => id === "mine").facts[0].value).toBe("UTC");
   });
 });
 
