@@ -69,6 +69,10 @@ describe("what somebody else has saved", () => {
   const readServer = () => setTimes(server, "");
   const other = JSON.parse(JSON.stringify(own).replaceAll("own", "other"));
   const lists = Object.keys(own);
+  // One for each field in it, with only this field changed. The time is not one that somebody changes
+  const changeEach = (entry) => Object.entries(entry).filter(([field]) => field !== "created").flatMap(([field, value]) => (
+    typeof value === "object" ? changeEach(value) : [typeof value === "number" ? value + 1 : `other ${value}`]
+  ).map((changed) => ({ ...entry, [field]: changed })));
   const tables = Object.keys(import.meta.glob("../components/sources/*.vue"));
 
   let server, page, store, answers, isRefused, $api;
@@ -159,6 +163,15 @@ describe("what somebody else has saved", () => {
     expect(readServer()).toMatchObject({ id: "s-1", name: "Typed", facts: [own.facts] });
   });
 
+  test("a source that somebody else has deleted goes when the form for its name is closed without a save", async () => {
+    await page.find("h3 + button").trigger("click");
+    server.id = "s-2";
+    await readList();
+    expect(store.selectedSource.id).toBe("s-1");
+    await page.findAll("button").find((button) => button.text() === "Cancel").trigger("click");
+    expect(store.selectedSource).toEqual({});
+  });
+
   test("the tables were found", () => {
     expect(page.findAll("table")).toHaveLength(tables.length);
     expect(tables).toHaveLength(lists.length);
@@ -244,12 +257,46 @@ describe("what somebody else has saved", () => {
       expect(findOpen()).toEqual([]);
     });
 
-    test("it closes when somebody else has changed just this one, or when another source is opened", async () => {
+    // The form for the name of the source is open all the time, too
+    test.each([
+      ["written and saved", async (row) => {
+        await findTexts(row)[0].setValue("mine");
+        await press(row);
+      }],
+      ["saved as it is", press],
+      ["deleted", (row) => row.findAll("button").at(-1).trigger("click")],
+    ])("what somebody else has saved is still there after the row is %s next to the form for the name", async (what, go) => {
+      await page.find("h3 + button").trigger("click");
+      await page.find("input").setValue("Typed");
       await press(findRows()[0]);
-      server[list][0] = copy(other[list]);
-      await readList();
-      expect(page.findAll("table")[table].findAll("input")).toEqual([]);
-      expect(findRows()[0].text()).toContain("other");
+      await addOther();
+      await go(findOpen()[0]);
+      await answer();
+      const now = readServer();
+      lists.forEach((name) => expect(now[name]).toContainEqual(expect.objectContaining(other[name])));
+      expect(now[list]).toHaveLength(what === "deleted" ? 1 : 2);
+      expect(page.find("input").element.value).toBe("Typed");
+      await page.findAll("button").find((button) => button.text() === "Save").trigger("click");
+      await answer();
+      expect(readServer()).toEqual({ ...now, name: "Typed" });
+    });
+
+    test("it closes when somebody else has changed just this one, whatever it is that changed", async () => {
+      const changes = changeEach(own[list]);
+      expect(changes.length).toBeGreaterThan(2);
+      for (const changed of changes) {
+        server[list] = [copy(own[list])];
+        await readList();
+        await press(findRows()[0]);
+        expect(findOpen()).toHaveLength(1);
+        server[list] = [changed];
+        await readList();
+        expect(page.findAll("table")[table].findAll("input"), JSON.stringify(changed)).toEqual([]);
+        expect(setTimes(store.selectedSource[list], "")).toEqual([changed]);
+      }
+    });
+
+    test("it closes when another source is opened", async () => {
       await press(findRows()[0]);
       expect(page.findAll("table")[table].findAll("input").length).toBeGreaterThan(1);
       store.selectSource({ ...copy(server), id: "s-2" });

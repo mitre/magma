@@ -51,14 +51,14 @@ function followList() {
   }));
 }
 
-// Also when the last answer to a save is there. Not while somebody types a new name: the form belongs to the source
+// Also when the last answer to a save is there, and while the form for the name is open: the rows below it can be saved, too.
+// Only a source that somebody else has deleted stays until that form is closed. When its name is saved, it is made again
 watch([sources, isEditingName, hasUnsavedChanges], () => {
-  if (!isEditingName.value) followList();
+  const isListed = sources.value.some(({ id }) => id === selectedId.value);
+  if (isListed || !isEditingName.value) followList();
 });
 
 function saveSource() {
-  // The list may have been read again while the form was open. A source that somebody else has deleted is made again
-  if (sources.value.some(({ id }) => id === selectedId.value)) followList();
   selectedSource.value.name = newSourceName.value;
   tryChange("fact source", "saved", () => sourceStore.saveSource($api));
   isEditingName.value = false;
