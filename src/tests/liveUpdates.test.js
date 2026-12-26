@@ -3,6 +3,7 @@ import { createPinia } from "pinia";
 import { h } from "vue";
 import { vi } from "vitest";
 
+import { showNow } from "@/utils/liveUpdates";
 import { explore, isChange, prepare, views } from "./explore";
 import { WAIT, makeAgent, makeError, makeLink, makeOperation, makeServer } from "./changesServer";
 
@@ -938,6 +939,40 @@ test.each(names)("%s says when too many pages are open, and asks every 5 seconds
   server.hasPlace = true;
   await pass(6 * SECOND + WAIT);
   expect(status(page)).toBe("");
+});
+
+// The way back from another window, and the mouse on a list. An open question is left alone: its answer comes at once anyway.
+const returns = {
+  "from another window": () => window.dispatchEvent(new Event("focus")),
+  "to a list of the page": () => showNow(),
+};
+describe.each(Object.entries(returns))("somebody who comes back %s", (way, comeBack) => {
+  const states = { "without live updates": () => { server.onRequest = (method, url) => { if (url.endsWith("changes")) throw makeError(404); }; }, "while too many pages are open": () => { server.hasPlace = false; } };
+  test.each(names.flatMap((name) => Object.keys(states).map((state) => [name, state])))("sees on %s at once what is new %s", async (name, state) => {
+    states[state]();
+    const page = await openWith(name);
+    await pass(10 * SECOND);
+    expect(status(page)).not.toBe("");
+    server.add("agents", makeAgent("a9"));
+    server.add("operations", makeOperation("op-9"));
+    const before = await read(page);
+    comeBack();
+    await pass(SECOND / 2);
+    expect(await read(page)).not.toBe(before);
+  });
+
+  test.each(names)("asks for nothing twice on %s with live updates", async (name) => {
+    await openWith(name);
+    await pass(10 * SECOND);
+    const [{ kinds: [kind] }] = server.requests.filter((request) => nameRequest(request) === CHANGES).map(({ body }) => body);
+    server.requests = [];
+    for (let count = 0; count < 5; count += 1) comeBack();
+    await pass(SECOND / 2);
+    const requests = server.requests.map(nameRequest);
+    expect(new Set(requests).size).toBe(requests.length);
+    // The server tells what is new in this one
+    expect(requests).not.toContain(`GET /api/v2/${kind}`);
+  });
 });
 
 test("the page says that the open operation was deleted, and only when somebody else did it", async () => {

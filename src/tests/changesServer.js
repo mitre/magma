@@ -222,7 +222,7 @@ export function makeServer() {
   }
 
   function ask(method, url, body, { signal, timeout } = {}) {
-    const request = { method, url, at: Date.now(), size: 0 };
+    const request = { method, url, body, at: Date.now(), size: 0 };
     server.requests.push(request);
     let finish;
     async function answer() {
