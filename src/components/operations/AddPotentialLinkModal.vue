@@ -1,5 +1,5 @@
  <script setup>
-import { inject, ref, onMounted, reactive, computed } from "vue";
+import { inject, ref, onMounted, reactive, computed, watch } from "vue";
 import { storeToRefs } from "pinia";
 import { toast } from 'bulma-toast'
 
@@ -13,7 +13,10 @@ import { cartesian } from "@/utils/utils";
 const props = defineProps({ 
     active: Boolean,
     operation: Object,
-    agent: Object
+    agent: Object,
+    // Why the server did not take the links
+    error: { type: String, default: "" },
+    isSending: { type: Boolean, default: false }
 });
 const emit = defineEmits(['select', 'close']);
 
@@ -97,29 +100,40 @@ const potentialLinksToAdd = computed(() => {
     return links;
 });
 
+// A window that is opened again starts at the list. Else its button would add once more what the server has taken already.
+watch(() => props.active, (isActive) => { if (!isActive) selectedPotentialLink.value = ""; });
+
 const canSelectAgent = computed(() => !props.agent || !props.agent.paw);
 
 const operationSourceFacts = computed(() => props.operation?.source?.facts || []);
 
 onMounted(async () => {
     await agentStore.getAgents($api);
-    if (agentStore.agents.length > 0 && canSelectAgent) {
-        filters.agent = agentStore.agents[0];
-        filters.executor = filters.agent.executors[0];
-    } else {
-        filters.agent = props.agent.paw;
-        filters.executor = filters.agent.executors[0];
-    }
+    // Without an agent both fields stay on "Select ..."
+    filters.agent = (canSelectAgent.value ? agentStore.agents[0] : props.agent) ?? "";
+    filters.executor = filters.agent.executors?.[0] ?? "";
     await abilityStore.getAbilities($api);
     await sourceStore.getSources($api);
 });
 
 const selectPotentialLink = async (link) => {
+    const executor = link.executors.find((e) => filters.executor === e.name && filters.agent.platform === e.platform);
+    if (!executor) {
+        toast({
+            message: "Select an agent and an executor first.",
+            type: 'is-warning',
+            dismissible: true,
+            pauseOnHover: true,
+            duration: 2000,
+            position: "bottom-right",
+        });
+        return;
+    }
+
     selectedPotentialLink.value = link;
     selectedPotentialLinkFacts.value = {};
     if (!selectedPotentialLink.value.ability_id) return;
 
-    let executor = link.executors.find((e) => filters.executor === e.name && filters.agent.platform === e.platform);
     potentialLinkCommand.value = executor.command;
     potentialLinkFields.value = [...new Set([...executor.command.matchAll(/#{(.*?)}/gm)].map((field) => field[1]))];
 
@@ -253,10 +267,12 @@ const selectPotentialLink = async (link) => {
                             span.mr-2 {{ fact.value }}
                             span.tag.mr-2 {{ fact.origin }}
     
+        div(role="alert")
+            .notification.is-danger.is-radiusless(v-if="props.error") {{ props.error }}
         footer.modal-card-foot
             button.button(@click="emit('close')") Cancel 
             button.button(v-if="selectedPotentialLink" @click="selectedPotentialLink = ''") Back
-            button.button.is-primary.ml-auto(@click="emit('select', potentialLinksToAdd)") Add {{ potentialLinksToAdd.length }} Potential Link{{ potentialLinksToAdd.length > 1 ? 's' : '' }}
+            button.button.is-primary.ml-auto(:disabled="props.isSending || !selectedPotentialLink.name" @click="emit('select', potentialLinksToAdd)") Add {{ potentialLinksToAdd.length }} Potential Link{{ potentialLinksToAdd.length > 1 ? 's' : '' }}
             
 </template>
 

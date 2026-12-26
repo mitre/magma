@@ -5,6 +5,8 @@ export const useSourceStore = defineStore("sourceStore", {
         return {
             sources: [],
             selectedSource: "",
+            // Why the list could not be read, if so
+            sourcesError: null,
         };
     },
     actions: {
@@ -12,8 +14,10 @@ export const useSourceStore = defineStore("sourceStore", {
             try {
                 const response = await $api.get("/api/v2/sources");
                 this.sources = response.data;
+                this.sourcesError = null;
             } catch(error) {
                 console.error("Error getting sources", error);
+                this.sourcesError = error;
             }
         },
         async saveSource($api) {

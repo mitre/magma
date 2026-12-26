@@ -5,6 +5,8 @@ export const useAbilityStore = defineStore("abilityStore", {
         return {
             abilities: [],
             payloads: [],
+            // Why the list of abilities could not be read, if so
+            abilitiesError: null,
         };
     },
     getters: {
@@ -42,8 +44,10 @@ export const useAbilityStore = defineStore("abilityStore", {
             try {
                 const response = await $api.get("/api/v2/abilities");
                 this.abilities = response.data;
+                this.abilitiesError = null;
             } catch(error) {
                 console.error("Error fetching abilities", error);
+                this.abilitiesError = error;
             }
         },
         async saveAbility($api, ability, create) {

@@ -1,0 +1,34 @@
+import { mount } from "@vue/test-utils";
+import { createTestingPinia } from "@pinia/testing";
+import { vi } from "vitest";
+
+import CreateEditAbility from "@/components/abilities/CreateEditAbility.vue";
+
+// "Add Executor" starts with a system that the abilities of the server have a command for
+test.each([
+  ["macOS, if it can", [["linux", "sh"], ["darwin", "zsh"]], ["darwin", "zsh"]],
+  ["another system, if no ability is for macOS", [["windows", "psh"], ["linux", "sh"]], ["windows", "psh"]],
+  ["an empty choice, if there is no ability", [], ["", ""]],
+])("a new executor starts with %s", async (_, commands, expected) => {
+  const abilities = commands.map(([platform, name], index) => ({
+    ability_id: `${index}`, name: "Look", tactic: "discovery", technique_id: "T1", technique_name: "Look", executors: [{ platform, name }],
+  }));
+  const pinia = createTestingPinia({ createSpy: vi.fn, initialState: { abilityStore: { abilities } } });
+  const ability = { name: "x", tactic: "", technique_id: "", technique_name: "", executors: [] };
+  const wrapper = mount(CreateEditAbility, { props: { ability, active: false, creating: true }, global: { plugins: [pinia] } });
+  await wrapper.setProps({ ability: { ...ability }, active: true });
+  await wrapper.findAll("button").find((button) => button.text() === "Add Executor").trigger("click");
+  const { platform, name } = wrapper.vm.abilityToEdit.executors[0];
+  expect([platform, name]).toEqual(expected);
+});
+
+// Singleton, Repeatable, Delete payload: what Caldera saves for an ability that does not say it
+test("the boxes of a new ability start as Caldera would save them", async () => {
+  const findTicks = (wrapper) => wrapper.findAll("input[type=checkbox]").map(({ element }) => element.checked);
+  const wrapper = mount(CreateEditAbility, { props: { ability: {}, active: false, creating: true } });
+  expect(findTicks(wrapper)).toEqual([false, false, true]);
+  await wrapper.setProps({ ability: { delete_payload: false, singleton: true } });
+  expect(findTicks(wrapper)).toEqual([true, false, false]);
+  await wrapper.setProps({ ability: {} });
+  expect(findTicks(wrapper)).toEqual([false, false, true]);
+});

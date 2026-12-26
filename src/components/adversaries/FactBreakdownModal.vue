@@ -1,19 +1,59 @@
 <script setup>
+import { computed, ref } from "vue";
 import { useCoreDisplayStore } from "../../stores/coreDisplayStore";
 import { storeToRefs } from "pinia";
+import { useDialog } from "@/utils/dialog";
+import { getSystemName, sortSystems } from "@/utils/abilityUtil";
+import { findVariables } from "@/utils/profileSteps";
 
 const coreDisplayStore = useCoreDisplayStore();
 const { modals } = storeToRefs(coreDisplayStore);
 
-const props = defineProps(['breakdown']);
+const props = defineProps({
+    steps: { type: Array, required: true },
+    // One for each step, see findDependencies()
+    dependencies: { type: Array, required: true },
+});
+
+const card = ref(null);
+useDialog(card, () => modals.value.adversaries.showFactBreakdown, close);
+
+const breakdown = computed(() => {
+    const collected = new Set(props.dependencies.flatMap((step) => step.collects));
+    const required = new Set(props.dependencies.flatMap((step) => step.requires));
+    return [
+        ...[...required].map((fact) => ({ fact, type: collected.has(fact) ? "met" : "unmet" })),
+        ...[...collected].filter((fact) => !required.has(fact)).map((fact) => ({ fact, type: "extra" })),
+    ];
+});
+
+// One line for each variable of a command in each use of a step
+const variables = computed(() => (
+    props.steps.flatMap((step, index) => {
+        const found = findVariables(step.ability);
+        const traits = [...new Set(Object.values(found).flat())];
+        return step.rows.flatMap((row, use) => traits.map((trait) => ({
+            trait,
+            step: `${index + 1}${step.rows.length > 1 ? `, use ${use + 1}` : ""}`,
+            name: step.ability.name,
+            values: sortSystems(Object.keys(found))
+                .filter((system) => found[system].includes(trait))
+                .map((system) => ({ system, value: row.values[system]?.[trait] ?? "" })),
+        })));
+    }).sort((a, b) => a.trait.localeCompare(b.trait))
+));
+
+function close() {
+    modals.value.adversaries.showFactBreakdown = false;
+}
 </script>
 
 <template lang="pug">
 .modal(:class="{ 'is-active': modals.adversaries.showFactBreakdown }")
-    .modal-background(@click="modals.adversaries.showFactBreakdown = false")
-    .modal-card 
+    .modal-background(@click="close()")
+    .modal-card(ref="card" role="dialog" aria-modal="true" aria-labelledby="fact-breakdown-title")
         header.modal-card-head 
-            p.modal-card-title Fact Breakdown
+            p#fact-breakdown-title.modal-card-title Fact Breakdown
         .modal-card-body 
             p.help.tags.mb-1.has-text-centered
                 span.tag.is-success Required and Collected
@@ -28,6 +68,44 @@ const props = defineProps(['breakdown']);
                         font-awesome-icon(v-if="fact.type === 'extra'" icon="fas fa-minus")
                     span {{ fact.fact }}
             p(v-else) No facts to show
+            template(v-if="variables.length")
+                h2.mt-5.mb-2 Variables in the commands
+                table.table.is-fullwidth.is-narrow
+                    thead
+                        tr
+                            th Variable
+                            th Step
+                            th Ability
+                            th Values in the step
+                    tbody
+                        tr(v-for="variable in variables")
+                            td {{ variable.trait }}
+                            td {{ variable.step }}
+                            td {{ variable.name }}
+                            td
+                                p(v-for="{ system, value } in variable.values" :key="system")
+                                    | {{ getSystemName(system) }}:&#32;
+                                    code(v-if="value.trim()") {{ value }}
+                                    template(v-else) none
         footer.modal-card-foot.is-flex.is-justify-content-flex-end 
-            button.button(@click="modals.adversaries.showFactBreakdown = false") Close
+            button.button(@click="close()") Close
 </template>
+
+<style scoped>
+.modal-card {
+    width: 900px;
+    max-width: 100%;
+}
+.table {
+    background: none;
+}
+.table code {
+    color: inherit;
+    white-space: pre-wrap;
+}
+.table th,
+.table td {
+    padding: 0.5em;
+    overflow-wrap: anywhere;
+}
+</style>

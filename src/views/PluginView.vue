@@ -1,5 +1,7 @@
 <script setup>
-import { defineAsyncComponent, shallowRef, watch, ref, inject, onBeforeUnmount } from "vue";
+import { computed, defineAsyncComponent, shallowRef, watch, ref, inject, onBeforeUnmount } from "vue";
+import { storeToRefs } from "pinia";
+import { useCoreStore } from "@/stores/coreStore";
 import PluginErrorView from "./PluginErrorView.vue";
 import PluginLoadingView from "./PluginLoadingView.vue";
 
@@ -7,6 +9,10 @@ const isProduction = import.meta.env.PROD;
 
 const $api = inject("$api");
 const props = defineProps(["pluginName"]);
+
+const { availablePlugins } = storeToRefs(useCoreStore());
+// The menu reads the list, sometimes after this page was opened
+const isOff = computed(() => availablePlugins.value.some(({ name, enabled }) => name === props.pluginName && !enabled));
 
 const pluginComponent = shallowRef();
 const legacyIframe = ref(null);
@@ -31,7 +37,7 @@ const legacyStylePaths = [
   "/gui/css/lib/bulma-tooltip.min.css",
   "/gui/css/lib/fa-all.min.css",
 ];
-watch(() => props.pluginName, loadComp);
+watch([() => props.pluginName, isOff], loadComp);
 
 function isScriptLoaded(src) {
   return document.querySelector(`script[src="${src}"]`) !== null;
@@ -40,6 +46,13 @@ function isScriptLoaded(src) {
 async function loadComp() {
   if (document.getElementById("legacyContainer")) {
     document.getElementById("legacyContainer").innerHTML = "";
+  }
+  if (isOff.value) return;
+  // a plugin is named after its folder
+  if (!/^[\w-]+$/.test(props.pluginName)) {
+    pluginComponent.value = PluginErrorView;
+    isUsingLegacy.value = false;
+    return;
   }
   const requestedPluginLoader =
     plugins[
@@ -50,9 +63,8 @@ async function loadComp() {
 
   if (!requestedPluginLoader) {
     try {
-      const res = await $api.get(
-        `http://localhost:8888/plugin/${props.pluginName}/gui`
-      );
+      // The page comes from this server, for a plugin that is installed there, so it may bring its own markup
+      const res = await $api.get(`/plugin/${props.pluginName}/gui`);
       const html = res.data;
       const newElement = document.createElement("div");
       newElement.innerHTML = html;
@@ -118,8 +130,9 @@ loadComp();
 </script>
 
 <template lang="pug">
-component(v-if="pluginComponent && !isUsingLegacy" :is="pluginComponent")
-.warning(v-if="isUsingLegacy")
+p(v-if="isOff") This plugin is off.
+component(v-else-if="pluginComponent && !isUsingLegacy" :is="pluginComponent")
+.warning(v-if="isUsingLegacy && !isOff")
   h2 Warning: You're currently using the legacy plugin interface for {{props.pluginName}}. While it might function, we cannot guarantee its full compatibility or stability. For the best experience, we recommend updating to the latest UI version.
 .container(id="legacyContainer")
 </template>

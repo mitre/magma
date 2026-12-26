@@ -1,4 +1,5 @@
 import { defineStore } from "pinia";
+import { toCsv } from "../utils/csv";
 import { b64DecodeUnicode } from "../utils/utils";
 
 export const useOperationStore = defineStore("operationStore", {
@@ -36,14 +37,11 @@ export const useOperationStore = defineStore("operationStore", {
           console.error("Error fetching operations", error);
         }
       },
+    // Throws the error of the request, the caller shows it
     async createOperation($api, operation) {
-      try {
-        const response = await $api.post("/api/v2/operations", operation);
-        this.operations[response.data.id] = response.data;
-        this.selectedOperationID = response.data.id;
-      } catch (error) {
-        console.error("Error creating operation", error);
-      }
+      const response = await $api.post("/api/v2/operations", operation);
+      this.operations[response.data.id] = response.data;
+      this.selectedOperationID = response.data.id;
     },
     async deleteOperation($api, operationID) {
       try {
@@ -133,41 +131,38 @@ export const useOperationStore = defineStore("operationStore", {
         console.error("Error updating link state", error);
       }
     },
+    // The server refuses a command when a limit is reached, for example. These three throw the error of the request, the
+    // caller shows it.
     async addManualCommand($api, manualCommand) {
-      try {
-        const response = await $api.post(
-          `/api/v2/operations/${this.selectedOperationID}/potential-links`,
-          manualCommand
-        );
-        await this.getOperations($api);
-        return response.data;
-      } catch (error) {
-        console.error("Error adding manual command", error);
-      }
+      const response = await $api.post(
+        `/api/v2/operations/${this.selectedOperationID}/potential-links`,
+        manualCommand
+      );
+      await this.getOperations($api);
+      return response.data;
     },
-    async addPotentialLinks($api, potentialLink) {
+    // Takes each link that the server has accepted off the list, so that the caller knows how many are left
+    async addPotentialLinks($api, links) {
+      // The user may choose another operation in the meantime
+      const operationID = this.selectedOperationID;
       try {
-        for (let link of potentialLink) {
+        while (links.length) {
           await $api.post(
-            `/api/v2/operations/${this.selectedOperationID}/potential-links`,
-            link
+            `/api/v2/operations/${operationID}/potential-links`,
+            links[0]
           );
+          links.shift();
         }
+      } finally {
         await this.getOperations($api);
-      } catch (error) {
-        console.error("Error adding potential links", error);
       }
     },
     async rerunLink($api, link) {
-      try {
-        await $api.post(
-          `/api/v2/operations/${this.selectedOperationID}/potential-links`,
-          link
-        );
-        await this.getOperations($api);
-      } catch (error) {
-        console.error("Error rerunning link", error);
-      }
+      await $api.post(
+        `/api/v2/operations/${this.selectedOperationID}/potential-links`,
+        link
+      );
+      await this.getOperations($api);
     },
     async getFacts($api) {
       if (this.selectedOperationID === "") return;
@@ -208,21 +203,11 @@ export const useOperationStore = defineStore("operationStore", {
           console.error("Error downloading operation", error);
         }
       } else {
-        let csv = [
-          "Time Ran,Ability Name,Agent,Host,pid,Link Command,Plaintext Command",
-        ];
-        this.operations[this.selectedOperationID].chain.forEach((link) => {
-          const rowItems = [];
-          rowItems.push(link.decide);
-          rowItems.push(link.ability.name);
-          rowItems.push(link.paw);
-          rowItems.push(link.host);
-          rowItems.push(link.pid);
-          rowItems.push(link.command);
-          rowItems.push(link.plaintext_command);
-          csv.push(rowItems.join(","));
-        });
-        const blob = new Blob([csv.join("\n")], { type: "text/csv" });
+        const columns = ["Time Ran", "Ability Name", "Agent", "Host", "pid", "Link Command", "Plaintext Command"];
+        const rows = this.operations[this.selectedOperationID].chain.map((link) => [
+          link.decide, link.ability.name, link.paw, link.host, link.pid, link.command, link.plaintext_command,
+        ]);
+        const blob = new Blob([toCsv([columns, ...rows])], { type: "text/csv" });
         this.createDownloadReport(blob, "csv", format);
       }
     },

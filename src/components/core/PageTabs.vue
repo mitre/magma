@@ -3,10 +3,11 @@ import { watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { storeToRefs } from "pinia";
 import { useCoreDisplayStore } from "../../stores/coreDisplayStore.js";
+import { pluginPath } from "@/utils/pluginUtil";
 
 const coreDisplayStore = useCoreDisplayStore();
 
-let { openTabs, activeTab } = storeToRefs(coreDisplayStore);
+const { openTabs, activeTab } = storeToRefs(coreDisplayStore);
 
 const route = useRoute();
 const router = useRouter();
@@ -14,13 +15,11 @@ const router = useRouter();
 watch(route, (route, prevRoute) => {
     if (route.name === "NotFound") return;
     if (route.params.pluginName) {
-        activeTab = route.params.pluginName;
         coreDisplayStore.addTab(
             route.params.pluginName,
-            `/plugins/${route.params.pluginName}`
+            pluginPath(route.params.pluginName)
         );
     } else {
-        activeTab = route.name;
         coreDisplayStore.addTab(route.name, `${route.path}`);
     }
 });

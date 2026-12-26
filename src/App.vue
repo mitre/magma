@@ -46,6 +46,11 @@ main {
     width: calc(100% - 220px);
 }
 
+/* A long line scrolls inside its window. The window itself stays on the screen, with its buttons. */
+.modal-card {
+    max-width: calc(100vw - 40px);
+}
+
 *::-webkit-scrollbar {
   background-color: #0000;
   width: 8px;

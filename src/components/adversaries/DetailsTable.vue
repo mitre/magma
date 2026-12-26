@@ -1,7 +1,9 @@
 <script setup>
 import { storeToRefs } from "pinia";
-import { ref, reactive, watch, inject } from "vue";
+import { computed, nextTick, ref, reactive, watch, inject } from "vue";
+import { useRouter } from "vue-router";
 
+import { useAbilityStore } from "@/stores/abilityStore";
 import { useAdversaryStore } from "@/stores/adversaryStore";
 import { useObjectiveStore } from "@/stores/objectiveStore";
 import { useCoreDisplayStore } from "@/stores/coreDisplayStore";
@@ -10,11 +12,21 @@ import FactBreakdownModal from "@/components/adversaries/FactBreakdownModal.vue"
 import AddAbilitiesFromAdversaryModal from "@/components/adversaries/AddAbilitiesFromAdversaryModal.vue";
 import AbilitySelection from "@/components/abilities/AbilitySelection.vue";
 import DeleteAdversaryConfirmationModal from "./DeleteAdversaryConfirmationModal.vue";
+import ObjectiveSummary from "@/components/objectives/ObjectiveSummary.vue";
+import StepForm from "@/components/adversaries/StepForm.vue";
+import StepValues from "@/components/adversaries/StepValues.vue";
+import { getSystemIcon, getSystemName } from "@/utils/abilityUtil";
+import { describeError } from "@/utils/errorUtil";
+import { objectiveName } from "@/utils/objective";
+import { copyStep, exportProfile, findDependencies, isListedBefore, moveStep, newRow, replaceStep, unknownFields } from "@/utils/profileSteps";
 
 const $api = inject("$api");
+const router = useRouter();
 
 const adversaryStore = useAdversaryStore();
-const { selectedAdversary, selectedAdversaryAbilities } = storeToRefs(adversaryStore);
+const { selectedAdversary, selectedAdversaryRows, selectedAdversarySteps, hasUnsavedChanges } = storeToRefs(adversaryStore);
+const abilityStore = useAbilityStore();
+const { abilities } = storeToRefs(abilityStore);
 const objectiveStore = useObjectiveStore();
 const { objectives } = storeToRefs(objectiveStore);
 const coreDisplayStore = useCoreDisplayStore();
@@ -24,144 +36,41 @@ let isEditingName = ref(false);
 let validation = reactive({
     name: ""
 });
+let isSaving = ref(false);
+let saveError = ref("");
 
-// Ability dependencies
-let undefinedAbilities = ref([]);
-let abilityDependencies = ref({});
-let factBreakdown = ref([]);
-let needsParser = ref([]);
+// Ability dependencies, one for each step
+const dependencies = computed(() => findDependencies(selectedAdversarySteps.value));
+const hasUnmetRequirements = computed(() => dependencies.value.some((step) => step.unmet.length));
+const hasUndefinedAbilities = computed(() => selectedAdversarySteps.value.some((step) => !step.known));
 let isTacticBreakdownActive = ref(false);
-let onHoverLocks = ref([]);
-let onHoverUnlocks = ref([]);
+let hoveredStepId = ref(null);
 
 // Table row drag and drop
-let tableDragTarget = ref(null);
-let tableDragEndIndex = ref(null);
-let tableDragTargetIndex = ref(null);
-let tableDragHoverId = ref(null);
+let tableBody = ref(null);
+let dragIndex = ref(null);
+let dropIndex = ref(null);
+// Read out by screen readers
+let announcement = ref("");
 
 // Abilities
 let selectedAbility = ref({});
+let selectedStep = ref(null);
 
 // Modals
 let showAbilitySelection = ref(false);
 let showCreateEditAbilityModal = ref(false);
 let showAddFromAdversary = ref(false);
 
-findAbilityDependencies();
-
-watch(selectedAdversaryAbilities, () => {
-    findAbilityDependencies();
+watch(() => selectedAdversary.value.adversary_id, () => {
+    isEditingName.value = false;
+    validation.name = "";
+    saveError.value = "";
+    selectedStep.value = null;
 });
 
-function findAbilityDependencies() {
-    const types = {};
-    let factsCollected = [];
-    let factsRequired = [];
-    undefinedAbilities.value = [];
-
-    selectedAdversaryAbilities.value.forEach((ability) => {	
-        let requireTypes = [];
-        let enableTypes = [];
-
-        // Skip building out enable types and require types if ability is unknown
-        if (ability.ability_id !== undefined) {    
-            // Get all parser types from executors
-            ability.executors.forEach((executor) => {
-                executor.parsers.forEach((parser) => {
-                    enableTypes = enableTypes.concat(parser.parserconfigs.map((rel) => rel.source));
-                });
-            });
-            // Get all requirement types
-            ability.requirements.forEach((requirement) => {
-                requireTypes = requireTypes.concat(requirement.relationship_match.map((match) => match.source));
-            });
-        } else {
-            undefinedAbilities.value.push(ability.ability_id);
-        }
-
-        types[ability.ability_id] = {
-            enableTypes: [...new Set(enableTypes)],
-            requireTypes: [...new Set(requireTypes)]
-        };
-    });
-
-    selectedAdversaryAbilities.value.forEach((ability, index) => {
-        const enablesAbilityIds = [];
-        const requiresAbilityIds = [];
-        const requireTypesMet = [];
-
-        // For each parser, look at and forward for any ability it unlocks
-        types[ability.ability_id].enableTypes.forEach((key) => {
-            if(selectedAdversaryAbilities.value) {
-                for (let i = index; i < selectedAdversaryAbilities.value.length; i++) {
-                    if (types[selectedAdversaryAbilities.value[i].ability_id].requireTypes.indexOf(key) > -1) {
-                        enablesAbilityIds.push(selectedAdversaryAbilities.value[i].ability_id);
-                    }
-                }
-            }
-        });
-
-        // For each requirement, look at and before for any ability to unlock it
-        types[ability.ability_id].requireTypes.forEach((requirement) => {
-            let requirementMet = false;
-            for (let i = index; i >= 0; i--) {
-                if (types[selectedAdversaryAbilities.value[i].ability_id].enableTypes.indexOf(requirement) > -1) {
-                    requiresAbilityIds.push(selectedAdversaryAbilities.value[i].ability_id);
-                    requirementMet = true;
-                }
-            }
-            requireTypesMet.push(requirementMet);
-        });
-
-        abilityDependencies.value[ability.ability_id] = {
-            // The ability IDs that this ability will enable
-            enablesAbilityIds: [...new Set(enablesAbilityIds)],
-            // The ability IDs that this ability is dependent on
-            requiresAbilityIds: [...new Set(requiresAbilityIds)],
-            // The names of the parser requirements this ability enables
-            enableTypes: types[ability.ability_id].enableTypes,
-            // The names of the requirements this ability needs from a parser
-            requireTypes: types[ability.ability_id].requireTypes,
-            // Same dimension as requireTypes, but true/false if requirement has been met
-            requireTypesMet: requireTypesMet,
-        };
-
-        // Update fact totals for fact breakdown
-        factsCollected = factsCollected.concat(types[ability.ability_id].enableTypes);
-        factsRequired = factsRequired.concat(types[ability.ability_id].requireTypes);
-    });
-
-    factBreakdown.value = [];
-    factsCollected = [...new Set(factsCollected)];
-    factsRequired = [...new Set(factsRequired)];
-    factsRequired.forEach((fact) => {
-        factBreakdown.value.push({ fact: fact, type: factsCollected.includes(fact) ? 'met' : 'unmet' });
-    });
-    factsCollected.filter(x => !factsRequired.includes(x)).forEach((fact) => {
-        factBreakdown.value.push({ fact: fact, type: 'extra' });
-    });
-
-    hasMetAbilityDependencies();
-}
-
-function hasMetAbilityDependencies() {
-    let isMet = true;
-    needsParser.value = [];
-
-    Object.keys(abilityDependencies.value).forEach((abilityId) => {
-        if (!abilityDependencies.value[abilityId].requireTypesMet.every(((requirement) => requirement))) {
-            isMet = false;
-            try {
-                needsParser.value.push(selectedAdversaryAbilities.value.find((ability) => ability.ability_id === abilityId).name);
-            } catch {
-                needsParser.value.push();
-            }
-        }
-    });
-
-    return isMet;
-}
+// The entries of the list change when an ability is changed, created or deleted
+watch(() => [...abilities.value], () => adversaryStore.updateSelectedAdversaryAbilities());
 
 function getExecutorDetail(detail, ability) {
     const executorNameMap = new Map([
@@ -175,12 +84,13 @@ function getExecutorDetail(detail, ability) {
     let hasPayload = false;
     let hasParser = false;
 
-    if(ability.executors) {
+    if(ability?.executors) {
         ability.executors.forEach((executor) => {
             if (executor.cleanup.length > 0) hasCleanup = true;
             if (executor.parsers.length > 0) hasParser = true;
             if (executor.payloads.length > 0) hasPayload = true;
-            plats.push(`${executor.platform} (${executorNameMap.get(executor.name) || executor.name})`);
+            const text = `${getSystemName(executor.platform)} (${executorNameMap.get(executor.name) || executor.name})`;
+            plats.push({ system: executor.platform, text });
         });
     }
 
@@ -192,9 +102,7 @@ function getExecutorDetail(detail, ability) {
         case 'payload':
             return hasPayload;
         case 'requirements':
-            if(ability.requirements){
-                return ability.requirements.length > 0;
-            }
+            return ability?.requirements?.length > 0;
         case 'platforms':
             return plats;
         default:
@@ -203,13 +111,13 @@ function getExecutorDetail(detail, ability) {
 }
 
 function getTacticBreakdown() {
-    if (!selectedAdversaryAbilities.value) return;
     let counts = {};
-    selectedAdversaryAbilities.value.forEach((ability) => {
-        counts[ability.tactic] ? counts[ability.tactic] += 1 : counts[ability.tactic] = 1;
+    selectedAdversarySteps.value.forEach(({ ability }) => {
+        const tactic = ability?.tactic;
+        counts[tactic] ? counts[tactic] += 1 : counts[tactic] = 1;
     });
     return Object.keys(counts).sort().map((tactic) => {
-        let percent = Math.ceil(counts[tactic] / selectedAdversaryAbilities.value.length * 10000) / 100
+        let percent = Math.ceil(counts[tactic] / selectedAdversarySteps.value.length * 10000) / 100
         return [tactic, percent]
     })
 }
@@ -228,71 +136,111 @@ function hashStringToColor(str) {
     return "#" + ("0" + r.toString(16)).substr(-2) + ("0" + g.toString(16)).substr(-2) + ("0" + b.toString(16)).substr(-2);
 }
 
-function setAbilityHover(abilityId) {
-    if (!abilityDependencies.value[abilityId]) return;
-    onHoverLocks.value = abilityDependencies.value[abilityId].requiresAbilityIds;
-    onHoverUnlocks.value = abilityDependencies.value[abilityId].enablesAbilityIds;
-    if (abilityDependencies.value[abilityId].requireTypes.length) onHoverUnlocks.value.push(abilityId);
-    if (abilityDependencies.value[abilityId].enableTypes.length) onHoverLocks.value.push(abilityId);
+// The step under the mouse shows which steps it needs and which ones it unlocks
+function isHighlighted(relation, step, index) {
+    const hovered = dependencies.value[selectedAdversarySteps.value.findIndex(({ id }) => id === hoveredStepId.value)];
+    if (!hovered) return false;
+    const isHovered = step.id === hoveredStepId.value;
+    return hovered[relation].includes(step.id) || (isHovered && dependencies.value[index][relation === "needs" ? "collects" : "requires"].length > 0);
 }
 
-function startAbilitySwap(event) {
-    tableDragTarget.value = event.target.parentNode;
-    tableDragTargetIndex.value = parseInt(tableDragTarget.value.children[1].children[0].children[0].innerHTML, 10);
+function getStepName(step) {
+    return step.known ? step.ability.name : "Undefined Ability";
 }
 
-function swapAbilitiesHover(event) {
-    if (!event.target.parentNode.children[1]) return;
-    tableDragEndIndex.value = parseInt(event.target.parentNode.children[1].children[0].children[0].innerHTML, 10);
+function getStepNotes(step) {
+    const notes = [];
+    const fields = [...new Set(step.rows.flatMap(unknownFields))];
+    if (!step.known) notes.push(`${step.ability_id} is not on this server`);
+    if (fields.length) notes.push(`Cannot be started, this version does not know: ${fields.join(", ")}`);
+    if (isListedBefore(selectedAdversaryRows.value, step.rows[0])) notes.push("Does not run again: listed before without values");
+    return notes;
 }
 
-function swapAbilities() {
-    const fromIndex = tableDragTargetIndex.value - 1;
-    const toIndex = tableDragEndIndex.value - 1;
-    const temp = selectedAdversaryAbilities.value[fromIndex]; 
-    selectedAdversaryAbilities.value.splice(fromIndex, 1); 
-    selectedAdversaryAbilities.value.splice(toIndex, 0, temp); 
-    tableDragHoverId.value = undefined;
-    tableDragEndIndex.value = undefined;
+function startDrag(event, index) {
+    dragIndex.value = index;
+    event.dataTransfer.effectAllowed = "move";
+    // Firefox does not drag without data
+    event.dataTransfer.setData("text/plain", "");
 }
 
-function selectAbility(ability) {
-    selectedAbility.value = ability;
+function endDrag() {
+    dragIndex.value = null;
+    dropIndex.value = null;
+}
+
+function dropStep(index) {
+    if (dragIndex.value !== null) moveTo(dragIndex.value, index);
+    endDrag();
+}
+
+// The focus is lost when a row moves or goes away
+async function focusStep(index) {
+    await nextTick();
+    tableBody.value.querySelectorAll(".drag [role=button]")[index]?.focus();
+}
+
+function moveWithKey(from, to) {
+    if (to < 0 || to >= selectedAdversarySteps.value.length) return;
+    moveTo(from, to);
+    focusStep(to);
+}
+
+function moveTo(from, to) {
+    if (from === to) return;
+    announcement.value = `${getStepName(selectedAdversarySteps.value[from])} is now step ${to + 1} of ${selectedAdversarySteps.value.length}`;
+    selectedAdversaryRows.value = moveStep(selectedAdversaryRows.value, from, to);
+}
+
+function copy(step, index) {
+    selectedAdversaryRows.value = replaceStep(selectedAdversaryRows.value, step.id, [...step.rows, ...copyStep(step)]);
+    announcement.value = `${getStepName(step)} was copied to step ${index + 2}`;
+}
+
+function remove(step, index) {
+    selectedAdversaryRows.value = replaceStep(selectedAdversaryRows.value, step.id, []);
+    announcement.value = `Step ${index + 1}, ${getStepName(step)}, was removed`;
+    focusStep(Math.min(index, selectedAdversarySteps.value.length - 1));
+}
+
+function changeStep(rows) {
+    selectedAdversaryRows.value = replaceStep(selectedAdversaryRows.value, selectedStep.value.id, rows);
+    selectedStep.value = null;
+}
+
+// Keeps the values that were typed in the form
+function editAbility(rows) {
+    selectedAbility.value = selectedStep.value.ability;
+    changeStep(rows);
     showCreateEditAbilityModal.value = true;
 }
 
-function validateAndSaveAdversary() {
-    if (!selectedAdversary.value.name || !selectedAdversary.value.description) {
-        isEditingName.value = true;
-        validation.name = "Name and description can't be blank";
-        return;
+function isNameValid() {
+    const { name, description } = selectedAdversary.value;
+    validation.name = name?.trim() && description?.trim() ? "" : "Name and description can't be blank";
+    isEditingName.value = Boolean(validation.name);
+    return !validation.name;
+}
+
+async function validateAndSaveAdversary() {
+    if (isSaving.value || !isNameValid()) return;
+    const { adversary_id, name } = selectedAdversary.value;
+    isSaving.value = true;
+    saveError.value = "";
+    try {
+        await adversaryStore.saveSelectedAdversary($api);
+        announcement.value = `${name} was saved`;
+    } catch(error) {
+        console.error("Error saving adversary", error);
+        // The user may have opened another profile in the meantime
+        const isOpen = selectedAdversary.value.adversary_id === adversary_id;
+        saveError.value = `"${name}" was not saved${isOpen ? ", your changes are still here" : ""}. ${describeError(error)}`;
     }
-    adversaryStore.saveSelectedAdversary($api);
-    validation.name = "";
-    isEditingName.value = false;
+    isSaving.value = false;
 }
 
 function exportAdversary() {
-    let yaml = `id: ${selectedAdversary.value.adversary_id}\n`;
-    yaml += `name: ${selectedAdversary.value.name}\n`;
-    yaml += `description: ${selectedAdversary.value.description}\n`;
-    yaml += `objective: ${selectedAdversary.value.objective}\n`;
-    yaml += `atomic_ordering:\n`;
-    selectedAdversaryAbilities.value.forEach((ability) => yaml += `- ${ability.ability_id}\n`);
-    yaml += `abilities:\n`;
-    selectedAdversaryAbilities.value.forEach((ability) => {
-        yaml += ` ${ability.ability_id}:\n`;
-        yaml += `  name:  ${ability.name}\n`;
-        yaml += `  tactic:  ${ability.tactic}\n`;
-        yaml += `  technique_name:  "${ability.technique_name}"\n`;
-        yaml += `  technique_id:  ${ability.technique_id}\n`;
-        yaml += `  executors: \n`;
-        ability.executors.forEach((executor) => {
-            yaml += `   - ${executor.name}:\n`;
-            yaml += `     platform: ${executor.platform}\n`;
-            yaml += `     command: |\n       ${executor.command.replaceAll("\n", "\n       ")}\n`;
-        });
-    });
+    const yaml = exportProfile({ ...selectedAdversary.value, ...adversaryStore.editedProfile }, abilities.value);
 
     const blob = new Blob([yaml], { type: 'application/x-yaml' })
     const url = window.URL.createObjectURL(blob);
@@ -306,12 +254,12 @@ function exportAdversary() {
 }
 
 function addAbilityToAdversary(ability) {
-    selectedAdversaryAbilities.value.push(ability);
+    selectedAdversaryRows.value.push(newRow(ability));
     showAbilitySelection.value = false;
 }
 
-function addAbilitiesFromAdversary(abilities) {
-    abilities.forEach((ability) => addAbilityToAdversary(ability));
+function addStepsFromAdversary(rows) {
+    selectedAdversaryRows.value.push(...rows);
     showAddFromAdversary.value = false;
 }
 </script>
@@ -319,20 +267,24 @@ function addAbilitiesFromAdversary(abilities) {
 <template lang="pug">
 //- Header
 .content(v-if="!isEditingName" @click="isEditingName = true")
-    h3.pointer {{ selectedAdversary.name }} {{ selectedAdversary.name === "New adversary" ? "(click to edit)" : "" }}
+    h3.pointer
+        | {{ selectedAdversary.name }} {{ selectedAdversary.name === "New adversary" ? "(click to edit)" : "" }}
+        button.button.is-small.ml-2(type="button" aria-label="Edit name and description")
+            span.icon
+                font-awesome-icon(icon="fas fa-pencil-alt")
     p.pointer {{ selectedAdversary.description }}
 form.mb-4(v-else)
     .field
         .control
-            input.input.is-large(v-model="selectedAdversary.name" placeholder="Adversary name")
+            input.input.is-large(v-model="selectedAdversary.name" placeholder="Adversary name" aria-label="Adversary name")
     .field
         .control
-            input.input(v-model="selectedAdversary.description" placeholder="Adversary description")
-    p.help.has-text-danger.mb-3(v-if="validation.name") {{ validation.name }}
-    button.button.is-primary(type="button" @click="isEditingName = false") Done
+            input.input(v-model="selectedAdversary.description" placeholder="Adversary description" aria-label="Adversary description")
+    p.help.has-text-danger.mb-3(v-if="validation.name" role="alert") {{ validation.name }}
+    button.button.is-primary(type="button" @click="isNameValid()") Done
 
 //- Button row
-.is-flex.is-align-items-center
+.button-row.is-flex.is-flex-wrap-wrap.is-align-items-center
     button.button.mr-2(@click="showAbilitySelection = true")
         span.icon 
             font-awesome-icon(icon="fas fa-plus") 
@@ -345,19 +297,23 @@ form.mb-4(v-else)
         span.icon 
             font-awesome-icon(icon="fas fa-unlock-alt") 
         span Fact Breakdown
-    .vr
-    span.mr-2 Objective: 
-    .field.mb-0.mr-2
-        .control
-            .select
-                select(v-model="selectedAdversary.objective")
-                    option(v-for="objective in objectives" :value="objective.id") {{ objective.name }}
+    .is-flex.is-align-items-center
+        label.label.mb-0.mr-2(for="profile-objective") Objective
+        .select.is-small.objective-select.mr-2
+            select#profile-objective(v-model="selectedAdversary.objective")
+                option(v-for="objective in objectives" :key="objective.id" :value="objective.id") {{ objectiveName(objective) }}
+        button.button.mr-2(type="button" aria-label="Edit Objective" v-tooltip="'Edit Objective'" :disabled="!objectives.some(({ id }) => id === selectedAdversary.objective)" @click="router.push({ name: 'objectives', query: { edit: selectedAdversary.objective } })")
+            span.icon
+                font-awesome-icon(icon="fas fa-pencil-alt")
+        button.button.mr-2(type="button" aria-label="New Objective" v-tooltip="'New Objective'" @click="router.push({ name: 'objectives', query: { edit: 'new' } })")
+            span.icon
+                font-awesome-icon(icon="fas fa-plus")
     .vr 
     button.button.mr-2(@click="exportAdversary()")
         span.icon 
             font-awesome-icon(icon="fas fa-file-export") 
         span Export 
-    button.button.is-success.mr-2(@click="validateAndSaveAdversary()") 
+    button.button.is-success.mr-2(@click="validateAndSaveAdversary()" :class="{ 'is-loading': isSaving }")
         span.icon
             font-awesome-icon(icon="fas fa-save")
         span Save 
@@ -365,79 +321,96 @@ form.mb-4(v-else)
         span.icon
             font-awesome-icon(icon="fas fa-trash")
         span Delete
+    span(v-if="hasUnsavedChanges") Not saved yet
+ObjectiveSummary.mt-2(:objectiveId="selectedAdversary.objective" :showName="false")
+div(role="alert")
+    .notification.is-danger.mt-3.mb-0(v-if="saveError") {{ saveError }}
+p.is-sr-only(role="status") {{ announcement }}
 
 //- Tactic breakdown
 .tactic-breakdown.pt-4.pb-4(title="Click to expand/collapse" @click="isTacticBreakdownActive = !isTacticBreakdownActive")
     span.tactic-item(v-for="tactic in getTacticBreakdown()" :class="{ 'active': isTacticBreakdownActive }" :style="`width: ${tactic[1]}%; background-color: ${hashStringToColor(tactic[0])};`" v-tooltip="tactic[0]") {{ `${tactic[0]}  ${tactic[1]}%` }}
 
 //- Ability table
-table.table.is-striped.is-fullwidth.is-narrow
-    thead
-        tr
-            th
-            th Ordering 
-            th Name 
-            th Tactic
-            th Technique
-            th Executors
-            th Requires 
-            th Unlocks 
-            th Payload 
-            th Cleanup 
-            th
-    tbody
-        tr.pointer(
-            v-for="(ability, index) in selectedAdversaryAbilities"
-            :class="{ 'row-hover-above': ability.ability_id === tableDragHoverId && tableDragHoverId != undefined && tableDragEndIndex < tableDragTargetIndex, 'row-hover-below': ability.ability_id === tableDragHoverId && tableDragHoverId != undefined && tableDragEndIndex > tableDragTargetIndex, 'orange-row': needsParser.indexOf(ability.name) > -1, 'row-hover': ability.ability_id === tableDragHoverId && tableDragHoverId != undefined, 'red-row-unclickable': undefinedAbilities.indexOf(ability.ability_id) > -1}" 
-            @click="selectAbility(ability)"
-            @mouseenter="setAbilityHover(ability.ability_id)"
-            @mouseleave="onHoverLocks = []; onHoverUnlocks = [];"
-            )
-            td.drag.is-flex.is-align-items-center.is-justify-content-center(@click.stop draggable="true" @dragenter="tableDragHoverId = ability.ability_id" @dragstart="startAbilitySwap" @dragover.prevent="swapAbilitiesHover" @dragend="swapAbilities")
-                span &#9776;
-            td 
-                .icon-text 
-                    span {{ index + 1 }}
-                    span.icon.has-text-danger(v-if="!ability.ability_id")
-                        font-awesome-icon(icon="fas fa-ban")
-                    span.icon.has-text-warning(v-if="needsParser.indexOf(ability.name) > -1")
-                        font-awesome-icon(icon="fas fa-exclamation-triangle") 
-            td {{ ability.ability_id ? ability.name : "Undefined Ability" }}
-            td 
-                span(:style="`border-bottom: 2px ridge ${hashStringToColor(ability.tactic)}`") {{ ability.tactic }}
-            td {{ ability.technique_name }}
-            td 
-                span(v-for="platform in getExecutorDetail('platforms', ability)" v-tooltip="platform")
-                    span.icon.is-small.mr-2
-                        font-awesome-icon(v-if="platform.includes('windows')" icon="fab fa-windows")
-                        font-awesome-icon(v-if="platform.includes('darwin')" icon="fab fa-apple")
-                        font-awesome-icon(v-if="platform.includes('linux')" icon="fab fa-linux")
-            td.has-text-centered(:class="{ 'unlock': onHoverUnlocks.indexOf(ability.ability_id) > -1 }")
-                span(v-if="abilityDependencies[ability.ability_id] && getExecutorDetail('requirements', ability)" v-tooltip="`This ability has requirements: (${abilityDependencies[ability.ability_id].requireTypes})`")
-                    span.icon.is-small
-                        font-awesome-icon(icon="fas fa-lock") 
-            td.has-text-centered(:class="{ 'lock': onHoverLocks.indexOf(ability.ability_id) > -1 }")
-                span(v-if="abilityDependencies[ability.ability_id] && getExecutorDetail('parser', ability)" v-tooltip="`This ability unlocks other abilities: (${abilityDependencies[ability.ability_id].enableTypes})`")
-                    span.icon.is-small
-                        font-awesome-icon(icon="fas fa-key")
-            td.has-text-centered 
-                span(v-if="getExecutorDetail('payload', ability)" v-tooltip="'This ability uses a payload'")
-                    span.icon.is-small
-                        font-awesome-icon(icon="fas fa-weight-hanging")
-            td.has-text-centered
-                span(v-if="getExecutorDetail('cleanup', ability)" v-tooltip="'This ability can clean itself up'")
-                    span.icon.is-small
-                        font-awesome-icon(icon="fas fa-trash")
-            td.has-text-centered
-                button.delete(@click.stop="selectedAdversaryAbilities.splice(index, 1)")
+.table-container.mb-5
+    table.table.is-striped.is-fullwidth.is-narrow
+        thead
+            tr
+                th
+                    span.is-sr-only Move
+                th Ordering 
+                th Name 
+                th Tactic
+                th Technique
+                th Executors
+                th Requires 
+                th Unlocks 
+                th Payload 
+                th Cleanup 
+                th
+                    span.is-sr-only Copy or remove
+        tbody(ref="tableBody")
+            tr.pointer(
+                v-for="(step, index) in selectedAdversarySteps"
+                :key="step.id"
+                :class="{ 'row-hover': index === dropIndex, 'row-hover-above': index === dropIndex && dropIndex < dragIndex, 'row-hover-below': index === dropIndex && dropIndex > dragIndex, 'orange-row': dependencies[index].unmet.length, 'red-row': !step.known }"
+                @click="selectedStep = step"
+                @mouseenter="hoveredStepId = step.id"
+                @mouseleave="hoveredStepId = null"
+                @dragover.prevent="dropIndex = index"
+                @drop.prevent="dropStep(index)"
+                )
+                td.drag(@click.stop draggable="true" @dragstart="startDrag($event, index)" @dragend="endDrag()")
+                    span(role="button" tabindex="0" :aria-label="`Move step ${index + 1}, ${getStepName(step)}: press the up or down arrow key`" @keydown.up.prevent="moveWithKey(index, index - 1)" @keydown.down.prevent="moveWithKey(index, index + 1)") &#9776;
+                td 
+                    .icon-text 
+                        span {{ index + 1 }}
+                        span.icon.has-text-danger(v-if="!step.known")
+                            font-awesome-icon(icon="fas fa-ban")
+                        span.icon.has-text-warning(v-if="dependencies[index].unmet.length" v-tooltip="`No step collects: ${dependencies[index].unmet.join(', ')}`")
+                            font-awesome-icon(icon="fas fa-exclamation-triangle") 
+                td.step
+                    button.step-name(type="button") {{ getStepName(step) }}
+                    p.help.has-text-warning(v-for="note in getStepNotes(step)") {{ note }}
+                    StepValues(:rows="step.rows")
+                td 
+                    span(v-if="step.known" :style="`border-bottom: 2px ridge ${hashStringToColor(step.ability.tactic)}`") {{ step.ability.tactic }}
+                td {{ step.ability?.technique_name }}
+                td 
+                    span(v-for="{ system, text } in getExecutorDetail('platforms', step.ability)" v-tooltip="text")
+                        span.icon.is-small.mr-2
+                            font-awesome-icon(:icon="getSystemIcon(system)")
+                        span.is-sr-only {{ text }}
+                td.has-text-centered(:class="{ 'unlock': isHighlighted('unlocks', step, index) }")
+                    span(v-if="getExecutorDetail('requirements', step.ability)" v-tooltip="`This ability has requirements: (${dependencies[index].requires})`")
+                        span.icon.is-small
+                            font-awesome-icon(icon="fas fa-lock") 
+                td.has-text-centered(:class="{ 'lock': isHighlighted('needs', step, index) }")
+                    span(v-if="getExecutorDetail('parser', step.ability)" v-tooltip="`This ability unlocks other abilities: (${dependencies[index].collects})`")
+                        span.icon.is-small
+                            font-awesome-icon(icon="fas fa-key")
+                td.has-text-centered 
+                    span(v-if="getExecutorDetail('payload', step.ability)" v-tooltip="'This ability uses a payload'")
+                        span.icon.is-small
+                            font-awesome-icon(icon="fas fa-weight-hanging")
+                td.has-text-centered
+                    span(v-if="getExecutorDetail('cleanup', step.ability)" v-tooltip="'This ability can clean itself up'")
+                        span.icon.is-small
+                            font-awesome-icon(icon="fas fa-trash")
+                td.has-text-centered
+                    .is-flex.is-align-items-center
+                        button.button.is-small.mr-2(type="button" :aria-label="`Copy step ${index + 1}, ${getStepName(step)}`" v-tooltip="'Copy'" @click.stop="copy(step, index)")
+                            span.icon.is-small
+                                font-awesome-icon(icon="far fa-copy")
+                        button.delete(type="button" :aria-label="`Remove step ${index + 1}, ${getStepName(step)}`" @click.stop="remove(step, index)")
 
-.container.has-text-centered(v-if="!selectedAdversaryAbilities.length")
+.container.has-text-centered(v-if="!selectedAdversarySteps.length")
     p This profile has no abilities
-.icon-text(v-if="needsParser.length")
+.icon-text(v-if="hasUnmetRequirements")
     span.icon.has-text-warning
         font-awesome-icon(icon="fas fa-exclamation-triangle")
     span One or more of the abilities have unmet requirements, which may result in a failed operation if ran sequentially.
-.icon-text.mt-2(v-if="undefinedAbilities.length")
+.icon-text.mt-2(v-if="hasUndefinedAbilities")
     span.icon.has-text-danger 
         font-awesome-icon(icon="fas fa-ban") 
     span One or more of the referenced abilities are not defined
@@ -447,21 +420,50 @@ AbilitySelection(:active="showAbilitySelection" @select="addAbilityToAdversary" 
 
 CreateEditAbility(:ability="selectedAbility" :active="showCreateEditAbilityModal" :creating="false" @close="showCreateEditAbilityModal = false")
 
-FactBreakdownModal(:breakdown="factBreakdown")
+StepForm(v-if="selectedStep" :step="selectedStep" @done="changeStep" @close="selectedStep = null" @edit-ability="editAbility")
 
-AddAbilitiesFromAdversaryModal(:active="showAddFromAdversary" @select="addAbilitiesFromAdversary" @close="showAddFromAdversary = false")
+FactBreakdownModal(:steps="selectedAdversarySteps" :dependencies="dependencies")
+
+AddAbilitiesFromAdversaryModal(:active="showAddFromAdversary" @select="addStepsFromAdversary" @close="showAddFromAdversary = false")
 
 DeleteAdversaryConfirmationModal
 </template>
 
 <style scoped>
+.button-row {
+    row-gap: 0.5rem;
+}
+
+.objective-select,
+.objective-select select {
+    max-width: 14rem;
+}
+
 .drag {
     cursor: grab;
 }
 
-.red-row-unclickable {
-    pointer-events: none;
-    font-weight: bold;
+/* Long values may break anywhere, which would make the column one letter wide */
+.step {
+    min-width: 12rem;
+}
+
+.step-name {
+    background: none;
+    border: none;
+    padding: 0;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+.table th,
+.table td {
+    padding: 0.5em 1em;
+}
+
+.red-row {
     border: 3px solid #8B0000;
 }
 

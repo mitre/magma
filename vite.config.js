@@ -23,6 +23,11 @@ export default defineConfig({
     // vite 7.3 strips legal comments from minified output by default.
     legalComments: "inline",
   },
+  test: {
+    environment: "jsdom",
+    globals: true,
+    setupFiles: "./src/tests/setup.js",
+  },
   resolve: {
     alias: {
       "@": fileURLToPath(new URL("./src", import.meta.url))

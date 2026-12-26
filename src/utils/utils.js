@@ -108,6 +108,37 @@ export function getReadableTime(date) {
   ).toLocaleString("en-US", { timeZoneName: "short" });
 }
 
+const toDate = (text) => new Date(`${text.replace(" ", "T").replace(/Z$/, "")}Z`);
+
+function describeDuration(seconds) {
+  if (seconds < 60) return `${seconds} s`;
+  const minutes = Math.floor(seconds / 60);
+  if (minutes < 60) return seconds % 60 ? `${minutes} min ${seconds % 60} s` : `${minutes} min`;
+  return minutes % 60 ? `${Math.floor(minutes / 60)} h ${minutes % 60} min` : `${Math.floor(minutes / 60)} h`;
+}
+
+/**
+ * A time in few words, all times as the server sends them
+ * @param at {string}
+ * @param until {string} - Optional, for how long it took
+ * @param start {string} - Optional, the start of the operation. The day is told only if it is another one
+ * @returns {{ short: string, full: string }} - (i.e.) '9:31:24 AM · 2 s', and with the day and the time zone
+ */
+export function getShortTime(at, until = "", start = "") {
+  if (!at) return { short: "", full: "" };
+  const date = toDate(at);
+  const isSameDay = start && toDate(start).toDateString() === date.toDateString();
+  const seconds = until ? Math.round((toDate(until) - date) / 1000) : NaN;
+  const day = isSameDay ? "" : `${date.toLocaleDateString("en-US", { month: "numeric", day: "numeric" })}, `;
+  return {
+    short: `${day}${date.toLocaleTimeString("en-US")}${seconds >= 0 ? ` · ${describeDuration(seconds)}` : ""}`,
+    full: [at, until].filter(Boolean).map(getReadableTime).join(" to "),
+  };
+}
+
+// The end of a list that is not shown in full: " and 3 more"
+export const andMore = (all, shown) => (all > shown ? ` and ${all - shown} more` : "");
+
 export function b64DecodeUnicode(str) {
   //https://stackoverflow.com/a/30106551
   if (str != null) {

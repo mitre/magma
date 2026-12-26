@@ -4,6 +4,7 @@ import { useAgentStore } from "../../stores/agentStore";
 import { useCoreDisplayStore } from "../../stores/coreDisplayStore";
 import { storeToRefs } from "pinia";
 import { getAgentStatus } from "@/utils/agentUtil.js";
+import { getSystemName } from "@/utils/abilityUtil";
 
 const $api = inject("$api");
 
@@ -127,7 +128,7 @@ function saveAgent() {
                         td {{ selectedAgent.architecture }}
                     tr
                         th.has-text-right Platform
-                        td {{ selectedAgent.pid }}
+                        td {{ getSystemName(selectedAgent.platform) }}
                     tr
                         th.has-text-right PID
                         td {{ selectedAgent.pid }}

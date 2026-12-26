@@ -24,7 +24,7 @@ onMounted(async () => {
   await operationStore.getOperations($api);
   exfilStore.loadFiles($api, selectedOperationId.value);
   // Add folders to folder state (open close)
-  Object.keys(files).forEach((agentName) => {
+  Object.keys(files.value).forEach((agentName) => {
     folderState[agentName] = false;
   });
 });

@@ -3,6 +3,7 @@ import { ref, inject, onMounted, watch } from "vue";
 import { useAgentStore } from '../../stores/agentStore';
 import { useAbilityStore } from '../../stores/abilityStore';
 import { useCoreDisplayStore } from "../../stores/coreDisplayStore";
+import { getSystemName } from "@/utils/abilityUtil";
 import { storeToRefs } from "pinia";
 import { toast } from "bulma-toast";
 
@@ -131,17 +132,17 @@ function copyCommandToClipboard(command) {
                             span.icon.is-large
                                 font-awesome-icon(icon="fab fa-linux").fa-2x
                             br
-                            span linux
+                            span {{ getSystemName('linux') }}
                         .has-text-centered.platform(v-if="platforms.includes('windows')" :class="{ 'selected': selectedPlatform === 'windows' }" @click="changePlatform('windows')")
                             span.icon.is-large
                                 font-awesome-icon(icon="fab fa-windows").fa-2x
                             br
-                            span windows
+                            span {{ getSystemName('windows') }}
                         .has-text-centered.platform(v-if="platforms.includes('darwin')" :class="{ 'selected': selectedPlatform === 'darwin' }" @click="changePlatform('darwin')")
                             span.icon.is-large
                                 font-awesome-icon(icon="fab fa-apple").fa-2x
                             br
-                            span darwin
+                            span {{ getSystemName('darwin') }}
             form.mt-4
                 div(v-for="field in agentFields" :key="field.name")
                     .field.is-horizontal.mb-2
@@ -163,7 +164,7 @@ function copyCommandToClipboard(command) {
                             font-awesome-icon(v-if="command.platform === 'windows'" icon="fab fa-windows")
                             font-awesome-icon(v-if="command.platform === 'darwin'" icon="fab fa-apple")
                             font-awesome-icon(v-if="command.platform === 'linux'" icon="fab fa-linux")
-                        span {{ command.platform }}
+                        span {{ getSystemName(command.platform) }}
                     span.tag {{ command.executor }}
                 p.mb-3 {{ command.description }}
                 .box.p-0
@@ -181,7 +182,7 @@ function copyCommandToClipboard(command) {
                                 font-awesome-icon(v-if="command.platform === 'windows'" icon="fab fa-windows")
                                 font-awesome-icon(v-if="command.platform === 'darwin'" icon="fab fa-apple")
                                 font-awesome-icon(v-if="command.platform === 'linux'" icon="fab fa-linux")
-                            span {{ command.platform }}
+                            span {{ getSystemName(command.platform) }}
                         span.tag {{ command.executor }}
                     p {{ variation.description }}
                     .box.p-0

@@ -1,0 +1,582 @@
+{
+  "id": "7c1e0000-0000-4000-8000-000000000001",
+  "name": "Notice a file drop",
+  "host_group": [
+    {
+      "paw": "abcdef",
+      "sleep_min": 30,
+      "sleep_max": 60,
+      "watchdog": 0,
+      "group": "lab",
+      "architecture": "unknown",
+      "platform": "linux",
+      "server": "://None:None",
+      "upstream_dest": "://None:None",
+      "username": "unknown",
+      "location": "unknown",
+      "pid": 0,
+      "ppid": 0,
+      "trusted": true,
+      "executors": [
+        "sh"
+      ],
+      "privilege": "User",
+      "exe_name": "unknown",
+      "host": "lab-ws-01",
+      "contact": "unknown",
+      "proxy_receivers": {},
+      "proxy_chain": [],
+      "origin_link_id": "",
+      "deadman_enabled": false,
+      "available_contacts": [
+        "unknown"
+      ],
+      "host_ip_addrs": [],
+      "display_name": "lab-ws-01$unknown",
+      "created": "2026-12-22T09:00:00Z",
+      "last_seen": "2026-12-22T09:00:00Z",
+      "links": [],
+      "pending_contact": "unknown",
+      "status": "dead"
+    }
+  ],
+  "adversary": {
+    "adversary_id": "File drop",
+    "name": "adv",
+    "description": "",
+    "atomic_ordering": [
+      "ab-find-names",
+      "ab-marker",
+      "ab-list-folder"
+    ],
+    "objective": "495a9828-cab1-44dd-a0ca-66e58177d8cc",
+    "tags": [],
+    "has_repeatable_abilities": false,
+    "plugin": ""
+  },
+  "jitter": "2/8",
+  "planner": {
+    "id": "atomic",
+    "name": "atomic",
+    "module": "app.planners.atomic",
+    "params": {},
+    "description": null,
+    "stopping_conditions": [],
+    "ignore_enforcement_modules": [],
+    "allow_repeatable_abilities": false,
+    "plugin": ""
+  },
+  "start": "2026-12-22T09:00:00Z",
+  "state": "finished",
+  "obfuscator": "plain-text",
+  "autonomous": 1,
+  "chain": [
+    {
+      "id": "l-101",
+      "paw": "abcdef",
+      "command": "cat /etc/hosts",
+      "plaintext_command": "cat /etc/hosts",
+      "status": 0,
+      "score": 0,
+      "decide": "2026-12-22T09:00:05Z",
+      "pin": 0,
+      "pid": "42",
+      "facts": [
+        {
+          "unique": "remote.host.namealpha",
+          "trait": "remote.host.name",
+          "name": "remote.host.name",
+          "value": "alpha",
+          "created": "2026-12-22T09:00:40Z",
+          "score": 1,
+          "source": "op",
+          "origin_type": "LEARNED",
+          "links": [
+            "l-101"
+          ],
+          "relationships": [],
+          "limit_count": -1,
+          "collected_by": [
+            "abcdef"
+          ],
+          "technique_id": null
+        },
+        {
+          "unique": "remote.host.namebravo",
+          "trait": "remote.host.name",
+          "name": "remote.host.name",
+          "value": "bravo",
+          "created": "2026-12-22T09:00:40Z",
+          "score": 1,
+          "source": "op",
+          "origin_type": "LEARNED",
+          "links": [
+            "l-101"
+          ],
+          "relationships": [],
+          "limit_count": -1,
+          "collected_by": [
+            "abcdef"
+          ],
+          "technique_id": null
+        }
+      ],
+      "relationships": [],
+      "used": [],
+      "unique": "l-101",
+      "collect": "2026-12-22T09:00:31Z",
+      "finish": "2026-12-22T09:00:40Z",
+      "ability": {
+        "ability_id": "ab-find-names",
+        "tactic": "discovery",
+        "technique_name": "Remote System Discovery",
+        "technique_id": "T1018",
+        "name": "Find computer names",
+        "description": null,
+        "executors": [
+          {
+            "name": "sh",
+            "platform": "linux",
+            "command": "cat /etc/hosts",
+            "code": null,
+            "language": null,
+            "build_target": null,
+            "payloads": [],
+            "uploads": [],
+            "timeout": 60,
+            "parsers": [],
+            "cleanup": [],
+            "variations": [],
+            "additional_info": {}
+          }
+        ],
+        "requirements": [],
+        "privilege": null,
+        "repeatable": false,
+        "buckets": [],
+        "additional_info": {},
+        "access": {},
+        "singleton": false,
+        "plugin": "",
+        "delete_payload": true
+      },
+      "executor": {
+        "name": "sh",
+        "platform": "linux",
+        "command": "cat /etc/hosts",
+        "code": null,
+        "language": null,
+        "build_target": null,
+        "payloads": [],
+        "uploads": [],
+        "timeout": 60,
+        "parsers": [],
+        "cleanup": [],
+        "variations": [],
+        "additional_info": {}
+      },
+      "cleanup": 0,
+      "visibility": {
+        "score": 50,
+        "adjustments": []
+      },
+      "host": "lab-ws-01",
+      "output": "False",
+      "deadman": false
+    },
+    {
+      "id": "l-102",
+      "paw": "abcdef",
+      "command": "touch /tmp/alpha",
+      "plaintext_command": "touch /tmp/alpha",
+      "status": 0,
+      "score": 0,
+      "decide": "2026-12-22T09:00:45Z",
+      "pin": 0,
+      "pid": "42",
+      "facts": [],
+      "relationships": [],
+      "used": [
+        {
+          "unique": "remote.host.namealpha",
+          "trait": "remote.host.name",
+          "name": "remote.host.name",
+          "value": "alpha",
+          "created": "2026-12-22T09:00:40Z",
+          "score": 1,
+          "source": "op",
+          "origin_type": "LEARNED",
+          "links": [
+            "l-101"
+          ],
+          "relationships": [],
+          "limit_count": -1,
+          "collected_by": [
+            "abcdef"
+          ],
+          "technique_id": null
+        }
+      ],
+      "unique": "l-102",
+      "collect": "2026-12-22T09:01:12Z",
+      "finish": "2026-12-22T09:01:13Z",
+      "ability": {
+        "ability_id": "ab-marker",
+        "tactic": "collection",
+        "technique_name": "Local Data Staging",
+        "technique_id": "T1074.001",
+        "name": "Write a marker file",
+        "description": null,
+        "executors": [
+          {
+            "name": "sh",
+            "platform": "linux",
+            "command": "touch /tmp/#{remote.host.name}",
+            "code": null,
+            "language": null,
+            "build_target": null,
+            "payloads": [],
+            "uploads": [],
+            "timeout": 60,
+            "parsers": [],
+            "cleanup": [
+              "rm /tmp/#{remote.host.name}"
+            ],
+            "variations": [],
+            "additional_info": {}
+          }
+        ],
+        "requirements": [],
+        "privilege": null,
+        "repeatable": false,
+        "buckets": [],
+        "additional_info": {},
+        "access": {},
+        "singleton": false,
+        "plugin": "",
+        "delete_payload": true
+      },
+      "executor": {
+        "name": "sh",
+        "platform": "linux",
+        "command": "touch /tmp/#{remote.host.name}",
+        "code": null,
+        "language": null,
+        "build_target": null,
+        "payloads": [],
+        "uploads": [],
+        "timeout": 60,
+        "parsers": [],
+        "cleanup": [
+          "rm /tmp/#{remote.host.name}"
+        ],
+        "variations": [],
+        "additional_info": {}
+      },
+      "cleanup": 0,
+      "visibility": {
+        "score": 50,
+        "adjustments": []
+      },
+      "host": "lab-ws-01",
+      "output": "False",
+      "deadman": false
+    },
+    {
+      "id": "l-103",
+      "paw": "abcdef",
+      "command": "touch /tmp/bravo",
+      "plaintext_command": "touch /tmp/bravo",
+      "status": 124,
+      "score": 0,
+      "decide": "2026-12-22T09:01:20Z",
+      "pin": 0,
+      "pid": "42",
+      "facts": [],
+      "relationships": [],
+      "used": [
+        {
+          "unique": "remote.host.namebravo",
+          "trait": "remote.host.name",
+          "name": "remote.host.name",
+          "value": "bravo",
+          "created": "2026-12-22T09:00:40Z",
+          "score": 1,
+          "source": "op",
+          "origin_type": "LEARNED",
+          "links": [
+            "l-101"
+          ],
+          "relationships": [],
+          "limit_count": -1,
+          "collected_by": [
+            "abcdef"
+          ],
+          "technique_id": null
+        }
+      ],
+      "unique": "l-103",
+      "collect": "2026-12-22T09:01:50Z",
+      "finish": "2026-12-22T09:02:52Z",
+      "ability": {
+        "ability_id": "ab-marker",
+        "tactic": "collection",
+        "technique_name": "Local Data Staging",
+        "technique_id": "T1074.001",
+        "name": "Write a marker file",
+        "description": null,
+        "executors": [
+          {
+            "name": "sh",
+            "platform": "linux",
+            "command": "touch /tmp/#{remote.host.name}",
+            "code": null,
+            "language": null,
+            "build_target": null,
+            "payloads": [],
+            "uploads": [],
+            "timeout": 60,
+            "parsers": [],
+            "cleanup": [
+              "rm /tmp/#{remote.host.name}"
+            ],
+            "variations": [],
+            "additional_info": {}
+          }
+        ],
+        "requirements": [],
+        "privilege": null,
+        "repeatable": false,
+        "buckets": [],
+        "additional_info": {},
+        "access": {},
+        "singleton": false,
+        "plugin": "",
+        "delete_payload": true
+      },
+      "executor": {
+        "name": "sh",
+        "platform": "linux",
+        "command": "touch /tmp/#{remote.host.name}",
+        "code": null,
+        "language": null,
+        "build_target": null,
+        "payloads": [],
+        "uploads": [],
+        "timeout": 60,
+        "parsers": [],
+        "cleanup": [
+          "rm /tmp/#{remote.host.name}"
+        ],
+        "variations": [],
+        "additional_info": {}
+      },
+      "cleanup": 0,
+      "visibility": {
+        "score": 50,
+        "adjustments": []
+      },
+      "host": "lab-ws-01",
+      "output": "False",
+      "deadman": false
+    },
+    {
+      "id": "l-104",
+      "paw": "abcdef",
+      "command": "rm /tmp/alpha",
+      "plaintext_command": "rm /tmp/alpha",
+      "status": 0,
+      "score": 0,
+      "decide": "2026-12-22T09:03:05Z",
+      "pin": 0,
+      "pid": "42",
+      "facts": [],
+      "relationships": [],
+      "used": [],
+      "unique": "l-104",
+      "collect": "2026-12-22T09:03:31Z",
+      "finish": "2026-12-22T09:03:40Z",
+      "ability": {
+        "ability_id": "ab-marker",
+        "tactic": "collection",
+        "technique_name": "Local Data Staging",
+        "technique_id": "T1074.001",
+        "name": "Write a marker file",
+        "description": null,
+        "executors": [
+          {
+            "name": "sh",
+            "platform": "linux",
+            "command": "touch /tmp/#{remote.host.name}",
+            "code": null,
+            "language": null,
+            "build_target": null,
+            "payloads": [],
+            "uploads": [],
+            "timeout": 60,
+            "parsers": [],
+            "cleanup": [
+              "rm /tmp/#{remote.host.name}"
+            ],
+            "variations": [],
+            "additional_info": {}
+          }
+        ],
+        "requirements": [],
+        "privilege": null,
+        "repeatable": false,
+        "buckets": [],
+        "additional_info": {},
+        "access": {},
+        "singleton": false,
+        "plugin": "",
+        "delete_payload": true
+      },
+      "executor": {
+        "name": "sh",
+        "platform": "linux",
+        "command": "touch /tmp/#{remote.host.name}",
+        "code": null,
+        "language": null,
+        "build_target": null,
+        "payloads": [],
+        "uploads": [],
+        "timeout": 60,
+        "parsers": [],
+        "cleanup": [
+          "rm /tmp/#{remote.host.name}"
+        ],
+        "variations": [],
+        "additional_info": {}
+      },
+      "cleanup": 1,
+      "visibility": {
+        "score": 50,
+        "adjustments": []
+      },
+      "host": "lab-ws-01",
+      "output": "False",
+      "deadman": false
+    },
+    {
+      "id": "l-105",
+      "paw": "abcdef",
+      "command": "rm /tmp/bravo",
+      "plaintext_command": "rm /tmp/bravo",
+      "status": 1,
+      "score": 0,
+      "decide": "2026-12-22T09:03:05Z",
+      "pin": 0,
+      "pid": "42",
+      "facts": [],
+      "relationships": [],
+      "used": [],
+      "unique": "l-105",
+      "collect": "2026-12-22T09:03:41Z",
+      "finish": "2026-12-22T09:03:50Z",
+      "ability": {
+        "ability_id": "ab-marker",
+        "tactic": "collection",
+        "technique_name": "Local Data Staging",
+        "technique_id": "T1074.001",
+        "name": "Write a marker file",
+        "description": null,
+        "executors": [
+          {
+            "name": "sh",
+            "platform": "linux",
+            "command": "touch /tmp/#{remote.host.name}",
+            "code": null,
+            "language": null,
+            "build_target": null,
+            "payloads": [],
+            "uploads": [],
+            "timeout": 60,
+            "parsers": [],
+            "cleanup": [
+              "rm /tmp/#{remote.host.name}"
+            ],
+            "variations": [],
+            "additional_info": {}
+          }
+        ],
+        "requirements": [],
+        "privilege": null,
+        "repeatable": false,
+        "buckets": [],
+        "additional_info": {},
+        "access": {},
+        "singleton": false,
+        "plugin": "",
+        "delete_payload": true
+      },
+      "executor": {
+        "name": "sh",
+        "platform": "linux",
+        "command": "touch /tmp/#{remote.host.name}",
+        "code": null,
+        "language": null,
+        "build_target": null,
+        "payloads": [],
+        "uploads": [],
+        "timeout": 60,
+        "parsers": [],
+        "cleanup": [
+          "rm /tmp/#{remote.host.name}"
+        ],
+        "variations": [],
+        "additional_info": {}
+      },
+      "cleanup": 1,
+      "visibility": {
+        "score": 50,
+        "adjustments": []
+      },
+      "host": "lab-ws-01",
+      "output": "False",
+      "deadman": false
+    }
+  ],
+  "auto_close": true,
+  "visibility": 50,
+  "objective": {
+    "id": "obj",
+    "name": "Notice staging",
+    "description": "Do we notice files that are put in place?",
+    "goals": [
+      {
+        "target": "remote.host.name",
+        "value": "*",
+        "count": 2,
+        "operator": "*",
+        "achieved": true
+      },
+      {
+        "target": "host.file.path",
+        "value": "/srv",
+        "count": 1,
+        "operator": "in",
+        "achieved": false
+      },
+      {
+        "target": "domain.user.name",
+        "value": "sam",
+        "count": 1,
+        "operator": "==",
+        "achieved": false
+      }
+    ],
+    "percentage": 33.33333333333333
+  },
+  "use_learning_parsers": true,
+  "group": "",
+  "source": {
+    "id": "basic",
+    "name": "src",
+    "facts": [],
+    "rules": [],
+    "adjustments": [],
+    "relationships": [],
+    "plugin": ""
+  }
+}

@@ -1,6 +1,7 @@
 <script setup>
 import { inject, reactive, ref, onMounted, computed } from "vue";
 import { storeToRefs } from "pinia";
+import { toast } from "bulma-toast";
 
 import { useAdversaryStore } from "@/stores/adversaryStore";
 import { useAbilityStore } from "@/stores/abilityStore";
@@ -8,6 +9,7 @@ import { useObjectiveStore } from "@/stores/objectiveStore";
 import DetailsTable from "@/components/adversaries/DetailsTable.vue";
 import { useCoreDisplayStore } from "@/stores/coreDisplayStore";
 import ImportModal from "@/components/adversaries/ImportModal.vue";
+import { describeError } from "@/utils/errorUtil";
 
 const $api = inject("$api");
 
@@ -32,10 +34,26 @@ onMounted(async () => {
 });
 
 function selectAdversary(adversary) {
-    selectedAdversary.value = adversary; 
-    adversaryStore.updateSelectedAdversaryAbilities();
+    adversaryStore.selectAdversary(adversary);
     isAdversaryDropdownOpen.value = false;
     adversarySearchQuery.value = "";
+}
+
+async function createAdversary() {
+    try {
+        await adversaryStore.createAdversary($api);
+    } catch(error) {
+        console.error("Error creating an adversary", error);
+        toast({
+            // As text, because it holds words of the server
+            message: document.createTextNode(`The profile was not created. ${describeError(error)}`),
+            type: "is-danger",
+            dismissible: true,
+            pauseOnHover: true,
+            duration: 8000,
+            position: "bottom-right",
+        });
+    }
 }
 </script>
 
@@ -48,20 +66,20 @@ hr
 
 //- Adversary Selection
 #select-adversary.is-flex.is-align-items-center.mb-4
-    .dropdown.searchable.is-flex-grow-1.mr-2(:class="{ 'is-active': isAdversaryDropdownOpen }" @mouseenter="isAdversaryDropdownOpen = true" @mouseleave="isAdversaryDropdownOpen = false")
+    .dropdown.searchable.is-flex-grow-1.mr-2(:class="{ 'is-active': isAdversaryDropdownOpen }" @mouseenter="isAdversaryDropdownOpen = true" @mouseleave="isAdversaryDropdownOpen = false" @keydown.esc="isAdversaryDropdownOpen = false")
         .dropdown-trigger
-            button.button.is-fullwidth(type="button" aria-haspopup="true" aria-controls="dropdown-menu")
+            button.button.is-fullwidth(type="button" aria-controls="adversary-list" :aria-expanded="isAdversaryDropdownOpen" @click="isAdversaryDropdownOpen = true")
                 span {{ selectedAdversary.name || 'Select an adversary' }} 
                 span.icon.is-small
                     font-awesome-icon(icon="fas fa-angle-down" aria-hidden="true")
-        .dropdown-menu.is-fullwidth(role="menu")
+        #adversary-list.dropdown-menu.is-fullwidth
             .dropdown-content
                 .dropdown-item 
-                    input.input(v-model="adversarySearchQuery" placeholder="Search for an adversary...")
+                    input.input(v-model="adversarySearchQuery" placeholder="Search for an adversary..." aria-label="Search for an adversary")
                 .dropdown-divider
-                a.dropdown-item(v-for="adversary in filteredAdversaries" @click="selectAdversary(adversary)" :class="{ 'is-active': adversary.adversary_id === selectedAdversary.adversary_id }") {{ adversary.name }}
+                button.dropdown-item(type="button" v-for="adversary in filteredAdversaries" @click="selectAdversary(adversary)" :class="{ 'is-active': adversary.adversary_id === selectedAdversary.adversary_id }") {{ adversary.name }}
                 p.has-text-centered(v-if="!filteredAdversaries.length") No results
-    button.button.is-primary.mr-2(type="button" @click="adversaryStore.createAdversary($api)")
+    button.button.is-primary.mr-2(type="button" @click="createAdversary()")
         span.icon 
             font-awesome-icon(icon="fas fa-plus") 
         span New Profile

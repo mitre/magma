@@ -1,0 +1,24 @@
+import { config } from "@vue/test-utils";
+import { createTestingPinia } from "@pinia/testing";
+import { routeLocationKey, routerKey } from "vue-router";
+import { vi } from "vitest";
+
+// The charts draw on a canvas, which the test browser does not have.
+vi.mock("echarts", () => ({
+  init: () => ({
+    showLoading: vi.fn(),
+    hideLoading: vi.fn(),
+    setOption: vi.fn(),
+    resize: vi.fn(),
+  }),
+}));
+
+// What main.js gives to every component. The stores do not call a server.
+config.global.plugins = [createTestingPinia({ createSpy: vi.fn })];
+config.global.provide = {
+  $api: { get: vi.fn(), post: vi.fn(), patch: vi.fn(), put: vi.fn(), delete: vi.fn() },
+  [routerKey]: { push: vi.fn(), replace: vi.fn() },
+  [routeLocationKey]: { query: {} },
+};
+config.global.stubs = { "font-awesome-icon": true, "router-link": true };
+config.global.directives = { tooltip: {} };

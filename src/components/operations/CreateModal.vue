@@ -1,8 +1,8 @@
 <script setup>
-import { ref, inject, onMounted } from "vue";
+import { ref, inject, onMounted, watch } from "vue";
 import { storeToRefs } from "pinia";
 import { toast } from 'bulma-toast';
-import { sanitizeInput, validateInput } from "@/utils/sanitize";
+import { validateInput } from "@/utils/sanitize";
 
 import { useCoreDisplayStore } from "@/stores/coreDisplayStore";
 import { useOperationStore } from '@/stores/operationStore';
@@ -10,6 +10,9 @@ import { useAdversaryStore } from "@/stores/adversaryStore";
 import { useCoreStore } from "@/stores/coreStore";
 import { useAgentStore } from "@/stores/agentStore";
 import { useSourceStore } from "@/stores/sourceStore";
+import { useObjectiveStore } from "@/stores/objectiveStore";
+import ObjectiveSummary from "@/components/objectives/ObjectiveSummary.vue";
+import { describeError } from "@/utils/errorUtil";
 
 const $api = inject("$api");
 
@@ -20,6 +23,7 @@ const operationStore = useOperationStore();
 const coreStore = useCoreStore();
 const agentStore = useAgentStore();
 const sourceStore = useSourceStore();
+const objectiveStore = useObjectiveStore();
 const { sources } = storeToRefs(sourceStore);
 
 const props = defineProps({
@@ -44,11 +48,15 @@ let visibility = ref(51);
 let validation = ref({
     name: "",
 });
+let createError = ref("");
+
+watch(() => modals.value.operations.showCreate, () => createError.value = "");
 
 onMounted(async () => {
     await agentStore.getAgents($api);
     agentStore.updateAgentGroups();
     await adversaryStore.getAdversaries($api);
+    await objectiveStore.getObjectives($api);
     await getSources();
     await coreStore.getObfuscators($api);
     await getPlanners();
@@ -73,9 +81,6 @@ async function getPlanners() {
 }
 
 async function createOperation() {
-    operationName.value = sanitizeInput(operationName.value);
-    selectedGroup.value = sanitizeInput(selectedGroup.value);
-
     if (!validateInput(operationName.value, "string")) {
         validation.value.name = "Name cannot be empty or invalid";
         return;
@@ -90,37 +95,31 @@ async function createOperation() {
         use_learning_parsers: isDefParser.value,
         auto_close: isAutoClose.value,
         jitter: `${minJitter.value}/${maxJitter.value}`,
-        state: isPause ? "running" : "paused",
+        state: isPause.value ? "paused" : "running",
         visibility: visibility.value,
         obfuscator: selectedObfuscator.value.name,
-        source: { id: sanitizeInput(selectedSource.value.id) },
-        planner: { id: sanitizeInput(selectedPlanner.value.id) },
-        adversary: { adversary_id: sanitizeInput(selectedAdversary.value.adversary_id) },
-        group: sanitizeInput(selectedGroup.value),
+        source: { id: selectedSource.value.id },
+        planner: { id: selectedPlanner.value.id },
+        adversary: { adversary_id: selectedAdversary.value.adversary_id },
+        group: selectedGroup.value,
     };
     try {
         await operationStore.createOperation($api, newOperation);
         props.selectInterval();
         toast({
-            message: `Operation ${operationName.value} created`,
+            message: document.createTextNode(`Operation ${operationName.value} created`),
             type: 'is-success',
             dismissible: true,
             pauseOnHover: true,
             duration: 2000,
             position: "bottom-right",
         });
+        modals.value.operations.showCreate = false;
     } catch(error) {
+        // The window stays open, for example to choose another planner
         console.error("Error creating operation", error);
-        toast({
-            message: `Error creating operation`,
-            type: 'is-danger',
-            dismissible: true,
-            pauseOnHover: true,
-            duration: 2000,
-            position: "bottom-right",
-        });
+        createError.value = `The operation was not created. ${describeError(error)}`;
     }
-    modals.value.operations.showCreate = false
 }
 
 </script>
@@ -147,6 +146,11 @@ async function createOperation() {
                             select(v-model="selectedAdversary")
                                 option(selected value="") No Adversary (manual)
                                 option(v-for="adversary in adversaryStore.adversaries" :key="adversary.id" :value="adversary") {{ `${adversary.name}` }}
+            .field.is-horizontal(v-if="objectiveStore.objectives.length")
+                .field-label
+                    label.label Objective
+                .field-body
+                    ObjectiveSummary(:objectiveId="selectedAdversary.objective" :source="selectedSource || null")
             .field.is-horizontal
                 .field-label.is-normal 
                     label.label Fact Source
@@ -217,6 +221,8 @@ async function createOperation() {
                     input.input.is-small(v-model="minJitter")
                     span /
                     input.input.is-small(v-model="maxJitter")
+        div(role="alert")
+            .notification.is-danger.is-radiusless(v-if="createError") {{ createError }}
         footer.modal-card-foot.is-justify-content-right
             button.button(@click="modals.operations.showCreate = false") Cancel
             button.button.is-primary(@click="createOperation()") Start 

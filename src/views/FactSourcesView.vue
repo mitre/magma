@@ -21,18 +21,19 @@ onMounted(() => {
 
 function saveSource() {
   selectedSource.value.name = newSourceName.value;
-  sourceStore.saveSource($api, selectedSource);
+  sourceStore.saveSource($api);
   isEditingName.value = false;
 }
 
 async function createSource(duplicate) {
   const newSource = await sourceStore.createSource($api, duplicate);
-  selectedSource.value = newSource;
+  // Nothing came back: the server refused it, and the chosen source stays
+  if (newSource) selectedSource.value = newSource;
 }
 
 async function deleteSource() {
+  // Clears the choice, except when the server refuses
   await sourceStore.deleteSource($api);
-  selectedSource.value = {};
 }
 
 function downloadSource() {

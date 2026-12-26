@@ -1,11 +1,12 @@
 <script setup>
-import { reactive, inject, ref } from "vue";
+import { computed, reactive, inject, ref } from "vue";
 import { storeToRefs } from "pinia";
 import { toast } from "bulma-toast";
 
 import CodeEditor from "@/components/core/CodeEditor.vue";
 import { useOperationStore } from "@/stores/operationStore";
 import { useCoreDisplayStore } from "@/stores/coreDisplayStore";
+import { describeError, isRefused } from "@/utils/errorUtil";
 
 const operationStore = useOperationStore();
 const coreDisplayStore = useCoreDisplayStore();
@@ -20,18 +21,23 @@ const manualCommand = reactive({
     command: "",
     platform: "",
   },
-  paw: operationStore.currentOperation.host_group[0].paw,
+  paw: operationStore.currentOperation.host_group[0]?.paw,
 });
+const isSending = ref(false);
+const error = ref("");
 
-function getExecutorsByPaw(targetPaw) {
-  var agent = operationStore.currentOperation.host_group.find(({ paw }) => paw === targetPaw);
+// None when the chosen agent has left. The user chooses another one, so that no command runs on an unexpected computer.
+const chosenAgent = computed(() => operationStore.currentOperation.host_group.find(({ paw }) => paw === manualCommand.paw));
+
+function getExecutors(agent) {
+  if (!agent) return [];
   if (!manualCommand.executor.name || !agent.executors.includes(manualCommand.executor.name)) {
     manualCommand.executor.name = agent.executors[0];
   }
   return agent.executors;
 }
 
-function addManualCommand() {
+async function addManualCommand() {
   if (manualCommand.executor.command.length <= 0) {
     toast({
       message: "Please enter a command",
@@ -43,7 +49,7 @@ function addManualCommand() {
     });
     return;
   }
-  manualCommand.agent = operationStore.currentOperation.host_group.find(({ paw }) => paw === manualCommand.paw);
+  manualCommand.agent = chosenAgent.value;
   manualCommand.executor.platform = manualCommand.agent.platform;
   if (operationStore.currentOperation.state === "paused") {
     toast({
@@ -57,8 +63,20 @@ function addManualCommand() {
     modals.value.operations.showAddManualCommand = false;
     return;
   }
-  operationStore.addManualCommand($api, manualCommand);
-  modals.value.operations.showAddManualCommand = false;
+  isSending.value = true;
+  error.value = "";
+  try {
+    await operationStore.addManualCommand($api, manualCommand);
+    modals.value.operations.showAddManualCommand = false;
+  } catch (reason) {
+    // The row stays open with the command in it
+    console.error("Error adding manual command", reason);
+    const result = isRefused(reason)
+      ? "The command was not added."
+      : "It is not known whether the command was added. Look at the list of steps before you try again.";
+    error.value = `${result} ${describeError(reason)}`;
+  }
+  isSending.value = false;
 }
 </script>
 
@@ -69,16 +87,19 @@ tr(id="manual-input-command")
         .control
             .select
                 select(v-model="manualCommand.paw")
+                    option(v-if="!chosenAgent" disabled :value="manualCommand.paw") {{ operationStore.currentOperation.host_group.length ? "Choose an agent" : "This operation has no agent" }}
                     option(v-for="(agent, idx) in operationStore.currentOperation.host_group" :key="agent.paw" :value="agent.paw") {{ `${agent.display_name} - ${agent.paw}` }}
     td
         .control
             .select 
                 select(v-model="manualCommand.executor.name")
-                    option(v-for="(executor) in getExecutorsByPaw(manualCommand.paw)" :key="executor" :value="executor") {{`${executor}`}}
+                    option(v-for="(executor) in getExecutors(chosenAgent)" :key="executor" :value="executor") {{`${executor}`}}
     td(colspan="3")
         CodeEditor(v-model="manualCommand.executor.command" language="bash" line-numbers)
+        div(role="alert")
+            .notification.is-danger.mt-2(v-if="error") {{ error }}
     td
         .is-flex.is-flex-direction-column.is-justify-content-center
-            button.button.is-primary(@click="addManualCommand()" :disabled="!manualCommand.paw || !manualCommand.executor.command || !manualCommand.executor.name") Add Command 
+            button.button.is-primary(@click="addManualCommand()" :disabled="isSending || !chosenAgent || !manualCommand.executor.command || !manualCommand.executor.name") Add Command 
             button.button.mt-2(@click="modals.operations.showAddManualCommand = false") Cancel 
 </template>

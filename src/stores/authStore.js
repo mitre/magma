@@ -1,6 +1,22 @@
 import { defineStore } from "pinia";
 import router from "../router";
 
+// Loads the page anew instead of changing it with the router. All stores start empty then, so that nothing is left for the
+// next user. It takes the place of the page before, which "Back" would show again with everything on it.
+// router.js takes care of older pages.
+// An address may begin with two slashes. With the server in front it still means a page of this server.
+const loadPage = (address) => window.location.replace(window.location.origin + router.resolve(address).href);
+
+// The server answers this only for somebody who is signed in. Anybody else gets a 401.
+const checkSession = ($api) => $api.head("/api/v2/config/main");
+
+const PROBLEMS = {
+  401: "Incorrect username or password",
+  403: "The server refused this login",
+  // Too many others are signing in, or a login handler has failed
+  503: "The server cannot check this now. Try again in a moment.",
+};
+
 export const useAuthStore = defineStore({
   id: "auth",
   state: () => ({
@@ -16,22 +32,21 @@ export const useAuthStore = defineStore({
         fd.append("username", username.value);
         fd.append("password", password.value);
         await $api.post("/enter", fd);
+        // A wrong password gets the same answer as a right one
+        await checkSession($api);
 
-        this.isUserAuthenticated = true;
-        await this.getGroup($api);
-        router.push({ name: this.returnUrl || "home" });
+        // Somebody else may have used this page until the session ended by itself
+        loadPage(this.returnUrl || "/");
       } catch (error) {
-        if (!error.response) throw "The server encountered an error";
-        if (error.response.status == 401) {
-          throw "Incorrect username or password";
-        }
-        console.log(error);
-        throw "The server encountered an error";
+        const status = error.response?.status;
+        if (status === 401) password.value = "";
+        else console.log(error);
+        throw PROBLEMS[status] ?? "The server encountered an error";
       }
     },
     async getAuthStatus($api) {
       try {
-        await $api.head("/api/v2/config/main");
+        await checkSession($api);
         return true;
       } catch (error) {
         return false;
@@ -50,8 +65,7 @@ export const useAuthStore = defineStore({
     async logout($api) {
       try {
         await $api.post("/logout");
-        this.isUserAuthenticated = false;
-        router.push("/login");
+        loadPage("/login");
       } catch (error) {
         console.log(error);
       }

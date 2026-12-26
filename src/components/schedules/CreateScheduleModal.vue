@@ -2,6 +2,7 @@
 import { ref, inject, onMounted, watch } from "vue";
 import { storeToRefs } from "pinia";
 import { toast } from "bulma-toast";
+import { describeError } from "@/utils/errorUtil";
 
 import { useCoreDisplayStore } from "@/stores/coreDisplayStore";
 import { useScheduleStore } from "@/stores/schedulesStore";
@@ -9,6 +10,8 @@ import { useAdversaryStore } from "@/stores/adversaryStore";
 import { useCoreStore } from "@/stores/coreStore";
 import { useAgentStore } from "@/stores/agentStore";
 import { useSourceStore } from "@/stores/sourceStore";
+import { useObjectiveStore } from "@/stores/objectiveStore";
+import ObjectiveSummary from "@/components/objectives/ObjectiveSummary.vue";
 
 import cron from "cron-validate";
 
@@ -21,6 +24,7 @@ const scheduleStore = useScheduleStore();
 const coreStore = useCoreStore();
 const agentStore = useAgentStore();
 const sourceStore = useSourceStore();
+const objectiveStore = useObjectiveStore();
 const { sources } = storeToRefs(sourceStore);
 
 let schedule = ref("");
@@ -46,6 +50,7 @@ onMounted(async () => {
   await agentStore.getAgents($api);
   agentStore.updateAgentGroups();
   await adversaryStore.getAdversaries($api);
+  await objectiveStore.getObjectives($api);
   await getSources();
   await coreStore.getObfuscators($api);
   await getPlanners();
@@ -82,6 +87,7 @@ function resetFields() {
         (planner) => planner.id === currentSchedule.task.planner.id
       ) || null;
     selectedObfuscator.value = { name: currentSchedule.task.obfuscator };
+    isAuto.value = Boolean(currentSchedule.task.autonomous);
     isDefParser.value = currentSchedule.task.use_learning_parsers;
     isAutoClose.value = currentSchedule.task.auto_close;
     isPause.value = currentSchedule.task.state === "paused";
@@ -97,6 +103,7 @@ function resetFields() {
     selectedGroup.value = "";
     selectedPlanner.value = coreStore.planners[0] || null;
     selectedObfuscator.value = { name: "plain-text" };
+    isAuto.value = true;
     isDefParser.value = true;
     isAutoClose.value = false;
     isPause.value = false;
@@ -180,7 +187,7 @@ async function createSchedule(newSchedule) {
   try {
     await scheduleStore.createSchedule($api, newSchedule);
     toast({
-      message: `Schedule ${schedule.value} created`,
+      message: document.createTextNode(`Schedule ${schedule.value} created`),
       type: "is-success",
       dismissible: true,
       pauseOnHover: true,
@@ -191,11 +198,14 @@ async function createSchedule(newSchedule) {
   } catch (error) {
     console.error("Error creating schedule", error);
     toast({
-      message: `Error creating schedule`,
+      // As text, because it holds words of the server
+      message: document.createTextNode(
+        `The schedule was not created. ${describeError(error)}`
+      ),
       type: "is-danger",
       dismissible: true,
       pauseOnHover: true,
-      duration: 2000,
+      duration: 8000,
       position: "bottom-right",
     });
   }
@@ -205,7 +215,7 @@ async function updateSchedule(newSchedule) {
   try {
     await scheduleStore.updateSchedule($api, newSchedule);
     toast({
-      message: `Schedule ${schedule.value} updated`,
+      message: document.createTextNode(`Schedule ${schedule.value} updated`),
       type: "is-success",
       dismissible: true,
       pauseOnHover: true,
@@ -216,11 +226,14 @@ async function updateSchedule(newSchedule) {
   } catch (error) {
     console.error("Error updating schedule", error);
     toast({
-      message: `Error updating schedule`,
+      // As text, because it holds words of the server
+      message: document.createTextNode(
+        `The schedule was not updated. ${describeError(error)}`
+      ),
       type: "is-danger",
       dismissible: true,
       pauseOnHover: true,
-      duration: 2000,
+      duration: 8000,
       position: "bottom-right",
     });
   }
@@ -267,6 +280,11 @@ async function callApi() {
               select(v-model="selectedAdversary" :disabled="scheduleStore.currentSchedule")
                 option(selected value="") No Adversary (manual)
                 option(v-for="adversary in adversaryStore.adversaries" :key="adversary.id" :value="adversary") {{ `${adversary.name}` }}
+      .field.is-horizontal(v-if="objectiveStore.objectives.length")
+        .field-label
+          label.label Objective
+        .field-body
+          ObjectiveSummary(:objectiveId="selectedAdversary.objective" :source="selectedSource || null")
       .field.is-horizontal
         .field-label.is-normal
           label.label Fact Source

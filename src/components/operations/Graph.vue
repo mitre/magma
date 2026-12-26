@@ -3,7 +3,8 @@ import { ref, reactive, watch, computed, inject } from "vue";
 import { storeToRefs } from "pinia";
 import { getLinkStatus } from "@/utils/operationUtil.js";
 import { toast } from "bulma-toast";
-import { getAgentStatus } from "@/utils/agentUtil.js";
+import { getAgentTooltipText } from "@/utils/agentUtil.js";
+import { getSystemName } from "@/utils/abilityUtil";
 
 import * as vNG from "v-network-graph";
 import configData from "@/utils/graphConfig";
@@ -190,7 +191,7 @@ watch(
 );
 
 const previousHostActions = computed(() => {
-  if (!operationStore.selectedOperationID || !selectedNodeId) return [];
+  if (!operationStore.selectedOperationID || !selectedNodeId.value) return [];
   const previousHostActions = [];
   let curLinkIndex = operationStore.currentOperation.chain.length - 1;
   while (previousHostActions.length < 3 && curLinkIndex >= 0) {
@@ -226,13 +227,6 @@ const eventHandlers = {
     isSidebarOpen.value = true;
   },
 };
-
-const getAgentTooltipContent = (agent) => {
-  return `<span>Privilege: ${agent.privilege}</span> </br> 
-    <span>Status: ${getAgentStatus(agent)},</span>
-    <span"> ${ agent.trusted ? 'trusted' : 'untrusted' } </span>
-`
-}
 </script>
 
 <template lang="pug">
@@ -258,7 +252,7 @@ const getAgentTooltipContent = (agent) => {
           circle.face-circle(v-for="(stroke, idx) in getAgentRings(nodes[nodeId].agents)" :r="config.radius + (8 + (((idx + 1) - 1) * 9))" :key="idx" fill="none" :stroke="stroke" :stroke-width="3 * scale" v-bind="slotProps")
       .tooltip(ref="tooltip" :style="{...tooltipPos, opacity: tooltipOpacity}")
         span(v-if="targetNodeId") {{ nodes[targetNodeId].displayName }}
-        span(v-if="targetNodeId") Platform: {{ nodes[targetNodeId].platform }}
+        span(v-if="targetNodeId") Platform: {{ getSystemName(nodes[targetNodeId].platform) }}
         div
           span(v-if="targetNodeId") {{nodes[targetNodeId].agents.length}} agent
           |
@@ -279,7 +273,7 @@ const getAgentTooltipContent = (agent) => {
             td {{nodes[selectedNodeId].displayName}}
           tr
             th Platform
-            td {{ nodes[selectedNodeId].platform }}
+            td {{ getSystemName(nodes[selectedNodeId].platform) }}
           tr
             th IP Addresses
             td {{nodes[selectedNodeId].ips.join(", ")}}
@@ -289,7 +283,7 @@ const getAgentTooltipContent = (agent) => {
               ul#agent-list
                 li(v-for="agent in nodes[selectedNodeId].agents" :key="agent.id")
                   button.button.is-small(type="button" @click="modals.operations.showAgentDetails = true; agentStore.selectedAgent = agent" 
-                    :class="{'agent-button-trusted': agent.trusted, 'agent-button-untrusted': !agent.trusted}" v-tooltip="{ content: getAgentTooltipContent(agent), html: true }") {{agent.paw}}
+                    :class="{'agent-button-trusted': agent.trusted, 'agent-button-untrusted': !agent.trusted}" v-tooltip="getAgentTooltipText(agent)") {{agent.paw}}
       span(v-if="isSidebarOpen && isGraphOpen" :style="{opacity: !isSidebarOpen ? 0 : 1}") Recent Actions
       table.table.sidebar-table(v-if="isSidebarOpen && isGraphOpen" :style="{opacity: !isSidebarOpen ? 0 : 1}")
         tbody(v-if="selectedNodeId")

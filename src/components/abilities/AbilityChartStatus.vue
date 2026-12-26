@@ -4,7 +4,7 @@ import * as echarts from "echarts";
 import { storeToRefs } from "pinia";
 
 import { useAbilityStore } from "@/stores/abilityStore";
-import { getAbilityPlatforms } from "@/utils/abilityUtil.js";
+import { getAbilityPlatforms, getSystemName } from "@/utils/abilityUtil.js";
 
 const $api = inject("$api");
 
@@ -87,21 +87,21 @@ function getChartData() {
   if (!Object.keys(abilityStore.abilities).length) return [];
   return [
     {
-      name: "windows",
+      name: getSystemName("windows"),
       value: Object.values(abilityStore.abilities).filter(
         (ability) => getAbilityPlatforms(ability).indexOf("windows") >= 0
       ).length,
       itemStyle: { color: "#4a9" },
     },
     {
-      name: "linux",
+      name: getSystemName("linux"),
       value: Object.values(abilityStore.abilities).filter(
         (ability) => getAbilityPlatforms(ability).indexOf("linux") >= 0
       ).length,
       itemStyle: { color: "#F7DB89" },
     },
     {
-      name: "darwin",
+      name: getSystemName("darwin"),
       value: Object.values(abilityStore.abilities).filter(
         (ability) => getAbilityPlatforms(ability).indexOf("darwin") >= 0
       ).length,

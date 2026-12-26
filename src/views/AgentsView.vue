@@ -8,6 +8,7 @@ import DeployModal from '@/components/agents/DeployModal.vue';
 import ConfigModal from '@/components/agents/ConfigModal.vue';
 import DetailsModal from "@/components/agents/DetailsModal.vue";
 import { getAgentStatus } from "@/utils/agentUtil.js";
+import { getSystemName } from "@/utils/abilityUtil";
 
 const $api = inject("$api");
 
@@ -106,7 +107,7 @@ table.table.is-striped.is-hoverable.is-fullwidth(v-if="agents.length")
             td {{ agent.paw }}
             td {{ agent.host }}
             td {{ agent.group }}
-            td {{ agent.platform }}
+            td {{ getSystemName(agent.platform) }}
             td {{ agent.contact }}
             td {{ agent.pid }}
             td {{ agent.privilege }}

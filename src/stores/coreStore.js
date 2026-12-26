@@ -4,6 +4,10 @@ const DEFAULT_USER_SETTINGS = {
   collapseNavigation: false,
 };
 
+// Caldera gives each step of a change up to 65 seconds. A change that takes several long steps, such as
+// one that fails and is undone, can take longer than this. The page then says that it may still finish.
+const PLUGIN_CHANGE_TIMEOUT = 90000;
+
 export const useCoreStore = defineStore("coreStore", {
   state: () => {
     return {
@@ -18,8 +22,9 @@ export const useCoreStore = defineStore("coreStore", {
     };
   },
   getters: {
+    // The plugins that run now. The settings only say what the next start will do.
     enabledPlugins: (state) =>
-      state.mainConfig ? state.mainConfig.plugins : [],
+      state.availablePlugins.filter(({ enabled }) => enabled).map(({ name }) => name),
   },
   actions: {
     async getMainConfig($api) {
@@ -30,13 +35,22 @@ export const useCoreStore = defineStore("coreStore", {
         console.error("Error fetching main config", error);
       }
     },
-    async getAvailablePlugins($api) {
+    async getAvailablePlugins($api, options) {
       try {
-        const response = await $api.get("/api/v2/plugins");
+        const response = await $api.get("/api/v2/plugins", options);
         this.availablePlugins = response.data;
       } catch (error) {
         throw error;
       }
+    },
+    // Caldera answers when the change is done. The browser stops waiting before that if a plugin hangs.
+    async switchPlugin($api, name, enabled) {
+      const response = await $api.patch(`/api/v2/plugins/${encodeURIComponent(name)}`, { enabled }, { timeout: PLUGIN_CHANGE_TIMEOUT });
+      return response.data;
+    },
+    async reloadPlugin($api, name) {
+      const response = await $api.post(`/api/v2/plugins/${encodeURIComponent(name)}/reload`, {}, { timeout: PLUGIN_CHANGE_TIMEOUT });
+      return response.data;
     },
     async updateMainConfigSetting($api, key, value) {
       try {
@@ -46,7 +60,7 @@ export const useCoreStore = defineStore("coreStore", {
         });
         this.mainConfig[key] = value;
       } catch (error) {
-        console.error("Error updating main config", error);
+        throw error;
       }
     },
     async getPlanners($api) {

@@ -3,6 +3,7 @@ import { inject, ref, reactive, watch, onMounted } from "vue";
 import { storeToRefs } from "pinia";
 
 import { useAbilityStore } from "@/stores/abilityStore";
+import { getSystemName } from "@/utils/abilityUtil";
 import CodeEditor from "@/components/core/CodeEditor.vue";
 import AutoSuggest from "@/components/core/AutoSuggest.vue";
 
@@ -19,7 +20,9 @@ const abilityStore = useAbilityStore();
 const { tactics, techniqueIds, techniqueNames, platforms, payloads } =
   storeToRefs(abilityStore);
 
-let abilityToEdit = ref({});
+// The boxes of a new ability, as the server would save them
+const BOXES = { singleton: false, repeatable: false, delete_payload: true };
+let abilityToEdit = ref({ ...BOXES });
 let validation = reactive({
   name: "",
   tactic: "",
@@ -41,18 +44,19 @@ watch(
 );
 
 function setAbilityToEdit() {
-  abilityToEdit.value = JSON.parse(JSON.stringify(props.ability));
+  abilityToEdit.value = { ...BOXES, ...JSON.parse(JSON.stringify(props.ability)) };
   if (!abilityToEdit.value.requirements) {
     abilityToEdit.value.requirements = [];
   }
 }
 
 function addExecutor() {
+  const platform = platforms.value.darwin ? "darwin" : Object.keys(platforms.value)[0] ?? "";
   const baseExecutor = {
     cleanup: [],
     timeout: 60,
-    platform: "darwin",
-    name: platforms.value.darwin[0],
+    platform,
+    name: platforms.value[platform]?.[0] ?? "",
     payloads: [],
     parsers: [],
   };
@@ -167,7 +171,7 @@ async function deleteAbility() {
                         .control
                             .select
                                 select(v-model="executor.platform")
-                                    option(v-for="platform in Object.keys(platforms)" :value="platform") {{ platform }}
+                                    option(v-for="platform in Object.keys(platforms)" :value="platform") {{ getSystemName(platform) }}
                     .field
                         label.label Executor
                         .control

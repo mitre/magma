@@ -1,0 +1,760 @@
+{
+  "about": "Answers of a core that knows limits, and of an older one, for an operation with a pretend agent. Of an operation only the fields about its objective are here. The cases tell what the class Goal of core says.",
+  "limits": {
+    "objectives": [
+      {
+        "id": "11111111-2222-4333-8444-555555555555",
+        "name": "11111111-2222-4333-8444-555555555555",
+        "description": "The file of this objective cannot be read.",
+        "goals": [],
+        "limits": "",
+        "percentage": 0.0,
+        "run_every_step": true
+      },
+      {
+        "id": "f2ca5965-c7a9-41bc-8842-ead222f16435",
+        "name": "Every condition",
+        "description": "",
+        "goals": [
+          {"target": "file.size", "value": "9", "count": 1, "operator": "<", "achieved": false},
+          {"target": "file.size", "value": "100", "count": 2, "operator": ">", "achieved": false},
+          {"target": "file.size", "value": "9", "count": 1, "operator": "<=", "achieved": false},
+          {"target": "file.size", "value": "100", "count": 1, "operator": ">=", "achieved": false},
+          {"target": "file.size", "value": "adm", "count": 1, "operator": "in", "achieved": false},
+          {"target": "file.size", "value": "", "count": 1, "operator": "*", "achieved": false},
+          {"target": "file.size", "value": "admin", "count": 1, "operator": "==", "achieved": false}
+        ],
+        "limits": {"max_minutes": 5},
+        "percentage": 0.0,
+        "run_every_step": false
+      },
+      {
+        "id": "4253e7d2-78b1-48a6-92ca-6d7e3abbddb5",
+        "name": "Find the domain controller",
+        "description": "Stop as soon as one is found",
+        "goals": [
+          {"target": "remote.host.fqdn", "value": "", "count": 1, "operator": "*", "achieved": false},
+          {"target": "host.user.name", "value": "", "count": 3, "operator": "*", "achieved": false}
+        ],
+        "limits": {"max_steps": 20, "max_minutes": 60},
+        "percentage": 0.0,
+        "run_every_step": false
+      },
+      {
+        "id": "5c1b43f0-2060-471c-b3b1-4d4c911216f8",
+        "name": "Known already",
+        "description": "",
+        "goals": [{"target": "host.user.name", "value": "root", "count": 1, "operator": "==", "achieved": false}],
+        "limits": {},
+        "percentage": 0.0,
+        "run_every_step": false
+      },
+      {
+        "id": "77678026-3a79-4593-8135-fee20743dc2a",
+        "name": "No goals",
+        "description": "",
+        "goals": [],
+        "limits": {},
+        "percentage": 0.0,
+        "run_every_step": true
+      },
+      {
+        "id": "4dc06e69-59f3-4aa6-8c35-0768bb775788",
+        "name": "Two steps only",
+        "description": "",
+        "goals": [{"target": "file.size", "value": "100", "count": 1, "operator": ">", "achieved": false}],
+        "limits": {"max_steps": 2},
+        "percentage": 0.0,
+        "run_every_step": false
+      },
+      {
+        "id": "495a9828-cab1-44dd-a0ca-66e58177d8cc",
+        "name": "default",
+        "description": "This is a default objective that runs forever.",
+        "goals": [{"target": "exhaustion", "value": "complete", "count": 1048576, "operator": "==", "achieved": false}],
+        "limits": {},
+        "percentage": 0.0,
+        "run_every_step": true
+      }
+    ],
+    "abilities": [
+      {
+        "ability_id": "b1fb2972-abaf-4384-9a67-c74f78cc2a44",
+        "tactic": "discovery",
+        "technique_name": "Look around",
+        "technique_id": "T1033",
+        "name": "List the users",
+        "description": "List the users",
+        "executors": [
+          {
+            "name": "sh",
+            "platform": "linux",
+            "command": "users",
+            "code": null,
+            "language": null,
+            "build_target": null,
+            "payloads": [],
+            "uploads": [],
+            "timeout": 60,
+            "parsers": [
+              {
+                "module": "plugins.stockpile.app.parsers.basic",
+                "parserconfigs": [{"source": "host.user.name", "edge": "", "target": "", "custom_parser_vals": {}}]
+              }
+            ],
+            "cleanup": [],
+            "variations": [],
+            "additional_info": {}
+          }
+        ],
+        "requirements": [],
+        "privilege": "",
+        "repeatable": false,
+        "buckets": ["discovery"],
+        "additional_info": {},
+        "access": {},
+        "singleton": false,
+        "plugin": "",
+        "delete_payload": true
+      },
+      {
+        "ability_id": "0b768f80-abc4-4bc4-a201-08e856142bca",
+        "tactic": "discovery",
+        "technique_name": "Look around",
+        "technique_id": "T1033",
+        "name": "Show a size",
+        "description": "Show a size",
+        "executors": [
+          {
+            "name": "sh",
+            "platform": "linux",
+            "command": "size",
+            "code": null,
+            "language": null,
+            "build_target": null,
+            "payloads": [],
+            "uploads": [],
+            "timeout": 60,
+            "parsers": [
+              {
+                "module": "plugins.stockpile.app.parsers.basic",
+                "parserconfigs": [{"source": "file.size", "edge": "", "target": "", "custom_parser_vals": {}}]
+              }
+            ],
+            "cleanup": [],
+            "variations": [],
+            "additional_info": {}
+          }
+        ],
+        "requirements": [],
+        "privilege": "",
+        "repeatable": false,
+        "buckets": ["discovery"],
+        "additional_info": {},
+        "access": {},
+        "singleton": false,
+        "plugin": "",
+        "delete_payload": true
+      },
+      {
+        "ability_id": "02f1006a-93af-41e0-9650-71feec3ff02e",
+        "tactic": "discovery",
+        "technique_name": "Look around",
+        "technique_id": "T1033",
+        "name": "Show the computer",
+        "description": "Show the computer",
+        "executors": [
+          {
+            "name": "sh",
+            "platform": "linux",
+            "command": "hostname",
+            "code": null,
+            "language": null,
+            "build_target": null,
+            "payloads": [],
+            "uploads": [],
+            "timeout": 60,
+            "parsers": [
+              {
+                "module": "plugins.stockpile.app.parsers.basic",
+                "parserconfigs": [{"source": "remote.host.fqdn", "edge": "", "target": "", "custom_parser_vals": {}}]
+              }
+            ],
+            "cleanup": [],
+            "variations": [],
+            "additional_info": {}
+          }
+        ],
+        "requirements": [],
+        "privilege": "",
+        "repeatable": false,
+        "buckets": ["discovery"],
+        "additional_info": {},
+        "access": {},
+        "singleton": false,
+        "plugin": "",
+        "delete_payload": true
+      },
+      {
+        "ability_id": "aa3632ef-2659-47ad-a20d-8d473834b163",
+        "tactic": "discovery",
+        "technique_name": "Look around",
+        "technique_id": "T1033",
+        "name": "Show the user",
+        "description": "Show the user",
+        "executors": [
+          {
+            "name": "sh",
+            "platform": "linux",
+            "command": "whoami",
+            "code": null,
+            "language": null,
+            "build_target": null,
+            "payloads": [],
+            "uploads": [],
+            "timeout": 60,
+            "parsers": [
+              {
+                "module": "plugins.stockpile.app.parsers.basic",
+                "parserconfigs": [{"source": "host.user.name", "edge": "", "target": "", "custom_parser_vals": {}}]
+              }
+            ],
+            "cleanup": [],
+            "variations": [],
+            "additional_info": {}
+          }
+        ],
+        "requirements": [],
+        "privilege": "",
+        "repeatable": false,
+        "buckets": ["discovery"],
+        "additional_info": {},
+        "access": {},
+        "singleton": false,
+        "plugin": "",
+        "delete_payload": true
+      }
+    ],
+    "source": {
+      "id": "0b8d9b0e-6c5a-4a0e-9b7c-1f4f0d2f6a11",
+      "name": "lab values",
+      "facts": [
+        {
+          "unique": "host.user.nameroot",
+          "trait": "host.user.name",
+          "name": "host.user.name",
+          "value": "root",
+          "created": "2026-12-22T18:03:49Z",
+          "score": 1,
+          "source": "0b8d9b0e-6c5a-4a0e-9b7c-1f4f0d2f6a11",
+          "origin_type": "IMPORTED",
+          "links": [],
+          "relationships": [],
+          "limit_count": -1,
+          "collected_by": [],
+          "technique_id": null
+        },
+        {
+          "unique": "host.user.nameguest",
+          "trait": "host.user.name",
+          "name": "host.user.name",
+          "value": "guest",
+          "created": "2026-12-22T18:03:49Z",
+          "score": 0,
+          "source": "0b8d9b0e-6c5a-4a0e-9b7c-1f4f0d2f6a11",
+          "origin_type": "IMPORTED",
+          "links": [],
+          "relationships": [],
+          "limit_count": -1,
+          "collected_by": [],
+          "technique_id": null
+        }
+      ],
+      "rules": [],
+      "relationships": [],
+      "plugin": ""
+    },
+    "missing": [404, {"error": "Objective not found: no-such-objective"}],
+    "forbidden": [403, {"error": "Cannot view objective due to insufficient permissions: 4253e7d2-78b1-48a6-92ca-6d7e3abbddb5"}],
+    "refused_limits": [422, {"json": {"limits": {"max_steps": ["Must be greater than or equal to 1."]}}}],
+    "refused_operation": [400, {"error": "The operation did not start: the objective no-such-objective of the adversary \"Without its objective\" does not exist."}],
+    "operations": {
+      "just_created": {
+        "id": "c77ff73c-3793-4294-930c-300fa3dd6be7",
+        "name": "Two goals",
+        "state": "running",
+        "start": "2026-12-22T18:03:54Z",
+        "objective": "",
+        "progress": {"steps_used": 0, "minutes_used": 0, "goals": []},
+        "stopped_because": "",
+        "host_group": [{"paw": "lab-ws-01", "host": "WS01"}],
+        "chain": []
+      },
+      "goals_running": {
+        "id": "c77ff73c-3793-4294-930c-300fa3dd6be7",
+        "name": "Two goals",
+        "state": "running",
+        "start": "2026-12-22T18:03:54Z",
+        "objective": {
+          "id": "4253e7d2-78b1-48a6-92ca-6d7e3abbddb5",
+          "name": "Find the domain controller",
+          "description": "Stop as soon as one is found",
+          "goals": [
+            {"target": "remote.host.fqdn", "value": "", "count": 1, "operator": "*", "achieved": true},
+            {"target": "host.user.name", "value": "", "count": 3, "operator": "*", "achieved": false}
+          ],
+          "limits": {"max_steps": 20, "max_minutes": 60},
+          "percentage": 50.0,
+          "run_every_step": false
+        },
+        "progress": {
+          "steps_used": 3,
+          "minutes_used": 0,
+          "goals": [
+            {
+              "target": "remote.host.fqdn",
+              "achieved": true,
+              "facts": [
+                {
+                  "trait": "remote.host.fqdn",
+                  "value": "dc01.lab.local",
+                  "source": "c77ff73c-3793-4294-930c-300fa3dd6be7",
+                  "links": ["2e5c77b7-c728-467c-b6f7-8929de233c9b"],
+                  "collected_by": ["lab-ws-01"]
+                }
+              ]
+            },
+            {
+              "target": "host.user.name",
+              "achieved": false,
+              "facts": [
+                {"trait": "host.user.name", "value": "root", "source": "0b8d9b0e-6c5a-4a0e-9b7c-1f4f0d2f6a11", "links": [], "collected_by": []},
+                {
+                  "trait": "host.user.name",
+                  "value": "admin",
+                  "source": "c77ff73c-3793-4294-930c-300fa3dd6be7",
+                  "links": ["a7fec725-b4a5-4a41-b9b1-6a8ed2348038"],
+                  "collected_by": ["lab-ws-01"]
+                }
+              ]
+            }
+          ]
+        },
+        "stopped_because": "",
+        "host_group": [{"paw": "lab-ws-01", "host": "WS01"}],
+        "chain": []
+      },
+      "goals_reached": {
+        "id": "c77ff73c-3793-4294-930c-300fa3dd6be7",
+        "name": "Two goals",
+        "state": "finished",
+        "start": "2026-12-22T18:03:54Z",
+        "objective": {
+          "id": "4253e7d2-78b1-48a6-92ca-6d7e3abbddb5",
+          "name": "Find the domain controller",
+          "description": "Stop as soon as one is found",
+          "goals": [
+            {"target": "remote.host.fqdn", "value": "", "count": 1, "operator": "*", "achieved": true},
+            {"target": "host.user.name", "value": "", "count": 3, "operator": "*", "achieved": true}
+          ],
+          "limits": {"max_steps": 20, "max_minutes": 60},
+          "percentage": 100.0,
+          "run_every_step": false
+        },
+        "progress": {
+          "steps_used": 3,
+          "minutes_used": 0,
+          "goals": [
+            {
+              "target": "remote.host.fqdn",
+              "achieved": true,
+              "facts": [
+                {
+                  "trait": "remote.host.fqdn",
+                  "value": "dc01.lab.local",
+                  "source": "c77ff73c-3793-4294-930c-300fa3dd6be7",
+                  "links": ["2e5c77b7-c728-467c-b6f7-8929de233c9b"],
+                  "collected_by": ["lab-ws-01"]
+                }
+              ]
+            },
+            {
+              "target": "host.user.name",
+              "achieved": true,
+              "facts": [
+                {"trait": "host.user.name", "value": "root", "source": "0b8d9b0e-6c5a-4a0e-9b7c-1f4f0d2f6a11", "links": [], "collected_by": []},
+                {
+                  "trait": "host.user.name",
+                  "value": "admin",
+                  "source": "c77ff73c-3793-4294-930c-300fa3dd6be7",
+                  "links": ["a7fec725-b4a5-4a41-b9b1-6a8ed2348038", "30a83932-a591-4fe8-89c5-e1592c96fbb8"],
+                  "collected_by": ["lab-ws-01"]
+                },
+                {
+                  "trait": "host.user.name",
+                  "value": "jsmith",
+                  "source": "c77ff73c-3793-4294-930c-300fa3dd6be7",
+                  "links": ["30a83932-a591-4fe8-89c5-e1592c96fbb8"],
+                  "collected_by": ["lab-ws-01"]
+                }
+              ]
+            }
+          ]
+        },
+        "stopped_because": "",
+        "host_group": [{"paw": "lab-ws-01", "host": "WS01"}],
+        "chain": []
+      },
+      "limit_reached": {
+        "id": "16b8267e-c058-4509-9977-3cffa0831e61",
+        "name": "Two steps",
+        "state": "finished",
+        "start": "2026-12-22T18:04:32Z",
+        "objective": {
+          "id": "4dc06e69-59f3-4aa6-8c35-0768bb775788",
+          "name": "Two steps only",
+          "description": "",
+          "goals": [{"target": "file.size", "value": "100", "count": 1, "operator": ">", "achieved": false}],
+          "limits": {"max_steps": 2},
+          "percentage": 0.0,
+          "run_every_step": false
+        },
+        "progress": {"steps_used": 2, "minutes_used": 0, "goals": [{"target": "file.size", "achieved": false, "facts": []}]},
+        "stopped_because": "The step limit of the objective is reached: 2.",
+        "host_group": [{"paw": "lab-ws-01", "host": "WS01"}],
+        "chain": []
+      },
+      "met_by_source": {
+        "id": "1110e0dc-1ea4-48d9-bee4-e0135afc613a",
+        "name": "Known already",
+        "state": "finished",
+        "start": "2026-12-22T18:04:44Z",
+        "objective": {
+          "id": "5c1b43f0-2060-471c-b3b1-4d4c911216f8",
+          "name": "Known already",
+          "description": "",
+          "goals": [{"target": "host.user.name", "value": "root", "count": 1, "operator": "==", "achieved": true}],
+          "limits": {},
+          "percentage": 100.0,
+          "run_every_step": false
+        },
+        "progress": {
+          "steps_used": 0,
+          "minutes_used": 0,
+          "goals": [
+            {
+              "target": "host.user.name",
+              "achieved": true,
+              "facts": [{"trait": "host.user.name", "value": "root", "source": "0b8d9b0e-6c5a-4a0e-9b7c-1f4f0d2f6a11", "links": [], "collected_by": []}]
+            }
+          ]
+        },
+        "stopped_because": "",
+        "host_group": [{"paw": "lab-ws-01", "host": "WS01"}],
+        "chain": []
+      },
+      "default_running": {
+        "id": "65027a32-6d80-4ed5-9781-a84bda47c222",
+        "name": "Every step",
+        "state": "running",
+        "start": "2026-12-22T18:04:45Z",
+        "objective": {
+          "id": "495a9828-cab1-44dd-a0ca-66e58177d8cc",
+          "name": "default",
+          "description": "This is a default objective that runs forever.",
+          "goals": [{"target": "exhaustion", "value": "complete", "count": 1048576, "operator": "==", "achieved": false}],
+          "limits": {},
+          "percentage": 0.0,
+          "run_every_step": true
+        },
+        "progress": {"steps_used": 2, "minutes_used": 0, "goals": [{"target": "exhaustion", "achieved": false, "facts": []}]},
+        "stopped_because": "",
+        "host_group": [{"paw": "lab-ws-01", "host": "WS01"}],
+        "chain": []
+      }
+    }
+  },
+  "older": {
+    "objectives": [
+      {
+        "id": "7368e8fd-eed2-4d2f-a784-533e57b59b80",
+        "name": "Every condition",
+        "description": "",
+        "goals": [
+          {"target": "file.size", "value": "9", "count": 1, "operator": "<", "achieved": false},
+          {"target": "file.size", "value": "100", "count": 2, "operator": ">", "achieved": false},
+          {"target": "file.size", "value": "9", "count": 1, "operator": "<=", "achieved": false},
+          {"target": "file.size", "value": "100", "count": 1, "operator": ">=", "achieved": false},
+          {"target": "file.size", "value": "adm", "count": 1, "operator": "in", "achieved": false},
+          {"target": "file.size", "value": "", "count": 1, "operator": "*", "achieved": false},
+          {"target": "file.size", "value": "admin", "count": 1, "operator": "==", "achieved": false}
+        ],
+        "percentage": 0.0
+      },
+      {
+        "id": "bad4a515-ca60-4eb7-807c-7d5aaf30418f",
+        "name": "Find the domain controller",
+        "description": "Stop as soon as one is found",
+        "goals": [
+          {"target": "remote.host.fqdn", "value": "", "count": 1, "operator": "*", "achieved": false},
+          {"target": "host.user.name", "value": "", "count": 3, "operator": "*", "achieved": false}
+        ],
+        "percentage": 0.0
+      },
+      {"id": "a1104d93-24dd-4520-955e-11ce94f62e13", "name": "No goals", "description": "", "goals": [], "percentage": 0.0},
+      {
+        "id": "495a9828-cab1-44dd-a0ca-66e58177d8cc",
+        "name": "default",
+        "description": "This is a default objective that runs forever.",
+        "goals": [{"target": "exhaustion", "value": "complete", "count": 1048576, "operator": "==", "achieved": false}],
+        "percentage": 0.0
+      }
+    ],
+    "source": {
+      "id": "0b8d9b0e-6c5a-4a0e-9b7c-1f4f0d2f6a11",
+      "name": "lab values",
+      "facts": [
+        {
+          "unique": "host.user.nameroot",
+          "trait": "host.user.name",
+          "name": "host.user.name",
+          "value": "root",
+          "created": "2026-12-22T18:05:36Z",
+          "score": 1,
+          "source": "0b8d9b0e-6c5a-4a0e-9b7c-1f4f0d2f6a11",
+          "origin_type": "IMPORTED",
+          "links": [],
+          "relationships": [],
+          "limit_count": -1,
+          "collected_by": [],
+          "technique_id": null
+        },
+        {
+          "unique": "host.user.nameguest",
+          "trait": "host.user.name",
+          "name": "host.user.name",
+          "value": "guest",
+          "created": "2026-12-22T18:05:36Z",
+          "score": 0,
+          "source": "0b8d9b0e-6c5a-4a0e-9b7c-1f4f0d2f6a11",
+          "origin_type": "IMPORTED",
+          "links": [],
+          "relationships": [],
+          "limit_count": -1,
+          "collected_by": [],
+          "technique_id": null
+        }
+      ],
+      "rules": [],
+      "relationships": [],
+      "plugin": ""
+    },
+    "missing": [404, {"error": "Objective not found: no-such-objective"}],
+    "forbidden": [403, {"error": "Cannot view objective due to insufficient permissions: bad4a515-ca60-4eb7-807c-7d5aaf30418f"}],
+    "refused_limits": [
+      200,
+      {
+        "id": "7368e8fd-eed2-4d2f-a784-533e57b59b80",
+        "name": "Every condition",
+        "description": "",
+        "goals": [
+          {"target": "file.size", "value": "9", "count": 1, "operator": "<", "achieved": false},
+          {"target": "file.size", "value": "100", "count": 2, "operator": ">", "achieved": false},
+          {"target": "file.size", "value": "9", "count": 1, "operator": "<=", "achieved": false},
+          {"target": "file.size", "value": "100", "count": 1, "operator": ">=", "achieved": false},
+          {"target": "file.size", "value": "adm", "count": 1, "operator": "in", "achieved": false},
+          {"target": "file.size", "value": "", "count": 1, "operator": "*", "achieved": false},
+          {"target": "file.size", "value": "admin", "count": 1, "operator": "==", "achieved": false}
+        ],
+        "percentage": 0.0
+      }
+    ],
+    "refused_operation": null,
+    "operations": {
+      "goals_running": {
+        "id": "00560047-cac9-4e3a-84fa-32eff5af63de",
+        "name": "Two goals",
+        "state": "running",
+        "start": "2026-12-22T18:05:41Z",
+        "objective": {
+          "id": "bad4a515-ca60-4eb7-807c-7d5aaf30418f",
+          "name": "Find the domain controller",
+          "description": "Stop as soon as one is found",
+          "goals": [
+            {"target": "remote.host.fqdn", "value": "", "count": 1, "operator": "*", "achieved": true},
+            {"target": "host.user.name", "value": "", "count": 3, "operator": "*", "achieved": false}
+          ],
+          "percentage": 50.0
+        },
+        "host_group": [{"paw": "lab-ws-01", "host": "WS01"}],
+        "chain": []
+      },
+      "goals_reached": {
+        "id": "00560047-cac9-4e3a-84fa-32eff5af63de",
+        "name": "Two goals",
+        "state": "finished",
+        "start": "2026-12-22T18:05:41Z",
+        "objective": {
+          "id": "bad4a515-ca60-4eb7-807c-7d5aaf30418f",
+          "name": "Find the domain controller",
+          "description": "Stop as soon as one is found",
+          "goals": [
+            {"target": "remote.host.fqdn", "value": "", "count": 1, "operator": "*", "achieved": true},
+            {"target": "host.user.name", "value": "", "count": 3, "operator": "*", "achieved": true}
+          ],
+          "percentage": 100.0
+        },
+        "host_group": [{"paw": "lab-ws-01", "host": "WS01"}],
+        "chain": []
+      },
+      "default_running": {
+        "id": "df332d64-799c-42a4-a7e9-1787522d0ed9",
+        "name": "Every step",
+        "state": "running",
+        "start": "2026-12-22T18:06:19Z",
+        "objective": {
+          "id": "495a9828-cab1-44dd-a0ca-66e58177d8cc",
+          "name": "default",
+          "description": "This is a default objective that runs forever.",
+          "goals": [{"target": "exhaustion", "value": "complete", "count": 1048576, "operator": "==", "achieved": false}],
+          "percentage": 0.0
+        },
+        "host_group": [{"paw": "lab-ws-01", "host": "WS01"}],
+        "chain": []
+      }
+    }
+  },
+  "conditions": {
+    "operators": ["*", "<", "<=", "==", ">", ">=", "in"],
+    "cases": [
+      ["*", "admin", "admin", true], ["*", "admin", "Admin", true], ["*", "admin", "administrator", true], ["*", "admin", "9", true], ["*", "admin", "10", true],
+      ["*", "admin", "100", true], ["*", "admin", "512", true], ["*", "admin", 512, true], ["*", "admin", 0, true], ["*", "admin", "5.0", true],
+      ["*", "admin", "5", true], ["*", "admin", " 7 ", true], ["*", "admin", "1e3", true], ["*", "admin", "-3", true], ["*", "admin", "", true],
+      ["*", "admin", "nan", true], ["*", "admin", "inf", true], ["*", "admin", "v1.2", true], ["*", "admin", "0x10", true], ["*", "admin", null, true],
+      ["*", "10", "admin", true], ["*", "10", "Admin", true], ["*", "10", "administrator", true], ["*", "10", "9", true], ["*", "10", "10", true],
+      ["*", "10", "100", true], ["*", "10", "512", true], ["*", "10", 512, true], ["*", "10", 0, true], ["*", "10", "5.0", true],
+      ["*", "10", "5", true], ["*", "10", " 7 ", true], ["*", "10", "1e3", true], ["*", "10", "-3", true], ["*", "10", "", true],
+      ["*", "10", "nan", true], ["*", "10", "inf", true], ["*", "10", "v1.2", true], ["*", "10", "0x10", true], ["*", "10", null, true],
+      ["*", "5", "admin", true], ["*", "5", "Admin", true], ["*", "5", "administrator", true], ["*", "5", "9", true], ["*", "5", "10", true],
+      ["*", "5", "100", true], ["*", "5", "512", true], ["*", "5", 512, true], ["*", "5", 0, true], ["*", "5", "5.0", true],
+      ["*", "5", "5", true], ["*", "5", " 7 ", true], ["*", "5", "1e3", true], ["*", "5", "-3", true], ["*", "5", "", true],
+      ["*", "5", "nan", true], ["*", "5", "inf", true], ["*", "5", "v1.2", true], ["*", "5", "0x10", true], ["*", "5", null, true],
+      ["*", "", "admin", true], ["*", "", "Admin", true], ["*", "", "administrator", true], ["*", "", "9", true], ["*", "", "10", true],
+      ["*", "", "100", true], ["*", "", "512", true], ["*", "", 512, true], ["*", "", 0, true], ["*", "", "5.0", true],
+      ["*", "", "5", true], ["*", "", " 7 ", true], ["*", "", "1e3", true], ["*", "", "-3", true], ["*", "", "", true],
+      ["*", "", "nan", true], ["*", "", "inf", true], ["*", "", "v1.2", true], ["*", "", "0x10", true], ["*", "", null, true],
+      ["<", "admin", "admin", false], ["<", "admin", "Admin", false], ["<", "admin", "administrator", false], ["<", "admin", "9", false], ["<", "admin", "10", false],
+      ["<", "admin", "100", false], ["<", "admin", "512", false], ["<", "admin", 512, false], ["<", "admin", 0, false], ["<", "admin", "5.0", false],
+      ["<", "admin", "5", false], ["<", "admin", " 7 ", false], ["<", "admin", "1e3", false], ["<", "admin", "-3", false], ["<", "admin", "", false],
+      ["<", "admin", "nan", false], ["<", "admin", "inf", false], ["<", "admin", "v1.2", false], ["<", "admin", "0x10", false], ["<", "admin", null, false],
+      ["<", "10", "admin", false], ["<", "10", "Admin", false], ["<", "10", "administrator", false], ["<", "10", "9", true], ["<", "10", "10", false],
+      ["<", "10", "100", false], ["<", "10", "512", false], ["<", "10", 512, false], ["<", "10", 0, true], ["<", "10", "5.0", true],
+      ["<", "10", "5", true], ["<", "10", " 7 ", true], ["<", "10", "1e3", false], ["<", "10", "-3", true], ["<", "10", "", false],
+      ["<", "10", "nan", false], ["<", "10", "inf", false], ["<", "10", "v1.2", false], ["<", "10", "0x10", false], ["<", "10", null, false],
+      ["<", "5", "admin", false], ["<", "5", "Admin", false], ["<", "5", "administrator", false], ["<", "5", "9", false], ["<", "5", "10", false],
+      ["<", "5", "100", false], ["<", "5", "512", false], ["<", "5", 512, false], ["<", "5", 0, true], ["<", "5", "5.0", false],
+      ["<", "5", "5", false], ["<", "5", " 7 ", false], ["<", "5", "1e3", false], ["<", "5", "-3", true], ["<", "5", "", false],
+      ["<", "5", "nan", false], ["<", "5", "inf", false], ["<", "5", "v1.2", false], ["<", "5", "0x10", false], ["<", "5", null, false],
+      ["<", "", "admin", false], ["<", "", "Admin", false], ["<", "", "administrator", false], ["<", "", "9", false], ["<", "", "10", false],
+      ["<", "", "100", false], ["<", "", "512", false], ["<", "", 512, false], ["<", "", 0, false], ["<", "", "5.0", false],
+      ["<", "", "5", false], ["<", "", " 7 ", false], ["<", "", "1e3", false], ["<", "", "-3", false], ["<", "", "", false],
+      ["<", "", "nan", false], ["<", "", "inf", false], ["<", "", "v1.2", false], ["<", "", "0x10", false], ["<", "", null, false],
+      ["<=", "admin", "admin", false], ["<=", "admin", "Admin", false], ["<=", "admin", "administrator", false], ["<=", "admin", "9", false], ["<=", "admin", "10", false],
+      ["<=", "admin", "100", false], ["<=", "admin", "512", false], ["<=", "admin", 512, false], ["<=", "admin", 0, false], ["<=", "admin", "5.0", false],
+      ["<=", "admin", "5", false], ["<=", "admin", " 7 ", false], ["<=", "admin", "1e3", false], ["<=", "admin", "-3", false], ["<=", "admin", "", false],
+      ["<=", "admin", "nan", false], ["<=", "admin", "inf", false], ["<=", "admin", "v1.2", false], ["<=", "admin", "0x10", false], ["<=", "admin", null, false],
+      ["<=", "10", "admin", false], ["<=", "10", "Admin", false], ["<=", "10", "administrator", false], ["<=", "10", "9", true], ["<=", "10", "10", true],
+      ["<=", "10", "100", false], ["<=", "10", "512", false], ["<=", "10", 512, false], ["<=", "10", 0, true], ["<=", "10", "5.0", true],
+      ["<=", "10", "5", true], ["<=", "10", " 7 ", true], ["<=", "10", "1e3", false], ["<=", "10", "-3", true], ["<=", "10", "", false],
+      ["<=", "10", "nan", false], ["<=", "10", "inf", false], ["<=", "10", "v1.2", false], ["<=", "10", "0x10", false], ["<=", "10", null, false],
+      ["<=", "5", "admin", false], ["<=", "5", "Admin", false], ["<=", "5", "administrator", false], ["<=", "5", "9", false], ["<=", "5", "10", false],
+      ["<=", "5", "100", false], ["<=", "5", "512", false], ["<=", "5", 512, false], ["<=", "5", 0, true], ["<=", "5", "5.0", true],
+      ["<=", "5", "5", true], ["<=", "5", " 7 ", false], ["<=", "5", "1e3", false], ["<=", "5", "-3", true], ["<=", "5", "", false],
+      ["<=", "5", "nan", false], ["<=", "5", "inf", false], ["<=", "5", "v1.2", false], ["<=", "5", "0x10", false], ["<=", "5", null, false],
+      ["<=", "", "admin", false], ["<=", "", "Admin", false], ["<=", "", "administrator", false], ["<=", "", "9", false], ["<=", "", "10", false],
+      ["<=", "", "100", false], ["<=", "", "512", false], ["<=", "", 512, false], ["<=", "", 0, false], ["<=", "", "5.0", false],
+      ["<=", "", "5", false], ["<=", "", " 7 ", false], ["<=", "", "1e3", false], ["<=", "", "-3", false], ["<=", "", "", false],
+      ["<=", "", "nan", false], ["<=", "", "inf", false], ["<=", "", "v1.2", false], ["<=", "", "0x10", false], ["<=", "", null, false],
+      ["==", "admin", "admin", true], ["==", "admin", "Admin", false], ["==", "admin", "administrator", false], ["==", "admin", "9", false], ["==", "admin", "10", false],
+      ["==", "admin", "100", false], ["==", "admin", "512", false], ["==", "admin", 512, false], ["==", "admin", 0, false], ["==", "admin", "5.0", false],
+      ["==", "admin", "5", false], ["==", "admin", " 7 ", false], ["==", "admin", "1e3", false], ["==", "admin", "-3", false], ["==", "admin", "", false],
+      ["==", "admin", "nan", false], ["==", "admin", "inf", false], ["==", "admin", "v1.2", false], ["==", "admin", "0x10", false], ["==", "admin", null, false],
+      ["==", "10", "admin", false], ["==", "10", "Admin", false], ["==", "10", "administrator", false], ["==", "10", "9", false], ["==", "10", "10", true],
+      ["==", "10", "100", false], ["==", "10", "512", false], ["==", "10", 512, false], ["==", "10", 0, false], ["==", "10", "5.0", false],
+      ["==", "10", "5", false], ["==", "10", " 7 ", false], ["==", "10", "1e3", false], ["==", "10", "-3", false], ["==", "10", "", false],
+      ["==", "10", "nan", false], ["==", "10", "inf", false], ["==", "10", "v1.2", false], ["==", "10", "0x10", false], ["==", "10", null, false],
+      ["==", "5", "admin", false], ["==", "5", "Admin", false], ["==", "5", "administrator", false], ["==", "5", "9", false], ["==", "5", "10", false],
+      ["==", "5", "100", false], ["==", "5", "512", false], ["==", "5", 512, false], ["==", "5", 0, false], ["==", "5", "5.0", false],
+      ["==", "5", "5", true], ["==", "5", " 7 ", false], ["==", "5", "1e3", false], ["==", "5", "-3", false], ["==", "5", "", false],
+      ["==", "5", "nan", false], ["==", "5", "inf", false], ["==", "5", "v1.2", false], ["==", "5", "0x10", false], ["==", "5", null, false],
+      ["==", "", "admin", false], ["==", "", "Admin", false], ["==", "", "administrator", false], ["==", "", "9", false], ["==", "", "10", false],
+      ["==", "", "100", false], ["==", "", "512", false], ["==", "", 512, false], ["==", "", 0, false], ["==", "", "5.0", false],
+      ["==", "", "5", false], ["==", "", " 7 ", false], ["==", "", "1e3", false], ["==", "", "-3", false], ["==", "", "", true],
+      ["==", "", "nan", false], ["==", "", "inf", false], ["==", "", "v1.2", false], ["==", "", "0x10", false], ["==", "", null, false],
+      [">", "admin", "admin", false], [">", "admin", "Admin", false], [">", "admin", "administrator", false], [">", "admin", "9", false], [">", "admin", "10", false],
+      [">", "admin", "100", false], [">", "admin", "512", false], [">", "admin", 512, false], [">", "admin", 0, false], [">", "admin", "5.0", false],
+      [">", "admin", "5", false], [">", "admin", " 7 ", false], [">", "admin", "1e3", false], [">", "admin", "-3", false], [">", "admin", "", false],
+      [">", "admin", "nan", false], [">", "admin", "inf", false], [">", "admin", "v1.2", false], [">", "admin", "0x10", false], [">", "admin", null, false],
+      [">", "10", "admin", false], [">", "10", "Admin", false], [">", "10", "administrator", false], [">", "10", "9", false], [">", "10", "10", false],
+      [">", "10", "100", true], [">", "10", "512", true], [">", "10", 512, true], [">", "10", 0, false], [">", "10", "5.0", false],
+      [">", "10", "5", false], [">", "10", " 7 ", false], [">", "10", "1e3", true], [">", "10", "-3", false], [">", "10", "", false],
+      [">", "10", "nan", false], [">", "10", "inf", false], [">", "10", "v1.2", false], [">", "10", "0x10", false], [">", "10", null, false],
+      [">", "5", "admin", false], [">", "5", "Admin", false], [">", "5", "administrator", false], [">", "5", "9", true], [">", "5", "10", true],
+      [">", "5", "100", true], [">", "5", "512", true], [">", "5", 512, true], [">", "5", 0, false], [">", "5", "5.0", false],
+      [">", "5", "5", false], [">", "5", " 7 ", true], [">", "5", "1e3", true], [">", "5", "-3", false], [">", "5", "", false],
+      [">", "5", "nan", false], [">", "5", "inf", false], [">", "5", "v1.2", false], [">", "5", "0x10", false], [">", "5", null, false],
+      [">", "", "admin", false], [">", "", "Admin", false], [">", "", "administrator", false], [">", "", "9", false], [">", "", "10", false],
+      [">", "", "100", false], [">", "", "512", false], [">", "", 512, false], [">", "", 0, false], [">", "", "5.0", false],
+      [">", "", "5", false], [">", "", " 7 ", false], [">", "", "1e3", false], [">", "", "-3", false], [">", "", "", false],
+      [">", "", "nan", false], [">", "", "inf", false], [">", "", "v1.2", false], [">", "", "0x10", false], [">", "", null, false],
+      [">=", "admin", "admin", false], [">=", "admin", "Admin", false], [">=", "admin", "administrator", false], [">=", "admin", "9", false], [">=", "admin", "10", false],
+      [">=", "admin", "100", false], [">=", "admin", "512", false], [">=", "admin", 512, false], [">=", "admin", 0, false], [">=", "admin", "5.0", false],
+      [">=", "admin", "5", false], [">=", "admin", " 7 ", false], [">=", "admin", "1e3", false], [">=", "admin", "-3", false], [">=", "admin", "", false],
+      [">=", "admin", "nan", false], [">=", "admin", "inf", false], [">=", "admin", "v1.2", false], [">=", "admin", "0x10", false], [">=", "admin", null, false],
+      [">=", "10", "admin", false], [">=", "10", "Admin", false], [">=", "10", "administrator", false], [">=", "10", "9", false], [">=", "10", "10", true],
+      [">=", "10", "100", true], [">=", "10", "512", true], [">=", "10", 512, true], [">=", "10", 0, false], [">=", "10", "5.0", false],
+      [">=", "10", "5", false], [">=", "10", " 7 ", false], [">=", "10", "1e3", true], [">=", "10", "-3", false], [">=", "10", "", false],
+      [">=", "10", "nan", false], [">=", "10", "inf", false], [">=", "10", "v1.2", false], [">=", "10", "0x10", false], [">=", "10", null, false],
+      [">=", "5", "admin", false], [">=", "5", "Admin", false], [">=", "5", "administrator", false], [">=", "5", "9", true], [">=", "5", "10", true],
+      [">=", "5", "100", true], [">=", "5", "512", true], [">=", "5", 512, true], [">=", "5", 0, false], [">=", "5", "5.0", true],
+      [">=", "5", "5", true], [">=", "5", " 7 ", true], [">=", "5", "1e3", true], [">=", "5", "-3", false], [">=", "5", "", false],
+      [">=", "5", "nan", false], [">=", "5", "inf", false], [">=", "5", "v1.2", false], [">=", "5", "0x10", false], [">=", "5", null, false],
+      [">=", "", "admin", false], [">=", "", "Admin", false], [">=", "", "administrator", false], [">=", "", "9", false], [">=", "", "10", false],
+      [">=", "", "100", false], [">=", "", "512", false], [">=", "", 512, false], [">=", "", 0, false], [">=", "", "5.0", false],
+      [">=", "", "5", false], [">=", "", " 7 ", false], [">=", "", "1e3", false], [">=", "", "-3", false], [">=", "", "", false],
+      [">=", "", "nan", false], [">=", "", "inf", false], [">=", "", "v1.2", false], [">=", "", "0x10", false], [">=", "", null, false],
+      ["in", "admin", "admin", true], ["in", "admin", "Admin", false], ["in", "admin", "administrator", true], ["in", "admin", "9", false], ["in", "admin", "10", false],
+      ["in", "admin", "100", false], ["in", "admin", "512", false], ["in", "admin", 512, false], ["in", "admin", 0, false], ["in", "admin", "5.0", false],
+      ["in", "admin", "5", false], ["in", "admin", " 7 ", false], ["in", "admin", "1e3", false], ["in", "admin", "-3", false], ["in", "admin", "", false],
+      ["in", "admin", "nan", false], ["in", "admin", "inf", false], ["in", "admin", "v1.2", false], ["in", "admin", "0x10", false], ["in", "admin", null, false],
+      ["in", "10", "admin", false], ["in", "10", "Admin", false], ["in", "10", "administrator", false], ["in", "10", "9", false], ["in", "10", "10", true],
+      ["in", "10", "100", true], ["in", "10", "512", false], ["in", "10", 512, false], ["in", "10", 0, false], ["in", "10", "5.0", false],
+      ["in", "10", "5", false], ["in", "10", " 7 ", false], ["in", "10", "1e3", false], ["in", "10", "-3", false], ["in", "10", "", false],
+      ["in", "10", "nan", false], ["in", "10", "inf", false], ["in", "10", "v1.2", false], ["in", "10", "0x10", true], ["in", "10", null, false],
+      ["in", "5", "admin", false], ["in", "5", "Admin", false], ["in", "5", "administrator", false], ["in", "5", "9", false], ["in", "5", "10", false],
+      ["in", "5", "100", false], ["in", "5", "512", true], ["in", "5", 512, true], ["in", "5", 0, false], ["in", "5", "5.0", true],
+      ["in", "5", "5", true], ["in", "5", " 7 ", false], ["in", "5", "1e3", false], ["in", "5", "-3", false], ["in", "5", "", false],
+      ["in", "5", "nan", false], ["in", "5", "inf", false], ["in", "5", "v1.2", false], ["in", "5", "0x10", false], ["in", "5", null, false],
+      ["in", "", "admin", true], ["in", "", "Admin", true], ["in", "", "administrator", true], ["in", "", "9", true], ["in", "", "10", true],
+      ["in", "", "100", true], ["in", "", "512", true], ["in", "", 512, true], ["in", "", 0, true], ["in", "", "5.0", true],
+      ["in", "", "5", true], ["in", "", " 7 ", true], ["in", "", "1e3", true], ["in", "", "-3", true], ["in", "", "", true],
+      ["in", "", "nan", true], ["in", "", "inf", true], ["in", "", "v1.2", true], ["in", "", "0x10", true], ["in", "", null, false],
+      ["=>", "admin", "admin", true], ["=>", "admin", "Admin", false], ["=>", "admin", "administrator", false], ["=>", "admin", "9", false], ["=>", "admin", "10", false],
+      ["=>", "admin", "100", false], ["=>", "admin", "512", false], ["=>", "admin", 512, false], ["=>", "admin", 0, false], ["=>", "admin", "5.0", false],
+      ["=>", "admin", "5", false], ["=>", "admin", " 7 ", false], ["=>", "admin", "1e3", false], ["=>", "admin", "-3", false], ["=>", "admin", "", false],
+      ["=>", "admin", "nan", false], ["=>", "admin", "inf", false], ["=>", "admin", "v1.2", false], ["=>", "admin", "0x10", false], ["=>", "admin", null, false],
+      ["=>", "10", "admin", false], ["=>", "10", "Admin", false], ["=>", "10", "administrator", false], ["=>", "10", "9", false], ["=>", "10", "10", true],
+      ["=>", "10", "100", false], ["=>", "10", "512", false], ["=>", "10", 512, false], ["=>", "10", 0, false], ["=>", "10", "5.0", false],
+      ["=>", "10", "5", false], ["=>", "10", " 7 ", false], ["=>", "10", "1e3", false], ["=>", "10", "-3", false], ["=>", "10", "", false],
+      ["=>", "10", "nan", false], ["=>", "10", "inf", false], ["=>", "10", "v1.2", false], ["=>", "10", "0x10", false], ["=>", "10", null, false],
+      ["=>", "5", "admin", false], ["=>", "5", "Admin", false], ["=>", "5", "administrator", false], ["=>", "5", "9", false], ["=>", "5", "10", false],
+      ["=>", "5", "100", false], ["=>", "5", "512", false], ["=>", "5", 512, false], ["=>", "5", 0, false], ["=>", "5", "5.0", false],
+      ["=>", "5", "5", true], ["=>", "5", " 7 ", false], ["=>", "5", "1e3", false], ["=>", "5", "-3", false], ["=>", "5", "", false],
+      ["=>", "5", "nan", false], ["=>", "5", "inf", false], ["=>", "5", "v1.2", false], ["=>", "5", "0x10", false], ["=>", "5", null, false],
+      ["=>", "", "admin", false], ["=>", "", "Admin", false], ["=>", "", "administrator", false], ["=>", "", "9", false], ["=>", "", "10", false],
+      ["=>", "", "100", false], ["=>", "", "512", false], ["=>", "", 512, false], ["=>", "", 0, false], ["=>", "", "5.0", false],
+      ["=>", "", "5", false], ["=>", "", " 7 ", false], ["=>", "", "1e3", false], ["=>", "", "-3", false], ["=>", "", "", true],
+      ["=>", "", "nan", false], ["=>", "", "inf", false], ["=>", "", "v1.2", false], ["=>", "", "0x10", false], ["=>", "", null, false]
+    ]
+  }
+}

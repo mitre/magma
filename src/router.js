@@ -128,18 +128,26 @@ const router = createRouter({
 });
 
 router.beforeEach(async (to) => {
-  const publicPages = ["/login"];
-  const authRequiredPages = !publicPages.includes(to.path);
+  const publicPages = ["login"];
+  const authRequiredPages = !publicPages.includes(to.name);
   const auth = useAuthStore();
   // Check that the user is authenticated before each page in case something changes in server
   auth.isUserAuthenticated = await auth.getAuthStatus($api);
-  if (to.path == "/login" && auth.isUserAuthenticated) {
+  if (to.name == "login" && auth.isUserAuthenticated) {
     return "/";
   }
   if (authRequiredPages && !auth.isUserAuthenticated) {
-    auth.returnUrl = to.name;
+    auth.returnUrl = to.fullPath;
     return "/login";
   }
+});
+
+// "Back" can show a page that the browser has kept with everything on it, also after somebody else has signed in. Such a page
+// is emptied at once and loaded anew.
+window.addEventListener("pageshow", ({ persisted }) => {
+  if (!persisted) return;
+  document.body.replaceChildren();
+  window.location.reload();
 });
 
 export default router;

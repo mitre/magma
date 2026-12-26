@@ -1,10 +1,11 @@
 <script setup>
-import { inject } from "vue";
+import { computed, inject } from "vue";
 import { storeToRefs } from "pinia";
 import { useRoute, useRouter } from "vue-router";
 import { useCoreStore } from "@/stores/coreStore";
 import { useCoreDisplayStore } from "@/stores/coreDisplayStore.js";
 import { useAuthStore } from "@/stores/authStore.js";
+import { pluginPath } from "@/utils/pluginUtil";
 import PluginModal from "./PluginModal.vue";
 
 const authStore = useAuthStore();
@@ -14,6 +15,10 @@ const { modals } = storeToRefs(coreDisplayStore);
 const { enabledPlugins, availablePlugins, userSettings, hideDisabledPlugins } =
   storeToRefs(coreStore);
 const { group, version } = storeToRefs(authStore);
+
+const isRed = computed(() => group.value === "RED");
+// magma is the web interface itself and has no page of its own
+const menuPlugins = computed(() => availablePlugins.value.filter(({ name }) => name !== "magma"));
 
 const router = useRouter();
 
@@ -32,9 +37,10 @@ function handleLogout() {
   authStore.logout($api);
 }
 
-function promptToEnablePlugin(pluginName) {
-  this.modals.core.selectedPlugin = pluginName;
-  this.modals.core.showPluginPopup = true;
+function openPluginWindow(pluginName = "") {
+  if (!isRed.value) return;
+  modals.value.core.selectedPlugin = pluginName;
+  modals.value.core.showPluginPopup = true;
 }
 </script>
 
@@ -68,14 +74,16 @@ function promptToEnablePlugin(pluginName) {
                 router-link.menu-item(to="/operations") operations
             li
               router-link.menu-item(to="/schedules") schedules
-        p.menu-label
+        p.menu-label.is-flex.is-align-items-center
             font-awesome-icon(icon="fas fa-puzzle-piece").pr-2
             | Plugins
+            button.button.is-small.is-ghost.ml-auto.manage-plugins(v-if="isRed" aria-label="Manage plugins" v-tooltip="'Manage plugins'" @click="openPluginWindow()")
+                font-awesome-icon(icon="fas fa-cog")
         ul.menu-list
-            li(v-for="plugin in availablePlugins")
-                a.menu-item(v-if="plugin.name === 'fieldmanual'" target="_blank" :href="'/docs/index.html'") {{ plugin.name }}
-                router-link.menu-item(v-else-if="enabledPlugins.includes(plugin.name)" :to="`/plugins/${plugin.name}`") {{ plugin.name }}
-                p.menu-item(v-else-if="plugin.name !== 'magma' && !hideDisabledPlugins" @click="promptToEnablePlugin(plugin.name)") {{ plugin.name }}
+            li(v-for="plugin in menuPlugins")
+                a.menu-item(v-if="plugin.name === 'fieldmanual' && enabledPlugins.includes(plugin.name)" target="_blank" :href="'/docs/index.html'") {{ plugin.name }}
+                router-link.menu-item(v-else-if="enabledPlugins.includes(plugin.name)" :to="pluginPath(plugin.name)") {{ plugin.name }}
+                p.menu-item(v-else-if="!hideDisabledPlugins" :class="{ 'is-clickable': isRed }" @click="openPluginWindow(plugin.name)") {{ plugin.name }}
         p.menu-label
             font-awesome-icon(icon="fas fa-cog").pr-2
             | Configuration
@@ -134,10 +142,13 @@ function promptToEnablePlugin(pluginName) {
                         font-awesome-icon(icon="fas fa-puzzle-piece")
             .dropdown-menu(role="menu")
                 .dropdown-content.ml-2
-                    div(v-for="plugin in availablePlugins")
-                        a.dropdown-item(v-if="plugin.name === 'fieldmanual'" target="_blank" :href="'/docs/index.html'") {{ plugin.name }}
-                        router-link.dropdown-item(v-else-if="enabledPlugins.includes(plugin.name)" :to="`/plugins/${plugin.name}`") {{ plugin.name }}
-                        p.dropdown-item(v-else-if="plugin.name !== 'magma'" @click="promptToEnablePlugin(plugin.name)") {{ plugin.name }}
+                    div(v-for="plugin in menuPlugins")
+                        a.dropdown-item(v-if="plugin.name === 'fieldmanual' && enabledPlugins.includes(plugin.name)" target="_blank" :href="'/docs/index.html'") {{ plugin.name }}
+                        router-link.dropdown-item(v-else-if="enabledPlugins.includes(plugin.name)" :to="pluginPath(plugin.name)") {{ plugin.name }}
+                        p.dropdown-item(v-else :class="{ 'is-clickable': isRed }" @click="openPluginWindow(plugin.name)") {{ plugin.name }}
+                    button.button.is-small.is-ghost(v-if="isRed" @click="openPluginWindow()")
+                        font-awesome-icon(icon="fas fa-cog").pr-2
+                        | Manage plugins
         .dropdown.is-hoverable.mb-2
             .dropdown-trigger
                 button.button(aria-haspopup="true" aria-controls="dropdown-menu")
@@ -165,7 +176,7 @@ function promptToEnablePlugin(pluginName) {
                         font-awesome-icon(icon="fas fa-external-link-alt").pl-1.is-size-7
 
 //- Modals
-PluginModal
+PluginModal(v-if="isRed")
 </template>
 
 <style scoped>
@@ -228,18 +239,23 @@ PluginModal
   border-radius: 8px;
 }
 
+.manage-plugins {
+  height: auto;
+  padding: 0 0.25em;
+}
+
 p.menu-item {
   color: grey;
 }
-p.menu-item:hover {
+p.menu-item.is-clickable:hover {
   cursor: pointer;
   border: 1px solid grey;
 }
 
 p.dropdown-item {
-  color: grey;
+  color: #999;
 }
-p.dropdown-item:hover {
+p.dropdown-item.is-clickable:hover {
   cursor: pointer;
   border: 1px solid grey;
   border-radius: 8px;

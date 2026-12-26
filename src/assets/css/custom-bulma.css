@@ -46,6 +46,11 @@ button.button {
   font-weight: 600;
 }
 
+button.dropdown-item {
+  background-color: transparent;
+  border: 0;
+}
+
 /*! bulma.io v0.9.3 | MIT License | github.com/jgthms/bulma */
 /* Bulma Utilities */
 .pagination-previous,
@@ -536,7 +541,7 @@ a.box:active {
 }
 .button:focus, .button.is-focused {
   border-color: hsl(229deg, 53%, 53%);
-  color: hsl(0deg, 0%, 21%);
+  color: white;
 }
 .button:focus:not(:active), .button.is-focused:not(:active) {
   box-shadow: 0 0 0 0.125em rgba(255, 255, 255, 0.25);

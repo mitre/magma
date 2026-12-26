@@ -1,6 +1,7 @@
 <script setup>
 import { storeToRefs } from "pinia";
 import { ref, inject, onMounted, computed, watch } from "vue";
+import { toast } from "bulma-toast";
 import { useCoreStore } from "../stores/coreStore";
 
 const coreStore = useCoreStore();
@@ -23,11 +24,29 @@ onMounted(async () => {
 function isSettingChanged(setting) {
     return settings.value[setting] === mainConfig.value[setting];
 }
+
+async function updateSetting(setting) {
+    try {
+        await coreStore.updateMainConfigSetting($api, setting, settings.value[setting]);
+    } catch(error) {
+        settings.value[setting] = mainConfig.value[setting];
+        const reason = error.response?.data?.error || error.message;
+        toast({
+            message: document.createTextNode(`Could not update ${setting}: ${reason}`),
+            type: "is-danger",
+            dismissible: true,
+            pauseOnHover: true,
+            duration: 5000,
+            position: "bottom-right",
+        });
+    }
+}
 </script>
 
 <template lang="pug">
 .content
     h2 Settings
+    p If a setting cannot be updated here, change it in the configuration file while the server is stopped.
 hr
 
 .is-flex.is-justify-content-center
@@ -45,7 +64,7 @@ hr
                                 span.icon 
                                     font-awesome-icon(icon="fas fa-undo")
                         .control
-                            button.button.is-primary(@click="coreStore.updateMainConfigSetting($api, setting, settings[setting])" :disabled="isSettingChanged(setting)") Update
+                            button.button.is-primary(@click="updateSetting(setting)" :disabled="isSettingChanged(setting)") Update
 </template>
 
 <style scoped>

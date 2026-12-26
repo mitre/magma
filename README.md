@@ -36,11 +36,12 @@ In order to run linting with it automatically formatting issues:
 1. Run `npm run lintfix`.
 
 ### Testing
-Magma uses [Jest](https://jestjs.io/) as its frontend testing framework. All tests are located at the `src/tests` directory.
+Magma uses [Vitest](https://vitest.dev/) as its frontend testing framework. It reads the same `vite.config.js` as the build. All tests are located at the `src/tests` directory.
 
-1. Run `npm run test-all` to run all tests.
+1. Run `npm test` to run all tests.
 
-Each vue component is tested for accessibility in their respected file. This is done using a custom Jest matcher, [jest-axe](https://github.com/nickcolley/jest-axe). Jest-axe adheres to
+Each vue component is tested for accessibility in their respected file. This is done using a custom matcher, [jest-axe](https://github.com/nickcolley/jest-axe), which also works in Vitest. Jest-axe adheres to
 [axe-core rules](https://github.com/dequelabs/axe-core/blob/master/doc/rule-descriptions.md). Each one of these rules can be modified or disabled when calling the axe function.
+Pages with known accessibility faults are marked with `test.fails`: the test reports an error once the page is fixed, so the mark can be removed.
 
-1. Run `npm run test-accessibility` to run only accessibility tests.
+1. Run `npm test -- -t accessibility` to run only accessibility tests.

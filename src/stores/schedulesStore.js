@@ -50,6 +50,7 @@ export const useScheduleStore = defineStore("scheduleStore", {
         this.getSchedules($api);
       } catch (error) {
         console.error("Error updating schedule", error);
+        throw error;
       }
     },
   },

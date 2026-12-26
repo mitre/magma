@@ -3,7 +3,7 @@ import { storeToRefs } from "pinia";
 import { reactive, ref, inject, onMounted, computed } from "vue";
 import { useRoute } from "vue-router";
 import { useAbilityStore } from "@/stores/abilityStore";
-import { getAbilityPlatforms } from "@/utils/abilityUtil.js";
+import { getAbilityPlatforms, getSystemName } from "@/utils/abilityUtil.js";
 import CreateEditAbility from "@/components/abilities/CreateEditAbility.vue";
 
 const $api = inject("$api");
@@ -97,7 +97,7 @@ hr
                     .select.is-fullwidth
                         select(v-model="filters.platform")
                             option(value="") All 
-                            option(v-for="platform in Object.keys(platforms)" :value="platform") {{ platform }}   
+                            option(v-for="platform in Object.keys(platforms)" :value="platform") {{ getSystemName(platform) }}   
         button.button.is-fullwidth.mt-4(@click="clearFilters()") Clear Filters
         p.mt-2.has-text-centered
             strong {{ filteredAbilities.length }}&nbsp;

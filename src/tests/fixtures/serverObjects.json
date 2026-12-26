@@ -1,0 +1,582 @@
+{
+  "ability": {
+    "ability_id": "2f34977d-9558-4c12-abad-349716777c6b",
+    "tactic": "ability-tactic",
+    "technique_name": "technique name",
+    "technique_id": "T0002",
+    "name": "ability name",
+    "description": "ability description",
+    "executors": [
+      {
+        "name": "sh",
+        "platform": "linux",
+        "command": "echo #{fact.trait.one} #{server}",
+        "code": "code text",
+        "language": "code-language",
+        "build_target": "build-target",
+        "payloads": [
+          "payload-file.txt"
+        ],
+        "uploads": [
+          "upload-file.txt"
+        ],
+        "timeout": 60,
+        "parsers": [
+          {
+            "module": "parser-module",
+            "parserconfigs": [
+              {
+                "source": "fact.trait.two",
+                "edge": "parser-edge",
+                "target": "parser.target",
+                "custom_parser_vals": {}
+              }
+            ]
+          }
+        ],
+        "cleanup": [
+          "cleanup command"
+        ],
+        "variations": [
+          {
+            "description": "variation description",
+            "command": "variation command #{server}"
+          }
+        ],
+        "additional_info": {}
+      }
+    ],
+    "requirements": [
+      {
+        "module": "requirement-module",
+        "relationship_match": [
+          {
+            "source": "fact.trait.one",
+            "edge": "requirement-edge",
+            "target": "requirement.target"
+          }
+        ]
+      }
+    ],
+    "privilege": "User",
+    "repeatable": false,
+    "buckets": [
+      "ability-bucket"
+    ],
+    "additional_info": {},
+    "access": {},
+    "singleton": false,
+    "plugin": "ability-plugin",
+    "delete_payload": true
+  },
+  "adversary": {
+    "adversary_id": "adversary-id",
+    "name": "adversary name",
+    "description": "adversary description",
+    "atomic_ordering": [
+      "2f34977d-9558-4c12-abad-349716777c6b",
+      {
+        "ability_id": "2f34977d-9558-4c12-abad-349716777c6b",
+        "metadata": {
+          "step_id": "step-id",
+          "executor_facts": {
+            "linux": [
+              {
+                "trait": "fact.trait.one",
+                "value": "step value"
+              }
+            ]
+          }
+        }
+      }
+    ],
+    "objective": "objective-id",
+    "tags": [
+      "adversary-tag"
+    ],
+    "has_repeatable_abilities": false,
+    "plugin": "adversary-plugin"
+  },
+  "agent": {
+    "paw": "agentpaw",
+    "sleep_min": 30,
+    "sleep_max": 60,
+    "watchdog": 0,
+    "group": "red",
+    "architecture": "agent-architecture",
+    "platform": "linux",
+    "server": "http://agent-server:8888",
+    "upstream_dest": "http://agent-upstream:8888",
+    "username": "agent-user",
+    "location": "/agent/location",
+    "pid": 11,
+    "ppid": 12,
+    "trusted": true,
+    "executors": [
+      "sh"
+    ],
+    "privilege": "Elevated",
+    "exe_name": "agent-exe",
+    "host": "agent-host",
+    "contact": "HTTP",
+    "proxy_receivers": {
+      "HTTP": [
+        "http://proxy-receiver"
+      ]
+    },
+    "proxy_chain": [
+      [
+        "proxy-paw",
+        "proxy-address",
+        "HTTP"
+      ]
+    ],
+    "origin_link_id": "origin-link",
+    "deadman_enabled": false,
+    "available_contacts": [
+      "HTTP",
+      "agent-contact"
+    ],
+    "host_ip_addrs": [
+      "10.0.0.1"
+    ],
+    "display_name": "agent-host$agent-user",
+    "created": "2026-01-01T00:00:00Z",
+    "last_seen": "2026-01-01T00:00:00Z",
+    "links": [],
+    "pending_contact": "HTTP",
+    "status": "alive"
+  },
+  "agentConfig": {
+    "bootstrap_abilities": [
+      "43b3754c-def4-4699-a673-1d85648fda6a"
+    ],
+    "implant_name": "sample-implant",
+    "architecture": "amd64",
+    "sleep_max": 60,
+    "sleep_min": 30,
+    "untrusted_timer": 90,
+    "watchdog": 0,
+    "deployments": [
+      "2f34977d-9558-4c12-abad-349716777c6b",
+      "356d1722-7784-40c4-822b-0cf864b0b36d",
+      "0ab383be-b819-41bf-91b9-1bd4404d83bf"
+    ]
+  },
+  "mainConfig": {
+    "ability_refresh": 60,
+    "app.contact.dns.domain": "mycaldera.caldera",
+    "app.contact.http": "http://0.0.0.0:8888",
+    "exfil_dir": "/tmp/caldera",
+    "objects.planners.default": "atomic",
+    "plugins": [
+      "plugin-name",
+      "fieldmanual"
+    ],
+    "reachable_host_traits": [
+      "sample.host.fqdn",
+      "sample.host.ip"
+    ],
+    "reports_dir": "/tmp"
+  },
+  "contact": {
+    "name": "ftp",
+    "description": "Accept agent beacons through ftp"
+  },
+  "contactReport": {
+    "paw": "agentpaw",
+    "instructions": [
+      "contact instruction"
+    ],
+    "date": "2026-01-01T00:00:00Z"
+  },
+  "deployCommand": {
+    "name": "ability name",
+    "platform": "linux",
+    "executor": "sh",
+    "description": "ability description",
+    "command": "echo #{fact.trait.one} #{server}",
+    "variations": [
+      {
+        "description": "variation description",
+        "command": "variation command #{server}"
+      }
+    ]
+  },
+  "fact": {
+    "unique": "known.traitknown value",
+    "trait": "known.trait",
+    "name": "known.trait",
+    "value": "known value",
+    "created": "2026-01-01T00:00:00Z",
+    "score": 1,
+    "source": "operation-id",
+    "origin_type": "",
+    "links": [],
+    "relationships": [],
+    "limit_count": -1,
+    "collected_by": [
+      "agentpaw"
+    ],
+    "technique_id": ""
+  },
+  "health": {
+    "application": "Caldera",
+    "version": "5.4.0",
+    "access": "RED",
+    "plugins": []
+  },
+  "host": {
+    "host": "agent-host",
+    "host_ip_addrs": [
+      "10.0.0.1"
+    ],
+    "platform": "linux",
+    "reachable_hosts": [
+      "reachable-host"
+    ]
+  },
+  "link": {
+    "id": "link-id",
+    "paw": "agentpaw",
+    "command": "link command",
+    "plaintext_command": "link plaintext command",
+    "status": 0,
+    "score": 0,
+    "decide": "2026-01-01T00:00:00Z",
+    "pin": 0,
+    "pid": "link-pid",
+    "facts": [
+      {
+        "unique": "fact.trait.learnedfact value learned",
+        "trait": "fact.trait.learned",
+        "name": "fact.trait.learned",
+        "value": "fact value learned",
+        "created": "2026-01-01T00:00:00Z",
+        "score": 1,
+        "source": "fact-source-learned",
+        "origin_type": "LEARNED",
+        "links": [],
+        "relationships": [],
+        "limit_count": -1,
+        "collected_by": [
+          "agentpaw"
+        ],
+        "technique_id": "T0001"
+      }
+    ],
+    "relationships": [
+      {
+        "unique": "factlink-edgefact",
+        "source": {
+          "unique": "fact.trait.onefact value one",
+          "trait": "fact.trait.one",
+          "name": "fact.trait.one",
+          "value": "fact value one",
+          "created": "2026-01-01T00:00:00Z",
+          "score": 1,
+          "source": "fact-source-one",
+          "origin_type": "IMPORTED",
+          "links": [],
+          "relationships": [],
+          "limit_count": -1,
+          "collected_by": [
+            "agentpaw"
+          ],
+          "technique_id": "T0001"
+        },
+        "edge": "link-edge",
+        "target": {
+          "unique": "fact.trait.learnedfact value learned",
+          "trait": "fact.trait.learned",
+          "name": "fact.trait.learned",
+          "value": "fact value learned",
+          "created": "2026-01-01T00:00:00Z",
+          "score": 1,
+          "source": "fact-source-learned",
+          "origin_type": "LEARNED",
+          "links": [],
+          "relationships": [],
+          "limit_count": -1,
+          "collected_by": [
+            "agentpaw"
+          ],
+          "technique_id": "T0001"
+        },
+        "score": 1,
+        "origin": "link-origin"
+      }
+    ],
+    "used": [
+      {
+        "unique": "fact.trait.onefact value one",
+        "trait": "fact.trait.one",
+        "name": "fact.trait.one",
+        "value": "fact value one",
+        "created": "2026-01-01T00:00:00Z",
+        "score": 1,
+        "source": "fact-source-one",
+        "origin_type": "IMPORTED",
+        "links": [],
+        "relationships": [],
+        "limit_count": -1,
+        "collected_by": [
+          "agentpaw"
+        ],
+        "technique_id": "T0001"
+      }
+    ],
+    "unique": "link-id",
+    "collect": "2026-01-01T00:00:00Z",
+    "finish": "2026-01-01T00:01:00Z",
+    "cleanup": 0,
+    "visibility": {
+      "score": 50,
+      "adjustments": []
+    },
+    "host": "agent-host",
+    "output": "True",
+    "deadman": false,
+    "agent_reported_time": "2026-01-01T00:00:00Z"
+  },
+  "waitingLink": {
+    "id": "link-waiting",
+    "paw": "agentpaw",
+    "command": "waiting command",
+    "plaintext_command": "waiting plaintext command",
+    "status": -1,
+    "score": 0,
+    "decide": "2026-01-01T00:00:00Z",
+    "pin": 0,
+    "pid": null,
+    "facts": [],
+    "relationships": [],
+    "used": [],
+    "unique": "link-waiting",
+    "collect": null,
+    "finish": null,
+    "cleanup": 0,
+    "visibility": {
+      "score": 50,
+      "adjustments": []
+    },
+    "host": "agent-host",
+    "output": "False",
+    "deadman": false
+  },
+  "objective": {
+    "id": "objective-id",
+    "name": "objective name",
+    "description": "objective description",
+    "goals": [
+      {
+        "target": "sample.goal.target",
+        "value": "goal value",
+        "count": 1,
+        "operator": "==",
+        "achieved": false
+      },
+      {
+        "target": "fact.trait.one",
+        "value": "fact value one",
+        "count": 2,
+        "operator": "==",
+        "achieved": false
+      }
+    ],
+    "limits": {
+      "max_steps": 20,
+      "max_minutes": 60
+    },
+    "run_every_step": false,
+    "percentage": 0.0
+  },
+  "obfuscator": {
+    "name": "obfuscator-name",
+    "description": "obfuscator description"
+  },
+  "operation": {
+    "id": "operation-id",
+    "name": "operation name",
+    "jitter": "2/8",
+    "start": "2026-01-01T00:00:00Z",
+    "state": "running",
+    "obfuscator": "plain-text",
+    "autonomous": 0,
+    "auto_close": true,
+    "visibility": 50,
+    "use_learning_parsers": true,
+    "group": "red",
+    "stopped_because": "The reason why the operation stopped",
+    "progress": {
+      "steps_used": 2,
+      "minutes_used": 1,
+      "goals": [
+        {
+          "target": "sample.goal.target",
+          "achieved": false,
+          "facts": []
+        },
+        {
+          "target": "fact.trait.one",
+          "achieved": false,
+          "facts": [
+            {
+              "unique": "fact.trait.onefound value",
+              "trait": "fact.trait.one",
+              "name": "fact.trait.one",
+              "value": "found value",
+              "created": "2026-01-01T00:00:00Z",
+              "score": 1,
+              "source": "operation-id",
+              "origin_type": "LEARNED",
+              "links": [
+                "link-id"
+              ],
+              "relationships": [],
+              "limit_count": -1,
+              "collected_by": [
+                "agentpaw"
+              ],
+              "technique_id": "T0001"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "payload": "payload-file.txt",
+  "planner": {
+    "id": "planner-id",
+    "name": "planner name",
+    "params": {
+      "param": "planner param"
+    },
+    "description": "planner description",
+    "stopping_conditions": [
+      {
+        "unique": "stop.traitstop value",
+        "trait": "stop.trait",
+        "name": "stop.trait",
+        "value": "stop value",
+        "created": "2026-01-01T00:00:00Z",
+        "score": 1,
+        "source": null,
+        "origin_type": null,
+        "links": [],
+        "relationships": [],
+        "limit_count": -1,
+        "collected_by": [],
+        "technique_id": null
+      }
+    ],
+    "allow_repeatable_abilities": false,
+    "plugin": "planner-plugin",
+    "module": "planner-module",
+    "ignore_enforcement_modules": []
+  },
+  "plugin": {
+    "name": "plugin-name",
+    "description": "plugin description",
+    "enabled": true,
+    "address": "/plugin/plugin-name/gui"
+  },
+  "source": {
+    "id": "source-id",
+    "name": "source name",
+    "facts": [
+      {
+        "unique": "fact.trait.onefact value one",
+        "trait": "fact.trait.one",
+        "name": "fact.trait.one",
+        "value": "fact value one",
+        "created": "2026-01-01T00:00:00Z",
+        "score": 1,
+        "source": "fact-source-one",
+        "origin_type": "IMPORTED",
+        "links": [],
+        "relationships": [],
+        "limit_count": -1,
+        "collected_by": [
+          "agentpaw"
+        ],
+        "technique_id": "T0001"
+      },
+      {
+        "unique": "fact.trait.twofact value two",
+        "trait": "fact.trait.two",
+        "name": "fact.trait.two",
+        "value": "fact value two",
+        "created": "2026-01-01T00:00:00Z",
+        "score": 1,
+        "source": "fact-source-two",
+        "origin_type": "SEEDED",
+        "links": [],
+        "relationships": [],
+        "limit_count": -1,
+        "collected_by": [
+          "agentpaw"
+        ],
+        "technique_id": "T0001"
+      }
+    ],
+    "rules": [
+      {
+        "action": "DENY",
+        "trait": "sample.rule.trait",
+        "match": "rule-match"
+      }
+    ],
+    "relationships": [
+      {
+        "unique": "factrelationship-edgefact",
+        "source": {
+          "unique": "fact.trait.onefact value one",
+          "trait": "fact.trait.one",
+          "name": "fact.trait.one",
+          "value": "fact value one",
+          "created": "2026-01-01T00:00:00Z",
+          "score": 1,
+          "source": "fact-source-one",
+          "origin_type": "IMPORTED",
+          "links": [],
+          "relationships": [],
+          "limit_count": -1,
+          "collected_by": [
+            "agentpaw"
+          ],
+          "technique_id": "T0001"
+        },
+        "edge": "relationship-edge",
+        "target": {
+          "unique": "fact.trait.twofact value two",
+          "trait": "fact.trait.two",
+          "name": "fact.trait.two",
+          "value": "fact value two",
+          "created": "2026-01-01T00:00:00Z",
+          "score": 1,
+          "source": "fact-source-two",
+          "origin_type": "SEEDED",
+          "links": [],
+          "relationships": [],
+          "limit_count": -1,
+          "collected_by": [
+            "agentpaw"
+          ],
+          "technique_id": "T0001"
+        },
+        "score": 1,
+        "origin": "relationship-origin"
+      }
+    ],
+    "plugin": "source-plugin",
+    "adjustments": [
+      {
+        "ability_id": "2f34977d-9558-4c12-abad-349716777c6b",
+        "trait": "adjustment.trait",
+        "value": "adjustment value",
+        "offset": 1
+      }
+    ]
+  }
+}

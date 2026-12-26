@@ -7,9 +7,7 @@
     "preview": "vite preview --port 5050",
     "lint": "npx eslint \"./**\"",
     "lintfix": "npx eslint \"./**\" --fix",
-    "test": "jest --config jest.config.js",
-    "test-all": "jest --config jest.config.js && npx eslint \"./**\"",
-    "test-accessibility": "jest -t=accessibility --config jest.config.js"
+    "test": "vitest run"
   },
   "dependencies": {
     "@fortawesome/fontawesome-svg-core": "^6.2.0",
@@ -18,7 +16,7 @@
     "@fortawesome/free-solid-svg-icons": "^6.2.0",
     "@fortawesome/vue-fontawesome": "^3.0.1",
     "@vitejs/plugin-vue": "^6.1.1",
-    "axios": "^1.21.1",
+    "axios": "^1.22.0",
     "bulma-toast": "^2.4.3",
     "cron-validate": "^1.4.5",
     "d3-force": "^3.0.0",
@@ -34,7 +32,8 @@
     "vue-eslint-parser": "^10.2.0",
     "vue-prism-editor": "^2.0.0-alpha.2",
     "vue-router": "^4.0.12",
-    "vue-scrollto": "^2.20.0"
+    "vue-scrollto": "^2.20.0",
+    "yaml": "^2.9.1"
   },
   "devDependencies": {
     "@babel/core": "^7.17.12",
@@ -44,6 +43,8 @@
     "@vue/test-utils": "^2.0.0-rc.18",
     "eslint": "^9.36.0",
     "eslint-plugin-vue": "^10.5.0",
-    "jest-axe": "^6.0.0"
+    "jest-axe": "^6.0.0",
+    "jsdom": "^26.1.0",
+    "vitest": "^4.1.12"
   }
 }
