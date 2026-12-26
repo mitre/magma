@@ -286,22 +286,66 @@ describe("a fact source", () => {
     expect(values()).toContain("Mars");
   });
 
-  test.each(["New Source", "Duplicate Source"])("still has the typed text after %s", async (opener) => {
-    answers.post = async (url, body) => {
-      server.sources.push({ facts: [], rules: [], relationships: [], ...JSON.parse(JSON.stringify(body)), id: "new" });
-      return { status: 200, data: structuredClone(server.sources.at(-1)) };
-    };
-    await open(FactSourcesView);
+  const makeNew = ["New Source", "Duplicate Source"];
+  const typeInMine = async () => {
     await type(list(), "mine");
     await click(document.body.querySelector("tbody button"));
     await type([...document.body.querySelectorAll("tbody input")].find(({ value }) => value === "UTC"), "Mars");
-    await click(find(opener));
-    expect(list().value).toBe("new");
+  };
+  const expectTyped = async () => {
     await type(list(), "basic");
     expect(values()).not.toContain("Mars");
     await type(list(), "mine");
     expect(values()).toContain("Mars");
     expect(server.sources.find(({ id }) => id === "mine").facts[0].value).toBe("UTC");
+  };
+
+  // Each button is pressed on a page of its own
+  test("every button that makes a new one is in the tests below", async () => {
+    const found = [];
+    const readButtons = async () => {
+      await open(FactSourcesView);
+      await type(list(), "mine");
+      return [...document.body.querySelectorAll("button")];
+    };
+    const { length } = await readButtons();
+    for (let index = 0; index < length; index += 1) {
+      wrapper.unmount();
+      sent = [];
+      const button = (await readButtons())[index];
+      const label = button.textContent.trim();
+      await click(button);
+      if (sent.some(({ method }) => method === "post")) found.push(label);
+    }
+    expect(found.sort()).toEqual([...makeNew].sort());
+  });
+
+  describe.each(makeNew.flatMap((opener) => ["mine", "basic"].map((opened) => [opener, opened])))("still has the typed text after %s, while %s is open,", (opener, opened) => {
+    beforeEach(async () => {
+      await open(FactSourcesView);
+      await typeInMine();
+      if (opened !== "mine") await type(list(), opened);
+    });
+
+    test("and the new one is there", async () => {
+      answers.post = async (url, body) => {
+        server.sources.push({ facts: [], rules: [], relationships: [], ...JSON.parse(JSON.stringify(body)), id: "new" });
+        return { status: 200, data: structuredClone(server.sources.at(-1)) };
+      };
+      await click(find(opener));
+      expect(list().value).toBe("new");
+      await expectTyped();
+    });
+
+    test("and the server has refused it", async () => {
+      answers.post = refused;
+      await click(find(opener));
+      expect(sent.at(-1).method).toBe("post");
+      expect(messages.at(-1)).toContain("Not like this");
+      expect(list().value).toBe(opened);
+      expect(values().includes("Mars")).toBe(opened === "mine");
+      await expectTyped();
+    });
   });
 });
 
