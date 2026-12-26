@@ -109,6 +109,15 @@ onUpdated(() => {
     min-width: 14rem;
     max-width: min(28rem, calc(100vw - 2rem));
 }
+/* In a small window the list begins below the first button of the bar, and is not wider than the bar, if that has room for a name */
+@media (max-width: 1100px) {
+    .dropdown {
+        position: static;
+    }
+    .dropdown-menu {
+        max-width: min(28rem, 100%);
+    }
+}
 .values {
     max-height: 20rem;
     overflow-y: auto;

@@ -9,6 +9,7 @@ import { LINK_STATUSES } from "@/utils/operationUtil";
 import { MAX_WITHOUT_SEARCH } from "@/utils/utils";
 import OperationsView from "@/views/OperationsView.vue";
 import operationAnswer from "./fixtures/operationAnswer.json";
+import { orderRules, rules } from "./styleRules";
 
 // The bar above the table of commands offers what the table shows, whatever that is, and a choice leaves exactly its rows. The
 // tests find the fields and the values in the bar, and compare with the cells of the whole table, as a person would count them.
@@ -577,4 +578,22 @@ describe("the keyboard and a screen reader", () => {
     }
     expect(searches).toEqual(["Host"]);
   }, LONG);
+});
+
+// The test browser places nothing, so this reads the styles
+test("in a small window an open list lies within the bar, and shows the whole of a long value", async () => {
+  await openPage(makeLinks(2).map((link, index) => ({ ...link, host: `${"long-name".repeat(30)}-${index}` })));
+  const list = await open("Host");
+  const small = rules.filter(({ media }) => !/min-width|print/.test(media));
+  const read = (element, name) => orderRules(small, name).findLast(({ selector }) => element.matches(selector))?.read(name);
+  // What an absolute list is placed in
+  let place = list.parentElement;
+  while (place && !/relative|absolute|fixed|sticky/.test(read(place, "position") ?? "")) place = place.parentElement;
+  expect(place).toBe(getBar());
+  expect(read(list, "position")).toBe("absolute");
+  expect(read(list, "max-width")).toMatch(/^min\(.*100%\)$/);
+  const value = list.querySelector(".value");
+  expect(read(value, "overflow-wrap")).toBe("anywhere");
+  expect(read(value, "text-overflow")).toBeUndefined();
+  expect(value.textContent).toMatch(/^(long-name){30}-0$/);
 });
