@@ -59,10 +59,14 @@ describe("what somebody else has saved", () => {
   const copy = (value) => JSON.parse(JSON.stringify(value));
   // With the texts in the order of the fields on the page
   const own = {
-    facts: { trait: "own", value: "own value", score: 1 },
+    facts: { trait: "own", value: "own value", score: 1, created: "" },
     rules: { trait: "own", action: "ALLOW", match: "own match" },
-    relationships: { source: { trait: "own" }, edge: "own edge", target: { trait: "own target" } },
+    relationships: { source: { trait: "own", created: "" }, edge: "own edge", target: { trait: "own target", created: "" } },
   };
+  // With every save the server gives a new time to each fact, also to those that are the same as before
+  let saves = 0;
+  const setTimes = (value, time) => JSON.parse(JSON.stringify(value).replace(/"created":"[^"]*"/g, `"created":"${time}"`));
+  const readServer = () => setTimes(server, "");
   const other = JSON.parse(JSON.stringify(own).replaceAll("own", "other"));
   const lists = Object.keys(own);
   const tables = Object.keys(import.meta.glob("../components/sources/*.vue"));
@@ -78,7 +82,7 @@ describe("what somebody else has saved", () => {
         answers.push(() => reject(new Error("refused")));
         return;
       }
-      server = copy(body);
+      server = setTimes(body, (saves += 1));
       const data = copy(server);
       answers.push(() => resolve({ data }));
     });
@@ -100,7 +104,9 @@ describe("what somebody else has saved", () => {
     answers.shift()();
     await flushPromises();
   };
+  // Somebody else has saved, and this person comes back to the page
   const readList = async () => {
+    server = setTimes(server, (saves += 1));
     window.dispatchEvent(new Event("focus"));
     await flushPromises();
   };
@@ -143,14 +149,14 @@ describe("what somebody else has saved", () => {
   };
   test("it was read while the name was in the form", async () => {
     await nameIt(addOther);
-    expect(server).toMatchObject({ name: "Typed", facts: [own.facts, other.facts] });
+    expect(readServer()).toMatchObject({ name: "Typed", facts: [own.facts, other.facts] });
   });
   test("a source that somebody else has deleted is made again when a name is typed", async () => {
     await nameIt(() => {
       server.id = "s-2";
       return readList();
     });
-    expect(server).toMatchObject({ id: "s-1", name: "Typed", facts: [own.facts] });
+    expect(readServer()).toMatchObject({ id: "s-1", name: "Typed", facts: [own.facts] });
   });
 
   test("the tables were found", () => {
@@ -190,7 +196,7 @@ describe("what somebody else has saved", () => {
       await press(row);
       await answer();
       const mine = JSON.parse(JSON.stringify(own[list]).replace(/"own[^"]*"/, '"mine"'));
-      expect(server).toMatchObject({ ...Object.fromEntries(lists.map((name) => [name, expect.arrayContaining([other[name]])])), [list]: at ? [mine, other[list]] : [other[list], mine] });
+      expect(readServer()).toMatchObject({ ...Object.fromEntries(lists.map((name) => [name, expect.arrayContaining([other[name]])])), [list]: at ? [mine, other[list]] : [other[list], mine] });
       expect(findOpen()).toEqual([]);
     });
 

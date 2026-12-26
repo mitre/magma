@@ -35,6 +35,9 @@ const selectedId = computed({
 // The rows belong to the source that was there before
 watch(() => selectedSource.value.id, () => (openRows.value = {}));
 
+// Without the time that the server gives to each fact again with every save, whoever makes it
+const textOf = (entry) => JSON.stringify(entry, (field, value) => (field === "created" ? undefined : value));
+
 // An open row stays open, unless somebody else has changed or deleted just this one. Waiting until it is closed would not do:
 // what is written in it goes to the server with the whole source, and would undo what the list has got in the meantime
 function followList() {
@@ -43,7 +46,7 @@ function followList() {
   const now = selectedSource.value;
   if (now.id !== before.id) return;
   openRows.value = Object.fromEntries(Object.entries(openRows.value).map(([list, row]) => {
-    const isOpenOne = (entry) => JSON.stringify(entry) === JSON.stringify(before[list][row]);
+    const isOpenOne = (entry) => textOf(entry) === textOf(before[list][row]);
     return [list, isOpenOne(now[list][row]) ? row : now[list].findIndex(isOpenOne)];
   }));
 }
