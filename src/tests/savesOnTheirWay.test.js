@@ -2,10 +2,10 @@ import { createPinia, setActivePinia } from "pinia";
 import { vi } from "vitest";
 import { toRaw } from "vue";
 
-// Somebody saves, goes on, saves again, opens another object or makes a new one, which is open then. That one can have the id
-// of an object that somebody else has deleted. The server can refuse a save or a new object, and its answers come at any time and in any order. When all of them are there, a page without changes says so and
-// shows what somebody else saves next. Otherwise the next save would undo that without a word. What was typed and not saved is
-// still there.
+// Somebody saves, goes on, saves again, opens another object, makes a new one or imports one, which is open then. That one can
+// have the id of an object that somebody else has deleted. The server can refuse a save or a new object, and its answers come
+// at any time and in any order. When all of them are there, a page without changes says so and shows what somebody else saves
+// next. Otherwise the next save would undo that without a word. What was typed and not saved is still there.
 // The test finds the stores that tell unsaved changes, and their actions, itself. It tries every order of the steps below.
 const stores = Object.entries(import.meta.glob("../stores/*.js", { eager: true })).flatMap(([file, module]) => {
   const use = Object.values(module).find((item) => typeof item === "function" && item.$id);
@@ -23,7 +23,9 @@ const STEPS = {
   "open the same one again": (page) => page.select(),
   "make a new one": (page) => page.create(),
   "a new one that the server refuses": (page) => page.create(true),
-  "make a new one with the id of the first, which somebody else has deleted": (page) => page.replaceFirst(),
+  "import one": (page) => page.create(false, page.makeFile()),
+  "import one that the server refuses": (page) => page.create(true, page.makeFile()),
+  "import one with the id of the first, which somebody else has deleted": (page) => page.replaceFirst(),
   "read the list": (page) => page.read(),
   "first answer": (page) => page.answer(0),
   "last answer": (page) => page.answer(-1),
@@ -48,6 +50,8 @@ function openPage(use) {
   let made = 0;
   // Like the real server it adds a field to what it stores. The answer is what it has at that moment.
   let isRefused = false;
+  // Whether the import with the id of the first one is on its way
+  let isReplacing = false;
   const change = (url, body) => new Promise((resolve, reject) => {
     if (isRefused) {
       waiting.push(() => reject(new Error("refused")));
@@ -90,6 +94,8 @@ function openPage(use) {
   // By object: the first text and the one before the last change
   const older = {};
   const write = (text) => (typed[ids[open]] = store[selectedName].name = text);
+  // What is written in the deleted one until the new one is there can go with it, so nothing is
+  const isGoing = () => isReplacing && open === 0;
   return {
     typed,
     ids,
@@ -108,33 +114,41 @@ function openPage(use) {
     },
     select() { store[select](store[listName].find(({ id }) => id === ids[open])); },
     toggle() { return this.choose(open ? 0 : 1); },
+    // As it is in a file, without an id that the server has. The store sends this one, or a copy of the open one
+    makeFile: () => makeObject("", { name: `new ${(made += 1)}` }),
     // The store opens the new one, or it gives it to the page, which does so
-    async create(refuses = false, api = $api) {
+    async create(refuses = false, file = undefined, api = $api) {
       isRefused = refuses;
       try {
-        const made = await store[create](api);
-        if (made) store[select](made);
+        const answer = await store[create](api, file);
+        if (answer) store[select](answer);
         open = ids.indexOf(store[selectedName].id);
       } catch (error) {
         if (!refuses) throw error;
       }
     },
-    // As with a file that is imported. Nobody can go on before the answer is there, because the window is over the page
-    replaceFirst() {
+    // The window can be closed before the answer is there, and somebody goes on. It sends no second one until then
+    async replaceFirst() {
+      if (isReplacing) return;
+      isReplacing = true;
       delete typed[ids[0]];
       delete older[ids[0]];
       server[0] = makeObject(ids[0], { name: `new ${(made += 1)}` });
-      return this.create(false, { ...$api, post: async () => ({ status: 200, data: copy(server[0]) }) });
+      const data = copy(server[0]);
+      const post = () => new Promise((resolve) => { waiting.push(() => { isReplacing = false; resolve({ status: 200, data }); }); });
+      await this.create(false, copy(data), { ...$api, post });
     },
     change() {
+      if (isGoing()) return;
       const { name } = store[selectedName];
       older[ids[open]] = [older[ids[open]]?.[0] ?? name, name];
       write(`text ${(made += 1)}`);
     },
     putBack(at) {
-      if (older[ids[open]]) write(older[ids[open]][at]);
+      if (older[ids[open]] && !isGoing()) write(older[ids[open]][at]);
     },
     save(refuses = false) {
+      if (isGoing()) return;
       isRefused = refuses;
       if (!refuses) delete typed[ids[open]];
       store[save]($api).catch(() => {});
@@ -255,6 +269,28 @@ test.each(stores)("%s does not bring a deleted object back with a late answer to
   await settle();
   expect(page.store[page.listName].map(({ id }) => id)).toEqual([IDS[1]]);
   expect(page.store.saves).toEqual({});
+});
+
+// The save that is sent last is answered first
+test.each(stores)("%s knows what is saved when another object is deleted between two saves", async (name, use) => {
+  const page = openPage(use);
+  await page.read();
+  await page.choose(0);
+  page.change();
+  page.save();
+  await page.choose(1);
+  page.remove();
+  page.answer(-1);
+  await settle();
+  await page.choose(0);
+  page.change();
+  page.save();
+  page.answer(-1);
+  await settle();
+  page.answer(0);
+  await settle();
+  expect(page.shown().name).toBe(page.server[0].name);
+  expect(page.store.hasUnsavedChanges).toBe(false);
 });
 
 test.each(stores)("%s keeps the text that is typed while another object is deleted", async (name, use) => {

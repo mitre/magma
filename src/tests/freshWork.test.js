@@ -160,9 +160,10 @@ describe("a profile", () => {
     await type(document.body.querySelector("[aria-label='Adversary name']"), "Typed");
     await click(find("Remove step 1, a-1"));
   };
-  const makeNew = [["New Profile", () => {}], ["Import", () => importFile("name: Other\natomic_ordering:\n- a-1\n")]];
+  const makeNew = [["New Profile", () => {}], ["Import", () => importFile("name: Other\natomic_ordering:\n- a-1\n")]]
+    .flatMap(([opener, goOn]) => ["p-1", "p-2"].map((opened) => [opener, opened, goOn]));
 
-  test.each(makeNew)("still has the typed text after %s", async (opener, goOn) => {
+  test.each(makeNew)("still has the typed text after %s, while %s is open", async (opener, opened, goOn) => {
     answers.post = async (url, body) => {
       server.adversaries.push({ ...profile("new", []), ...JSON.parse(JSON.stringify(body)) });
       return { status: 200, data: structuredClone(server.adversaries.at(-1)) };
@@ -170,6 +171,7 @@ describe("a profile", () => {
     await open(AdversariesView);
     await choose("p-1");
     await typeInOpenOne();
+    if (opened !== "p-1") await choose(opened);
     await click(find(opener));
     await goOn();
     expect(useAdversaryStore().selectedAdversary.adversary_id).toBe("new");
@@ -181,20 +183,23 @@ describe("a profile", () => {
   });
 
   test.each([
-    ...makeNew.map(([opener, goOn]) => [opener, opener, goOn]),
-    ["Import of a file with its id, after somebody else has deleted it", "Import", () => {
+    ...makeNew.map(([opener, opened, goOn]) => [opener, opened, opener, goOn]),
+    ["Import of a file with its id, after somebody else has deleted it", "p-1", "Import", () => {
       server.adversaries.shift();
       return comeBack().then(() => importFile("id: p-1\nname: Other\natomic_ordering:\n- a-1\n"));
     }],
-  ])("still has the typed text when the server refuses %s", async (what, opener, goOn) => {
+  ])("still has the typed text when the server refuses %s, while %s is open", async (what, opened, opener, goOn) => {
     answers.post = refused;
     await open(AdversariesView);
     await choose("p-1");
     await typeInOpenOne();
+    if (opened !== "p-1") await choose(opened);
     await click(find(opener));
     await goOn();
     expect(sent.at(-1).method).toBe("post");
     expect(document.body.textContent + messages).toContain("Not like this");
+    expect(useAdversaryStore().selectedAdversary.adversary_id).toBe(opened);
+    if (opened !== "p-1") await choose("p-1");
     expect(useAdversaryStore().selectedAdversary).toMatchObject({ adversary_id: "p-1", name: "Typed" });
     expect(steps()).toEqual(["a-2"]);
     expect(document.body.textContent).toContain("Not saved yet");
