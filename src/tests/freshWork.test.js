@@ -536,7 +536,10 @@ test.each([["BLUE", true], ["RED", false]])("somebody of the team %s reads why a
   server.agents = [];
   await open(AgentsView, () => { useAuthStore().group = team; });
   const explains = (element) => element.textContent.includes('was started with the group "blue"');
-  expect(explains(document.body)).toBe(isExplained);
+  // The window has the same words, and is not open yet
+  const page = document.body.cloneNode(true);
+  page.querySelectorAll(".modal").forEach((window) => window.remove());
+  expect(explains(page)).toBe(isExplained);
   expect(document.body.textContent).toContain("No deployed agents");
   await click(find("Deploy an agent"));
   expect(explains(shown())).toBe(isExplained);
