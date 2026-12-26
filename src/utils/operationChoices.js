@@ -49,7 +49,7 @@ export function useOperationChoices($api) {
     chooseDefaults();
   }
 
-  // The server would take its default for one that was deleted in the meantime, without a word
+  // Names every choice that was deleted in the meantime. The server refuses such an operation, too, and names only the first one.
   function describeMissing() {
     const missing = [
       ["adversary profile", adversaryId.value && !adversary.value],
