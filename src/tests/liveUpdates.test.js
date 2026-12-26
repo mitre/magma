@@ -593,6 +593,25 @@ test.each([["Commands", "an agent that leaves the operation", /\/hosts$/], ["Com
     }
   }, 120000);
 
+// The person has gone on to the next operation while an answer about the one before was on its way, for example the one for the graph
+test("a late answer about the operation before leaves alone the one that is open", async () => {
+  await openWith("OperationsView");
+  const addresses = new Set(server.requests.map(({ url }) => url).filter((url) => url.includes("/op-1")));
+  close(opened.pop());
+  // As many as today. Lower it only with a reason.
+  expect(addresses.size).toBeGreaterThanOrEqual(2);
+  for (const address of addresses) {
+    server = makeServer();
+    server.onRequest = (method, url) => (url === address ? [10, 8 * SECOND] : undefined);
+    const page = await openWith("OperationsView");
+    expect(server.requests.filter(({ url, end }) => url === address && !end), address).toHaveLength(1);
+    await choose(page, "op-2");
+    await pass(30 * SECOND);
+    await expectUpToDate("OperationsView", page, address);
+    close(opened.pop());
+  }
+});
+
 // Each part of the page that loads something anew after changes
 test.each([["the graph", "Commands", /\/hosts$/], ["the results", "Results", /\/steps$/], ["the facts of a step", "Commands", /\/links\/[^/]+$/]])(
   "%s: a load that fails is not tried again while nobody looks", async (_, view, address) => {
