@@ -36,9 +36,13 @@ In order to run linting with it automatically formatting issues:
 1. Run `npm run lintfix`.
 
 ### Testing
-Magma uses [Vitest](https://vitest.dev/) as its frontend testing framework. It reads the same `vite.config.js` as the build. All tests are located at the `src/tests` directory.
+Magma uses [Vitest](https://vitest.dev/) as its frontend testing framework. It reads the same `vite.config.js` as the build. Its tests are located at the `src/tests` directory.
 
 1. Run `npm test` to run all tests.
+
+The addresses that the pages use are compared with the routes of Caldera. This test is in the `tests` directory and needs the Python packages of Caldera, so it runs from the Caldera folder:
+
+1. Run `python -m pytest --asyncio-mode=auto plugins/magma/tests`.
 
 Each vue component is tested for accessibility in their respected file. This is done using a custom matcher, [jest-axe](https://github.com/nickcolley/jest-axe), which also works in Vitest. Jest-axe adheres to
 [axe-core rules](https://github.com/dequelabs/axe-core/blob/master/doc/rule-descriptions.md). Each one of these rules can be modified or disabled when calling the axe function.

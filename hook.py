@@ -3,7 +3,7 @@ from plugins.magma.app.magma_api import MagmaAPI
 
 name = 'Magma'
 description = 'Caldera\'s user interface plugin powered by VueJS'
-address = '/plugin/magma/gui'
+address = None
 access = BaseWorld.Access.APP
 
 async def enable(services):
