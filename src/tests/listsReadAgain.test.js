@@ -2,12 +2,12 @@ import { flushPromises } from "@vue/test-utils";
 import { getActivePinia } from "pinia";
 import { vi } from "vitest";
 
-import { explore, fileOf, prepare, views } from "./explore";
+import { explore, fileOf, prepare, tellNews, views } from "./explore";
 
 // Every list that a person looks at is the one that the server has now. Somebody else, or the same person in a second window,
 // makes and deletes things while a page is open. So a list is read again when its window or its menu is opened, and when
-// somebody comes back to the page from another window. The test finds the pages, their windows, menus and lists itself: a list
-// is on the screen when the object is there that is deleted later.
+// somebody comes back to the page from another window, or the server tells the page at once. The test finds the pages, their
+// windows, menus and lists itself: a list is on the screen when the object is there that is deleted later.
 beforeAll(prepare);
 
 const nameOf = (file) => file.match(/(\w+)\.vue$/)[1];
@@ -55,6 +55,7 @@ function isOpened(list = "\\w+") {
 }
 
 const comeBack = async () => {
+  await tellNews();
   window.dispatchEvent(new Event("focus"));
   await flushPromises();
 };
@@ -82,6 +83,7 @@ async function check(way, name, find, act) {
   if (!before.length) return;
   const isOneOpened = isOpened();
   isLater = true;
+  await tellNews();
   await act();
   isLater = false;
   const element = find();

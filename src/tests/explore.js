@@ -165,6 +165,12 @@ const kindOf = (element) =>
 // `state` is what the stores hold already, for example from the last visit.
 // `isOnlyOpened` stops before the first click. `isFromTheEnd` begins with the last button, so that "Add" comes before "Back".
 export const isChange = (method, url) => method !== "GET" && url !== CHANGES;
+// The server tells the open page what is new, as it does at once. A page that does not ask for changes hears nothing.
+let tellPage = () => {};
+export async function tellNews(isReset = false) {
+  tellPage(isReset);
+  await flushPromises();
+}
 const refuseChanges = (method, url) => (isChange(method, url) ? new Error("refused") : undefined);
 export async function explore(view, look, order = SYSTEMS, options = {}) {
   const { answer = (path, data) => data, onError = () => {}, later, beforeReadAgain = () => {}, onReadAgain = () => {}, refuse = refuseChanges, isOnlyOpened = false, isFromTheEnd = false, isFilledIn = false, leavesBoxes = false, onAction, state } = options;
@@ -186,6 +192,7 @@ export async function explore(view, look, order = SYSTEMS, options = {}) {
   }
   // The questions for changes that wait for an answer
   const waiting = new Set();
+  tellPage = (isReset) => [...waiting].forEach((tell) => tell(isReset));
   // What the page can hear of is in the lists of the server
   function tellChanges({ operation: opened }) {
     const [operations, agents] = ["/api/v2/operations", "/api/v2/agents"].map((url) => {
@@ -305,8 +312,7 @@ export async function explore(view, look, order = SYSTEMS, options = {}) {
   async function readAgain(value) {
     isLater = value;
     for (const isReset of [false, true]) {
-      for (const tell of [...waiting]) tell(isReset);
-      await flushPromises();
+      await tellNews(isReset);
       for (const action of [...repeated.values()]) await action();
       // Somebody comes back from another window
       window.dispatchEvent(new Event("focus"));

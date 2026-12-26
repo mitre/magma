@@ -61,7 +61,7 @@ const buildGraph = async (options) => {
     // Get graph data
     try {
       // const graphData = graphDataUrl;
-      const { data: graphData } = await $api.get(`/api/v2/operations/${operationID}/hosts`, options);
+      const { data: graphData } = await $api.get(`/api/v2/operations/${encodeURIComponent(operationID)}/hosts`, options);
       if (operationID !== operationStore.currentOperation?.id) return;
       for (const hostKey in graphData.hosts) {
         const host = graphData.hosts[hostKey];
