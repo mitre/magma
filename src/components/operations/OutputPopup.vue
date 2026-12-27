@@ -3,7 +3,7 @@ import { useLinkOutput } from "@/utils/linkOutput";
 
 const props = defineProps({
     link: Object,
-    // While the mouse is there
+    // While the mouse or the keyboard is there
     isShown: Boolean
 });
 

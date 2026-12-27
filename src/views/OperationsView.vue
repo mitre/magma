@@ -497,7 +497,7 @@ table.table.is-dense.is-fullwidth.is-narrow.is-striped.mb-8#link-table(v-if="ope
                             CommandPopup(:link="link")
             td
                 //- button.button(v-if="link.output === 'True'" @click="handleViewOutput(link)") View Output
-                .dropdown.is-hoverable(v-if="link.output === 'True'" @mouseenter="hoveredLinkID = link.id" @mouseleave="hoveredLinkID = ''")
+                .dropdown.is-hoverable(v-if="link.output === 'True'" @mouseenter="hoveredLinkID = link.id" @focusin="hoveredLinkID = link.id" @mouseleave="hoveredLinkID = ''" @focusout="hoveredLinkID = ''")
                     .dropdown-trigger
                         button.button(aria-haspopup="true" aria-controls="dropdown-menu" @click="handleViewOutput(link)") View Output
                     .dropdown-menu.command-popup(role="menu")

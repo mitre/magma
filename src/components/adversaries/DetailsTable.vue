@@ -365,7 +365,9 @@ p.is-sr-only(role="status") {{ announcement }}
                 :class="{ 'row-hover': index === dropIndex, 'row-hover-above': index === dropIndex && dropIndex < dragIndex, 'row-hover-below': index === dropIndex && dropIndex > dragIndex, 'orange-row': dependencies[index].unmet.length, 'red-row': !step.known }"
                 @click="selectedStep = step"
                 @mouseenter="hoveredStepId = step.id"
+                @focusin="hoveredStepId = step.id"
                 @mouseleave="hoveredStepId = null"
+                @focusout="hoveredStepId = null"
                 @dragover.prevent="dropIndex = index"
                 @drop.prevent="dropStep(index)"
                 )
