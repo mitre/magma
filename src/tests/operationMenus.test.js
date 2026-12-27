@@ -157,6 +157,16 @@ test("the window of the output closes the menu, which stays closed until the mou
   }
 });
 
+test("the menu does not lie on the window of the output, also in a browser that gives a pressed button no focus", async () => {
+  const [menu] = menus().filter((one) => one.querySelector("button").textContent.trim() === "View Output");
+  await point(menu, "mouseenter");
+  expect(openOnes()).toEqual([menu]);
+  menu.querySelector("button").click();
+  await pass(SECOND);
+  expect(document.querySelectorAll(".modal.is-active").length).toBe(1);
+  expect(openOnes()).toEqual([]);
+});
+
 test("a button that was pressed with the mouse opens nothing when somebody comes back to the page", async () => {
   const [menu] = menus();
   const button = menu.querySelector("button");
