@@ -6,10 +6,12 @@ const { normal: circle, label } = config.node;
 const MOST_RINGS = 5;
 const LINE = 3;
 // Between two names or two rings
-const FREE = 16;
+const FREE = 24;
+// From the middle of a host to the note about it
+const NOTE_AWAY = 26;
 // A longer name ends in three dots. The note under the mouse and the panel hold all of it.
 const MOST_LETTERS = 30;
-// The widest names have about this part of the height of a letter for each letter
+// How much of its height a letter is wide, in the widest names
 const LETTER_PART = 0.62;
 
 export const ringsOf = (agents) => agents.slice(0, MOST_RINGS);
@@ -20,26 +22,72 @@ export const shortenName = (name) => (name.length > MOST_LETTERS ? `${name.slice
 // The name begins below the last ring
 export const findLabelMargin = (host) => findReach(host) - circle.radius + label.background.padding.vertical + 4;
 
-const findSpan = (host) => Math.max(2 * findReach(host), shortenName(host.name).length * label.fontSize * LETTER_PART + 2 * label.background.padding.horizontal);
+// What a host covers around its place: as much to the left as to the right, and more below than above
+function measure(host) {
+  const { vertical, horizontal } = label.background.padding;
+  return {
+    half: Math.max(findReach(host), (shortenName(host.name).length * label.fontSize * LETTER_PART) / 2 + horizontal),
+    above: findReach(host),
+    below: circle.radius + findLabelMargin(host) + label.fontSize + vertical,
+  };
+}
+const boxOf = ({ half, above, below }, { x, y }) => ({ left: x - half, right: x + half, top: y - above, bottom: y + below });
+const most = (list, name) => Math.max(...list.map((item) => item[name]));
+const least = (list, name) => Math.min(...list.map((item) => item[name]));
 
-// The place of every host, in rows that are no wider than `room`. A host that has a place keeps it. The first ones stand around
-// { x: 0, y: 0 }, a later one takes the next free place beside or below them.
-export function placeHosts(hosts, places = {}, room = Infinity) {
-  const all = Object.values(hosts);
-  const across = Math.max(...all.map(findSpan)) + FREE;
-  const down = Math.max(...all.map((host) => findReach(host) + circle.radius + findLabelMargin(host))) + 2 * label.fontSize + FREE;
-  const most = Math.max(1, Math.floor(room / across));
-  const kept = Object.entries(places).filter(([name]) => hosts[name]);
-  const taken = kept.map(([, place]) => place);
-  const left = taken.length ? Math.min(...taken.map(({ x }) => x)) : ((1 - Math.min(most, all.length)) / 2) * across;
-  const top = taken.length ? Math.min(...taken.map(({ y }) => y)) : ((1 - Math.ceil(all.length / most)) / 2) * down;
-  let step = 0;
-  function findPlace() {
-    for (;;) {
-      const place = { x: left + (step % most) * across, y: top + Math.floor(step / most) * down };
-      step += 1;
-      if (taken.every(({ x, y }) => Math.abs(x - place.x) >= across || Math.abs(y - place.y) >= down)) return place;
-    }
-  }
-  return Object.fromEntries([...kept, ...Object.keys(hosts).filter((name) => !places[name]).map((name) => [name, findPlace()])]);
+export function findSize(hosts, places) {
+  const boxes = Object.entries(hosts).map(([name, host]) => boxOf(measure(host), places[name]));
+  return { width: most(boxes, "right") - least(boxes, "left"), height: most(boxes, "bottom") - least(boxes, "top") };
+}
+
+// All hosts in rows, one row below the other, around { x: 0, y: 0 }
+function placeAll(hosts, room) {
+  const rows = [];
+  const findWidth = (row) => row.reduce((sum, { half }) => sum + 2 * half + FREE, -FREE);
+  Object.entries(hosts).forEach(([name, host]) => {
+    const part = { name, ...measure(host) };
+    if (!rows.length || findWidth([...rows.at(-1), part]) > room) rows.push([part]);
+    else rows.at(-1).push(part);
+  });
+  const places = {};
+  let y = -rows.reduce((sum, row) => sum + most(row, "above") + most(row, "below") + FREE, -FREE) / 2;
+  rows.forEach((row) => {
+    let x = -findWidth(row) / 2;
+    y += most(row, "above");
+    row.forEach(({ name, half }) => {
+      places[name] = { x: x + half, y };
+      x += 2 * half + FREE;
+    });
+    y += most(row, "below") + FREE;
+  });
+  return places;
+}
+
+// The place of every host, in rows that are no wider than `room`. A host that has a place keeps it. A later one stands at the end
+// of a row that has room for it, or below them all.
+export function placeHosts(hosts, before = {}, room = Infinity) {
+  const kept = Object.keys(before).filter((name) => hosts[name]);
+  if (!kept.length) return placeAll(hosts, room);
+  const places = Object.fromEntries(kept.map((name) => [name, before[name]]));
+  const boxes = kept.map((name) => boxOf(measure(hosts[name]), places[name]));
+  const left = least(boxes, "left");
+  Object.keys(hosts).filter((name) => !places[name]).forEach((name) => {
+    const size = measure(hosts[name]);
+    const ends = [...new Set(Object.values(places).map(({ y }) => y))].sort((one, other) => one - other).map((y) => {
+      const beside = boxes.filter(({ top, bottom }) => top < y + size.below && bottom > y - size.above);
+      return { x: most(beside, "right") + FREE + size.half, y };
+    });
+    places[name] = ends.find(({ x }) => x + size.half - left <= room) ?? { x: left + size.half, y: most(boxes, "bottom") + FREE + size.above };
+    boxes.push(boxOf(size, places[name]));
+  });
+  return places;
+}
+
+// The corner of the note about the host at `point`: above it, or below when there is no room, and always inside the box of the graph
+export function placeNote({ x, y }, { offsetWidth, offsetHeight }, { clientWidth }) {
+  const above = y - NOTE_AWAY - offsetHeight;
+  return {
+    left: Math.max(0, Math.min(x - offsetWidth / 2, clientWidth - offsetWidth)),
+    top: above < 0 ? y + NOTE_AWAY : above,
+  };
 }

@@ -1,12 +1,12 @@
 <script setup>
-import { ref, reactive, watch, computed, inject } from "vue";
+import { ref, reactive, watch, computed, inject, nextTick } from "vue";
 import { storeToRefs } from "pinia";
 import { getLinkStatus } from "@/utils/operationUtil.js";
 import { toast } from "bulma-toast";
 import { getAgentTooltipText } from "@/utils/agentUtil.js";
 import { getSystemName } from "@/utils/abilityUtil";
 import { usePacedLoad } from "@/utils/liveUpdates";
-import { findLabelMargin, findRing, placeHosts, ringsOf, shortenName } from "@/utils/hostPlaces";
+import { findLabelMargin, findRing, findSize, placeHosts, placeNote, ringsOf, shortenName } from "@/utils/hostPlaces";
 
 import * as vNG from "v-network-graph";
 import configData from "@/utils/graphConfig";
@@ -55,6 +55,18 @@ const targetNodePos = computed(() => {
   const nodePos = layouts.value.nodes[targetNodeId.value];
   return nodePos || { x: 0, y: 0 };
 });
+
+// The operation whose hosts have a place
+let placedID;
+// Brings every host into sight, smaller when there are too many
+async function showAll() {
+  await nextTick();
+  const { clientWidth, clientHeight } = graphBox.value ?? {};
+  if (!graph.value || !clientWidth || !clientHeight) return;
+  const { width, height } = findSize(nodes, layouts.value.nodes);
+  if (width > clientWidth || height > clientHeight) graph.value.fitToContents();
+  else graph.value.panToCenter();
+}
 
 // Resolves to false when the server did not give the data
 const buildGraph = async (options) => {
@@ -115,7 +127,10 @@ const buildGraph = async (options) => {
       delete nodes[node];
     }
     // The places come first, else the library chooses its own
-    layouts.value.nodes = placeHosts(newNodes, layouts.value.nodes, graphBox.value?.clientWidth || undefined);
+    const before = placedID === operationID ? layouts.value.nodes : {};
+    const hasNew = Object.keys(newNodes).some((name) => !before[name]);
+    layouts.value.nodes = placeHosts(newNodes, before, graphBox.value?.clientWidth || undefined);
+    placedID = operationID;
     Object.assign(nodes, newNodes);
     for (const edge in edges) {
       delete edges[edge];
@@ -126,6 +141,7 @@ const buildGraph = async (options) => {
       delete paths[path];
     }
     Object.assign(paths, newPaths);
+    if (hasNew) showAll();
     if (!nodes[targetNodeId.value]) targetNodeId.value = "";
     if (!nodes[selectedNodeId.value]) {
       selectedNodeId.value = undefined;
@@ -185,13 +201,11 @@ watch(
     const domPoint = graph.value.translateFromSvgToDomCoordinates(
       targetNodePos.value
     );
-    // calculates top-left position of the tooltip.
-    tooltipPos.value = {
-      left: domPoint.x - tooltip.value.offsetWidth / 2 + "px",
-      top: domPoint.y - 16 - tooltip.value.offsetHeight - 10 + "px",
-    };
+    const { left, top } = placeNote(domPoint, tooltip.value, graphBox.value);
+    tooltipPos.value = { left: `${left}px`, top: `${top}px` };
   },
-  { deep: true }
+  // Its size is known only when its text is on the page
+  { deep: true, flush: "post" }
 );
 
 const previousHostActions = computed(() => {
@@ -387,7 +401,9 @@ const eventHandlers = {
   left: 0;
   opacity: 0;
   position: absolute;
+  width: max-content;
   min-width: 8rem;
+  max-width: 100%;
   font-size: var(--size-letter-small);
   padding: 5px;
   background-color: #000;
