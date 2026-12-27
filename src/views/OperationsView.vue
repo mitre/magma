@@ -578,6 +578,10 @@ OutputModal(v-if="selectedOutputLink" :link="selectedOutputLink")
 .control-panel > .columns > .column:nth-child(2) {
   flex: none;
 }
+/* Beside the name of an operation stand its decisions and its age */
+.columns.operations-header .select {
+  max-width: var(--size-beside);
+}
 
 #link-table {
   border-radius: 10px;
