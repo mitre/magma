@@ -310,8 +310,11 @@ const selectPotentialLink = async (link) => {
     gap: 0.5rem;
     grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--size-beside)), 1fr));
 }
-.box.ability {
+/* A long name or value without spaces goes on in the next line */
+.modal-card-body {
     overflow-wrap: anywhere;
+}
+.box.ability {
     position: relative;
     cursor: pointer;
     border: 1px solid transparent;
