@@ -6,7 +6,9 @@ import { compileStyle, parse } from "vue/compiler-sfc";
 const sources = import.meta.glob(["../**/*.vue", "!../plugins/**"], { eager: true, query: "?raw", import: "default" });
 const components = import.meta.glob(["../**/*.vue", "!../plugins/**"], { eager: true, import: "default" });
 
-const styles = [readFileSync("src/assets/css/custom-bulma.css", "utf8"), ...Object.entries(sources).flatMap(([filename, source]) => (
+// The sheets that App.vue takes, in its order
+const sheets = [...sources["../App.vue"].matchAll(/@import "\/([^"]+)"/g)].map(([, path]) => readFileSync(path, "utf8"));
+const styles = [...sheets, ...Object.entries(sources).flatMap(([filename, source]) => (
   parse(source, { filename }).descriptor.styles.map(({ content, scoped }) => compileStyle({ source: content, filename, scoped, id: components[filename].__scopeId ?? "" }).code)
 ))].join("\n");
 

@@ -29,7 +29,7 @@ test("every window is found", () => {
 });
 
 test("a window is never wider than the screen", () => {
-  expect(findWidths(...Object.values(styles), ...readStyles(sources["../App.vue"]))).toEqual([["calc(100vw - 40px)"], []]);
+  expect(findWidths(...Object.values(styles), ...readStyles(sources["../App.vue"]))).toEqual([["calc(100vw - 2 * var(--size-edge))"], []]);
 });
 
 // Its own style counts more than the one for all windows

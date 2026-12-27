@@ -15,6 +15,13 @@ vi.mock("echarts", () => ({
   }),
 }));
 
+// The test browser places nothing, so no box gets another size there
+globalThis.ResizeObserver = class {
+  observe() {}
+
+  disconnect() {}
+};
+
 // What main.js gives to every component. The stores do not call a server.
 config.global.plugins = [createTestingPinia({ createSpy: vi.fn })];
 config.global.provide = {

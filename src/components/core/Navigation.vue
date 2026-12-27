@@ -187,7 +187,7 @@ PluginModal(v-if="isRed")
   text-align: center;
 }
 #logo > img {
-  max-height: 150px;
+  max-height: var(--size-menu);
   cursor: pointer;
   padding: 1.5em 3em;
 }
@@ -203,10 +203,11 @@ PluginModal(v-if="isRed")
 #navigation {
   position: relative;
   background-color: #060606;
-  width: 220px;
+  flex: none;
+  width: var(--size-menu);
 }
 #navigation.collapsed {
-  width: 105px;
+  width: var(--size-menu-small);
 }
 
 #navigation {

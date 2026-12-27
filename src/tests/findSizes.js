@@ -3,6 +3,9 @@ import { babelParse, compileStyle, parse, walk } from "vue/compiler-sfc";
 
 // Finds the sizes in the source of a page that do not follow the window with a smallest and a largest value: in its styles, in
 // style attributes, in attributes such as width, and as numbers with the name of a size in its scripts.
+// It does not see: margins and paddings, clamp() with limits that leave nothing to follow, the short forms "grid-template" and
+// "columns", a number that a script puts together with its unit or gives to a name without a size in it, and a box in rem that is
+// wider than the smallest window. These show in a browser only.
 const BOX = /^((min-|max-)?(width|height|inline-size|block-size)|flex(-basis)?|grid-(template|auto)-(columns|rows)|column-width)$/;
 const TEXT = /^(font(-size)?|line-height)$/;
 const isSize = (property) => BOX.test(property) || TEXT.test(property);
@@ -14,28 +17,32 @@ const IN_PIXELS = { px: 1, pt: 4 / 3, pc: 16, in: 96, cm: 38, mm: 3.8, rem: 16, 
 const LINE = 3;
 // A sign beside the text is as large as its letters
 const SIGN = 3;
-// The numbers of rows and columns that a grid takes are its own. A track above this is a size.
+// The numbers of rows and columns that a grid takes are its own. A track above this is a size, and so is what is added to one.
 const TRACK = 48;
 
 /*
  * What is wrong with a size, or "" when it is in order.
- *   hasLetters  the letters of the page follow the window with both limits, and with them everything in rem and em
+ *   leastLetter  0, or how many rem the smallest letters have that people can read. Then the letters of the page follow the
+ *                window with both limits, and with them everything in rem and em.
  */
-function judge(property, value, hasLetters) {
+function judge(property, value, leastLetter) {
   if (/clamp\(/i.test(value)) return "";
-  // What stands beside a named size only moves its limits
-  const hasName = /var\(--size-/.test(value);
-  // A grid with minmax() gives way by itself
-  const inGrid = property.startsWith("grid-") ? value.replace(/\b(minmax|min|max)\([^()]*(\([^()]*\)[^()]*)*\)/g, "") : value;
+  const hasLetters = leastLetter > 0;
+  const isGrid = property.startsWith("grid-");
+  // What stands beside a named size moves its limits a little
+  const hasName = !isGrid && /var\(--size-/.test(value);
+  // A part of a grid gives way down to the first value of minmax(), and with min() to the room that there is
+  const inGrid = isGrid ? value.replace(/var\(--size-[\w-]+\)/g, "").replace(/\bmin\([^()]*(\([^()]*\)[^()]*)*\)/g, "").replace(/\bminmax\(([^,]*),[^()]*\)/g, "$1") : value;
   // Of the letters, a part is a part of the size around it
   const text = TEXT.test(property) ? inGrid.replace(/([\d.]+)%/g, (_, number) => `${number / 100}em`) : inGrid;
   const lengths = [...text.toLowerCase().matchAll(LENGTH)].map(([, number, unit]) => ({ number: Number(number), unit })).filter(({ number }) => number);
-  const isFine = ({ number, unit }) => hasName || (LETTER.test(unit) && (hasLetters || (unit !== "rem" && number <= SIGN)));
+  if (/^font/.test(property) && lengths.some(({ number, unit }) => unit === "rem" && number < leastLetter)) return "too small";
+  const isFine = ({ number, unit }) => (hasName && number * IN_PIXELS[unit] <= TRACK) || (LETTER.test(unit) && (hasLetters || (unit !== "rem" && number <= SIGN)));
   const follows = lengths.filter(({ unit }) => WINDOW.test(unit));
   const fixed = lengths.filter((length) => !WINDOW.test(length.unit) && !isFine(length));
   const isThin = fixed.every(({ number, unit }) => number * IN_PIXELS[unit] <= LINE);
   const isWhole = follows.every(({ number, unit }) => number === 100 && !/fr/.test(unit));
-  if (property.startsWith("grid-")) return fixed.some(({ number, unit }) => number * IN_PIXELS[unit] > TRACK) ? "fixed" : "";
+  if (isGrid) return fixed.some(({ number, unit }) => number * IN_PIXELS[unit] > TRACK) ? "fixed" : "";
   if (property.startsWith("flex")) {
     if (!isWhole) return "no limit";
     if (isThin) return "";
@@ -60,7 +67,9 @@ function readValues(node) {
   return [node?.consequent, node?.alternate, node?.type === "LogicalExpression" && node.right].filter(Boolean).flatMap(readValues);
 }
 
-function findInStyles(source, filename, hasLetters) {
+// What is written beside a colour is no size
+const COLOR = /\b(rgb|hsl|hwb|lab|lch|oklab|oklch|color|color-mix|[\w-]*gradient)a?\(/i;
+function findInStyles(source, filename, leastLetter) {
   const rules = [];
   const plugin = { postcssPlugin: "sizes", OnceExit: (root) => root.walkDecls((declaration) => {
     const around = [];
@@ -76,13 +85,15 @@ function findInStyles(source, filename, hasLetters) {
   if (errors.length) throw errors[0];
   return rules.flatMap(({ element, sizes }) => [...sizes].flatMap(([property, { value, line }]) => {
     // A value with a name of its own, which other rules take
-    const isNamed = property.startsWith("--") && !property.startsWith("--size-") && value.search(LENGTH) >= 0;
+    const isNamed = /^--(?!size-)/.test(property) && value.search(LENGTH) >= 0 && !COLOR.test(value);
     if (!isNamed && !isSize(property)) return [];
-    let fault = judge(isNamed ? "width" : property, value, hasLetters);
+    let fault = judge(isNamed ? "width" : property, value, leastLetter);
     const side = property.replace(/^(min|max)-/, "");
     const [least, most] = ["min", "max"].map((limit) => sizes.get(`${limit}-${side}`)?.value);
-    // Both limits in one rule. Two that are the same leave nothing to follow.
-    if (fault && least && most && ![least, most].some((limit) => /^(0|none|auto)$/.test(limit))) fault = least === most ? "fixed" : "";
+    // Both limits in one rule. Two that are the same leave nothing to follow, and a fixed size between them does not either.
+    if (fault && least && most && ![least, most].some((limit) => /^(0|none|auto)$/.test(limit))) {
+      fault = least === most || (property === side && fault === "fixed") ? "fixed" : "";
+    }
     return fault ? { element, property, value, fault, line } : [];
   }));
 }
@@ -90,15 +101,16 @@ function findInStyles(source, filename, hasLetters) {
 const ATTRIBUTES = /^(width|height|font-size|cols|size)$/;
 // Of a list or a field, these are rows or letters
 const IN_LETTERS = /^(cols|size)$/;
+const IN_ROWS = /(^|[a-z_-])(cols|rows)$/i;
 const NUMBER = /^[\d.]+(px|rem|em|vh|vw|%)?$/;
 const toUnit = (value, unit = "px") => (/^[\d.]+$/.test(value) ? value + unit : value);
 const readPairs = (style) => style.split(";").map((pair) => pair.split(/:(.*)/s).map((text) => text?.trim()));
-function findInAttributes({ element, attributes }, hasLetters) {
+function findInAttributes({ element, attributes }, leastLetter) {
   return attributes.filter(({ name }) => name === "style" || ATTRIBUTES.test(name)).flatMap(({ name, value, isCode }) => {
     const code = isCode && babelParse(`(${value})`).program.body[0].expression;
     const values = isCode ? readValues(code) : [value];
     if (name !== "style") {
-      return values.filter((text) => NUMBER.test(text)).map((text) => ({ element, property: `attribute ${name}`, value: text, fault: judge("width", toUnit(text, IN_LETTERS.test(name) ? "em" : "px"), hasLetters) }));
+      return values.filter((text) => NUMBER.test(text)).map((text) => ({ element, property: `attribute ${name}`, value: text, fault: judge("width", toUnit(text, IN_LETTERS.test(name) ? "em" : "px"), leastLetter) }));
     }
     const pairs = values.flatMap(readPairs);
     if (isCode) {
@@ -107,7 +119,7 @@ function findInAttributes({ element, attributes }, hasLetters) {
       } });
     }
     return pairs.filter(([property, text]) => text && isSize(property)).map(([property, text]) => (
-      { element, property: `style ${property}`, value: text, fault: judge(property, text, hasLetters) }
+      { element, property: `style ${property}`, value: text, fault: judge(property, text, leastLetter) }
     ));
   }).filter(({ fault }) => fault);
 }
@@ -133,15 +145,15 @@ const readPage = (source) => [...new DOMParser().parseFromString(source, "text/h
 
 // The names that people give to sizes, and what only sounds like one
 const SIZE_NAME = /(^|[a-z_-])(width|height|size|radius|cols|rows|distance)$/i;
-const NO_SIZE = /^(page|file|chunk|batch|pool|stroke|line|border|max|total)[-_]?size$|stroke-?width|border-?(width|radius)|line-?width/i;
+const NO_SIZE = /^(page|file|chunk|batch|pool|stroke|line|border|max|total|buffer|cache|tab|block|queue|key)[-_]?size$|stroke-?width|border-?(width|radius)|line-?width/i;
 const NAMING = { ObjectProperty: ["key", "value"], ObjectMethod: ["key"], ClassProperty: ["key", "value"], VariableDeclarator: ["id", "init"], AssignmentExpression: ["left", "right"], AssignmentPattern: ["left", "right"], FunctionDeclaration: ["id"] };
-function findInScript(source, hasLetters) {
+function findInScript(source, leastLetter) {
   const found = [];
   const names = [];
   const add = (name, node) => {
     if (!SIZE_NAME.test(name) || NO_SIZE.test(name)) return;
     readValues(node).filter((value) => NUMBER.test(value)).forEach((value) => {
-      const fault = judge("width", toUnit(value), hasLetters);
+      const fault = judge("width", toUnit(value, IN_ROWS.test(name) ? "em" : "px"), leastLetter);
       if (fault) found.push({ element: names.slice(-4, -1).join(".") || "script", property: `script ${name}`, value, fault, line: node.loc.start.line });
     });
   };
@@ -183,24 +195,24 @@ const readOwn = (source) => (/^.{3000}/m.test(source) ? "" : source.split(/^\/\*
 
 /*
  * All sizes of a file that are not in order: { element, property, value, fault, line }
- *   file        its name: the end says how to read it
- *   hasLetters  as for judge()
+ *   file         its name: the end says how to read it
+ *   leastLetter  as for judge()
  */
-export function findSizes(file, source, hasLetters) {
+export function findSizes(file, source, leastLetter) {
   const own = readOwn(source);
-  if (file.endsWith(".css")) return findInStyles(own, file, hasLetters);
-  if (file.endsWith(".js")) return findInScript(own, hasLetters);
+  if (file.endsWith(".css")) return findInStyles(own, file, leastLetter);
+  if (file.endsWith(".js")) return findInScript(own, leastLetter);
   if (file.endsWith(".html")) {
     const styles = [...new DOMParser().parseFromString(own, "text/html").querySelectorAll("style")].map(({ textContent }) => textContent).join("\n");
-    return [...findInStyles(styles, file, hasLetters), ...addLines(own, readPage(own).flatMap((element) => findInAttributes(element, hasLetters)))];
+    return [...findInStyles(styles, file, leastLetter), ...addLines(own, readPage(own).flatMap((element) => findInAttributes(element, leastLetter)))];
   }
   const { descriptor: { template, script, scriptSetup, styles }, errors } = parse(own, { filename: file });
   if (errors.length) throw errors[0];
   const below = ({ loc }, list) => list.map((size) => ({ ...size, line: size.line + loc.start.line - 1 }));
   return [
-    ...[script, scriptSetup].filter(Boolean).flatMap((block) => below(block, findInScript(block.content, hasLetters))),
-    ...(template ? below(template, addLines(template.content, readTemplate(template).flatMap((element) => findInAttributes(element, hasLetters)))) : []),
-    ...styles.flatMap((block) => below(block, findInStyles(block.content, file, hasLetters))),
+    ...[script, scriptSetup].filter(Boolean).flatMap((block) => below(block, findInScript(block.content, leastLetter))),
+    ...(template ? below(template, addLines(template.content, readTemplate(template).flatMap((element) => findInAttributes(element, leastLetter)))) : []),
+    ...styles.flatMap((block) => below(block, findInStyles(block.content, file, leastLetter))),
   ];
 }
 

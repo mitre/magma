@@ -1,5 +1,6 @@
 import { vi } from "vitest";
 
+import { toPixels } from "./cssLengths";
 import { explore, fileOf, prepare, views } from "./explore";
 import { findRule, readRules } from "./styleRules";
 
@@ -21,31 +22,19 @@ const { rules, names } = readRules(PROPERTIES, isForScreen);
 const read = (element, name) => element.style.getPropertyValue(name) || findRule(rules, element, name)?.value || "";
 const readInherited = (element, name) => (element ? read(element, name).replace("inherit", "") || readInherited(element.parentElement, name) : "");
 
-const LETTER = 16;
-// The size of the letters of an element. All styles here give it in rem or as a part of the size around it.
+const WINDOW = { width: SCREEN, height: (SCREEN * 3) / 4, names };
+const root = toPixels(names["--size-letter"], WINDOW);
+// The size of the letters of an element
 function readLetter(element) {
-  if (!element) return LETTER;
-  const [, number, unit] = read(element, "font-size").match(/^([\d.]+)(rem|em|%)$/) ?? [];
-  if (unit === "rem") return number * LETTER;
-  return readLetter(element.parentElement) * (unit ? number / (unit === "%" ? 100 : 1) : 1);
+  if (!element) return root;
+  const around = readLetter(element.parentElement);
+  const letter = toPixels(read(element, "font-size"), { ...WINDOW, root, letter: around, place: around });
+  return Number.isNaN(letter) ? around : letter;
 }
-// A width in pixels, also of a calc(). Infinity for a word such as "none" or "max-content".
-function toPixels(element, value) {
-  const units = { px: 1, rem: LETTER, em: readLetter(element), vw: SCREEN / 100 };
-  let text = value;
-  while (/var\(/.test(text)) text = text.replace(/var\((--[\w-]+)\)/g, (_, name) => `(${names[name]})`);
-  text = text.replace(/max\(([^(),]+),([^(),]+)\)/g, (_, one, other) => (toPixels(element, one) > toPixels(element, other) ? one : other));
-  const parts = text.replace(/calc/g, "").match(/[\d.]+[a-z%]*|[-+*/()]/g) ?? [];
-  const next = () => {
-    const part = parts.shift();
-    if (part === "(") { const inner = add(); parts.shift(); return inner; }
-    const [, number, unit] = part?.match(/^([\d.]+)([a-z%]*)$/) ?? [];
-    return number * (unit ? units[unit] : 1);
-  };
-  const multiply = () => { let all = next(); while (/^[*/]$/.test(parts[0])) all = parts.shift() === "*" ? all * next() : all / next(); return all; };
-  function add() { let all = multiply(); while (/^[-+]$/.test(parts[0])) all = parts.shift() === "+" ? all + multiply() : all - multiply(); return all; }
-  const width = add();
-  return Number.isFinite(width) ? width : Infinity;
+// A width in pixels. Infinity for a word such as "none" or "max-content".
+function readWidth(element, value) {
+  const width = toPixels(value, { ...WINDOW, root, letter: readLetter(element) });
+  return Number.isNaN(width) ? Infinity : width;
 }
 
 const files = import.meta.glob(["../**/*.{vue,js}", "!./**", "!../plugins/**"], { query: "?raw", import: "default", eager: true });
@@ -105,7 +94,7 @@ function findFault(element) {
   if (!way || way.some((part) => /hidden|auto|scroll/.test(read(part, "overflow-x") || read(part, "overflow")))) return undefined;
   if (/nowrap|^pre$/.test(readInherited(element, "white-space"))) return "stays on one line";
   const stiff = way.find((part) => (read(part, "flex-shrink") === "0" || /^none|^\d+ 0/.test(read(part, "flex"))) && !read(part, "max-width"))
-    ?? way.find((part) => /\d|content/.test(read(part, "min-width")) && toPixels(part, read(part, "min-width")) > MOST);
+    ?? way.find((part) => /\d|content/.test(read(part, "min-width")) && readWidth(part, read(part, "min-width")) > MOST);
   if (stiff) return `is in <${stiff.localName} ${stiff.className}>, which does not get narrower`;
   const cell = element.closest("td");
   const wrap = readInherited(element, "overflow-wrap");
@@ -114,7 +103,7 @@ function findFault(element) {
   if (wrap !== "break-word") return "does not break";
   // Such a word breaks only when the part around it has a limit. The cell gives one to what is inside it, except to a
   // part of a line and to a part that is as wide as its content: these need a word of their own.
-  if (!Number.isFinite(cell ? toPixels(cell, read(cell, "max-width")) : Infinity)) return "is as wide as its longest word";
+  if (!Number.isFinite(cell ? readWidth(cell, read(cell, "max-width")) : Infinity)) return "is as wide as its longest word";
   for (let part = element; part !== cell; part = part.parentElement) {
     const isPart = isFlex(part.parentElement) && !/column/.test(read(part.parentElement, "flex-direction"));
     if (isPart ? !/^0/.test(read(part, "min-width")) : isInline(part) && (part.matches("button") || read(part, "display")) && read(part, "max-width") !== "100%") return `is in <${part.localName} ${part.className}>, which is as wide as its longest word`;
@@ -127,10 +116,10 @@ const hasLongText = (element) => [...element.childNodes].some((node) => node.nod
 const needsRoom = (element, cell) => element === cell || (!/absolute|fixed/.test(read(element, "position")) && needsRoom(element.parentElement, cell));
 
 // The page beside the menu. The cells with a long text need room there, each as much as its limit.
-const PAGE = toPixels(document.body, names["--page"]);
+const PAGE = readWidth(document.body, names["--page"]);
 const getNeed = (row) => [...row.cells]
   .filter((cell) => cell.localName === "td" && [cell, ...cell.querySelectorAll("*")].some((part) => hasLongText(part) && needsRoom(part, cell)))
-  .reduce((sum, cell) => sum + toPixels(cell, read(cell, "max-width") || "none"), 0);
+  .reduce((sum, cell) => sum + readWidth(cell, read(cell, "max-width") || "none"), 0);
 
 const describe = (element) => `<${element.localName} ${element.className}> ${element.textContent.trim().replace(/\s+/g, " ").slice(0, 60)}`;
 
@@ -167,7 +156,7 @@ test("every long text beside a button gives way", async () => {
         const list = select.parentElement;
         if (!findWay(list)) return;
         lists.add(`${file}: ${select.id} ${select.options[0].text}`);
-        if (!list.matches(".is-fullwidth") && !/\dr?em$|px$/.test(read(list, "max-width"))) faults.add(`${file}: <select ${select.id}> ${select.options[0].text} is as wide as its longest name`);
+        if (!list.matches(".is-fullwidth") && !Number.isFinite(readWidth(list, read(list, "max-width")))) faults.add(`${file}: <select ${select.id}> ${select.options[0].text} is as wide as its longest name`);
       });
     }, undefined, { answer: (path, data) => lengthen(fill(data)) });
   }
