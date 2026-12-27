@@ -13,7 +13,9 @@ const exfilStore = useExfilledStore();
 const operationStore = useOperationStore();
 const { mainConfig } = storeToRefs(coreStore);
 const { operations } = storeToRefs(operationStore);
-const { files, exfilDir, allFiles } = storeToRefs(exfilStore);
+const { files, allFiles } = storeToRefs(exfilStore);
+// The menu asks for the settings too, and only the last answer counts: it can come after the one to this page
+const exfilDir = computed(() => mainConfig.value.exfil_dir);
 // Whether the server has said on this visit which files there are
 const isLoaded = ref(false);
 const selectedOperationId = ref("");
@@ -29,7 +31,6 @@ const folderState = reactive({
 
 useFreshLists(async () => {
   await coreStore.getMainConfig($api);
-  exfilStore.setExfilDir(mainConfig.value.exfil_dir);
   await operationStore.getOperations($api);
   if (await exfilStore.loadFiles($api, selectedOperationId.value)) isLoaded.value = true;
   // Add folders to folder state (open close)

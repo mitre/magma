@@ -118,6 +118,12 @@ td {
     max-width: none;
     overflow-wrap: anywhere;
 }
+td:first-child {
+    min-width: calc(var(--size-col) + 1.5rem);
+}
+th {
+    white-space: nowrap;
+}
 
 td.has-text-centered {
     width: 2.5rem;
