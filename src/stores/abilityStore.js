@@ -1,8 +1,8 @@
 import { defineStore } from "pinia";
 import { serverList } from "@/utils/serverList";
 
-const abilities = serverList("abilities", ({ ability_id }) => ability_id);
-const payloads = serverList("payloads", (name) => name);
+const abilities = serverList("abilities", ({ ability_id }) => ability_id, "abilities");
+const payloads = serverList("payloads", (name) => name, "payloads");
 
 export const useAbilityStore = defineStore("abilityStore", {
     state: () => {
@@ -44,9 +44,10 @@ export const useAbilityStore = defineStore("abilityStore", {
         )
     },
     actions: {
-        async getAbilities($api) {
+        // `options` as for read() of a serverList(), here and in the stores of the profiles, objectives and fact sources
+        async getAbilities($api, options) {
             try {
-                await abilities.read(this, () => $api.get("/api/v2/abilities"));
+                await abilities.read(this, () => $api.get("/api/v2/abilities"), options);
                 this.abilitiesError = null;
             } catch(error) {
                 console.error("Error fetching abilities", error);

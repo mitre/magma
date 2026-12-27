@@ -1,3 +1,4 @@
+import { describeError, showError } from "@/utils/errorUtil";
 import { defineStore } from "pinia";
 import { toRaw } from "vue";
 import { toCsv } from "../utils/csv";
@@ -45,7 +46,7 @@ export const useOperationStore = defineStore("operationStore", {
     async loadOperations($api, options, isArriving = false) {
       const askAgain = noteRequest("operations");
       // TODO: Sort operations
-      await operations.read(this, () => $api.get("/api/v2/operations", options), (id) => !isArriving && this.staysDeleted(id));
+      await operations.read(this, () => $api.get("/api/v2/operations", options), { stays: (id) => !isArriving && this.staysDeleted(id) });
       if (isArriving && !this.currentOperation) this.selectedOperationID = "";
       askAgain();
     },
@@ -59,6 +60,7 @@ export const useOperationStore = defineStore("operationStore", {
         await this.loadOperations($api);
       } catch (error) {
         console.error("Error fetching operations", error);
+        showError(`The list of operations could not be read. ${describeError(error)}`);
       }
     },
     async getOperation($api, operationID) {

@@ -1,10 +1,11 @@
 import { defineStore } from "pinia";
+import { describeError, showError } from "@/utils/errorUtil";
 import { makeTurns, serverList } from "@/utils/serverList";
 
-const planners = serverList("planners", ({ id }) => id);
-const obfuscators = serverList("obfuscators", ({ name }) => name);
-const contacts = serverList("contacts", ({ name }) => name);
-const availableContacts = serverList("availableContacts", (name) => name);
+const planners = serverList("planners", ({ id }) => id, "planners");
+const obfuscators = serverList("obfuscators", ({ name }) => name, "obfuscators");
+const contacts = serverList("contacts", ({ name }) => name, "contacts");
+const availableContacts = serverList("availableContacts", (name) => name, "contacts with a report");
 const availablePlugins = serverList("availablePlugins", ({ name }) => name);
 const takeConfigTurn = makeTurns();
 
@@ -42,6 +43,7 @@ export const useCoreStore = defineStore("coreStore", {
         if (isLast()) this.mainConfig = response.data;
       } catch (error) {
         console.error("Error fetching main config", error);
+        showError(`The settings could not be read. ${describeError(error)}`);
       }
     },
     async getAvailablePlugins($api, options) {
@@ -102,6 +104,7 @@ export const useCoreStore = defineStore("coreStore", {
         this.downloadJson(`${contact}_contact_report`, response.data);
       } catch (error) {
         console.error("Error downloading contact report", error);
+        showError(`The report could not be read. ${describeError(error)}`);
       }
     },
     getUserSettings() {

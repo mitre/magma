@@ -2,7 +2,7 @@ import { defineStore } from "pinia";
 import { serverList } from "@/utils/serverList";
 import { noWork, unsavedWork } from "@/utils/unsavedWork";
 
-const sources = serverList("sources", ({ id }) => id);
+const sources = serverList("sources", ({ id }) => id, "fact sources");
 const work = unsavedWork({
     fields: ["selectedSource"],
     idOf: ({ selectedSource }) => selectedSource.id,
@@ -50,9 +50,9 @@ export const useSourceStore = defineStore("sourceStore", {
             if (!source) this.selectedSource = {};
             else if (JSON.stringify(source) !== this.savedText) this.selectSource(source);
         },
-        async getSources($api) {
+        async getSources($api, options) {
             try {
-                await sources.read(this, () => $api.get("/api/v2/sources"));
+                await sources.read(this, () => $api.get("/api/v2/sources"), options);
                 this.sourcesError = null;
             } catch(error) {
                 console.error("Error getting sources", error);

@@ -1,4 +1,5 @@
 import { defineStore } from "pinia";
+import { describeError, showError } from "@/utils/errorUtil";
 import { noteRequest, showNow, takeOver } from "@/utils/liveUpdates";
 import { makeTurns, serverList } from "@/utils/serverList";
 
@@ -49,8 +50,13 @@ export const useAgentStore = defineStore("agentStore", {
         },
         async getAgentConfig($api) {
             const isLast = takeConfigTurn();
-            const response = await $api.get("/api/v2/config/agents");
-            if (isLast()) this.agentConfig = response.data;
+            try {
+                const response = await $api.get("/api/v2/config/agents");
+                if (isLast()) this.agentConfig = response.data;
+            } catch(error) {
+                console.error("Error fetching the agent configuration", error);
+                showError(`The agent configuration could not be read. ${describeError(error)}`);
+            }
         },
         // Throws the error of the request, the caller shows it
         async saveConfig($api, { deployments, ...config }) {

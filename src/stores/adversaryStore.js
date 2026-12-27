@@ -4,7 +4,7 @@ import { nameRows, readSteps, toSteps, writeSteps } from "@/utils/profileSteps";
 import { serverList } from "@/utils/serverList";
 import { noWork, unsavedWork } from "@/utils/unsavedWork";
 
-const adversaries = serverList("adversaries", ({ adversary_id }) => adversary_id);
+const adversaries = serverList("adversaries", ({ adversary_id }) => adversary_id, "adversaries");
 const work = unsavedWork({
   fields: ["selectedAdversary", "selectedAdversaryRows"],
   idOf: ({ selectedAdversary }) => selectedAdversary.adversary_id,
@@ -42,9 +42,9 @@ export const useAdversaryStore = defineStore("adversaryStore", {
     hasUnsavedChanges: work.isChanged,
   },
   actions: {
-    async getAdversaries($api) {
+    async getAdversaries($api, options) {
       try {
-        await adversaries.read(this, () => $api.get("/api/v2/adversaries"));
+        await adversaries.read(this, () => $api.get("/api/v2/adversaries"), options);
         this.adversariesError = null;
       } catch (error) {
         console.error("Error fetching adversaries", error);

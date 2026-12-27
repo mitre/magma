@@ -3,7 +3,7 @@ import { describeError } from "@/utils/errorUtil";
 import { findDefault } from "@/utils/objective";
 import { serverList } from "@/utils/serverList";
 
-const objectives = serverList("objectives", ({ id }) => id);
+const objectives = serverList("objectives", ({ id }) => id, "objectives");
 
 const PROBLEMS = {
     403: "You cannot see this objective.",
@@ -24,9 +24,9 @@ export const useObjectiveStore = defineStore("objectiveStore", {
         knowsLimits: (state) => state.objectives.some((objective) => "limits" in objective),
     },
     actions: {
-        async getObjectives($api) {
+        async getObjectives($api, options) {
             try {
-                await objectives.read(this, () => $api.get("/api/v2/objectives"))
+                await objectives.read(this, () => $api.get("/api/v2/objectives"), options)
                 this.objectivesError = null
             } catch(error) {
                 console.error("Error fetching objectives", error)

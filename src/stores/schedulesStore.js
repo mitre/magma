@@ -1,7 +1,7 @@
 import { defineStore } from "pinia";
 import { serverList } from "@/utils/serverList";
 
-const schedules = serverList("schedules", ({ id }) => id);
+const schedules = serverList("schedules", ({ id }) => id, "schedules");
 
 export const useScheduleStore = defineStore("scheduleStore", {
   state: () => {
@@ -20,7 +20,7 @@ export const useScheduleStore = defineStore("scheduleStore", {
       try {
         // TODO: Sort schedules
         // One that is open in the window stays until it is closed
-        await schedules.read(this, () => $api.get("/api/v2/schedules"), (id) => id === this.selectedScheduleID);
+        await schedules.read(this, () => $api.get("/api/v2/schedules"), { stays: (id) => id === this.selectedScheduleID });
       } catch (error) {
         console.error("Error fetching schedules", error);
       }

@@ -5,6 +5,7 @@ import { useAbilityStore } from '../../stores/abilityStore';
 import { useAuthStore } from "../../stores/authStore";
 import { useCoreDisplayStore } from "../../stores/coreDisplayStore";
 import { explainTeam } from "@/utils/agentUtil";
+import { describeError, showError } from "@/utils/errorUtil";
 import { readAll, useFreshLists } from "@/utils/freshLists";
 import { getSystemName } from "@/utils/abilityUtil";
 import { storeToRefs } from "pinia";
@@ -67,6 +68,7 @@ async function selectDeployableAbility() {
         filterAbilityPlatforms();
     } catch(error) {
         console.error("Error loading the agent", error);
+        showError(`The commands of this agent could not be read. ${describeError(error)}`);
     }
 }
 

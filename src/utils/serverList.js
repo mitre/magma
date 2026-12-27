@@ -1,4 +1,5 @@
 import { toRaw } from "vue";
+import { describeError, showError } from "@/utils/errorUtil";
 
 // Counts the requests and the changes of all lists: a higher number is later
 let count = 0;
@@ -21,8 +22,9 @@ export function makeTurns() {
  * save, make or delete an object while an answer is on its way. The list then shows what is latest, not what came last.
  *   name  of the list in the store: an array, or an object with the ids as keys
  *   idOf  function that gives the id of an object
+ *   title what people call the list. When it could not be read, the page says so. Without it the caller has to
  */
-export function serverList(name, idOf) {
+export function serverList(name, idOf, title) {
   // By store: the request that the list comes from, and the last change of each object
   const states = new WeakMap();
   function stateOf(store) {
@@ -32,11 +34,12 @@ export function serverList(name, idOf) {
 
   return {
     /*
-     *   ask    sends the request
-     *   stays  function that tells for an id if its object stays when the server has it no longer, because somebody works with it
+     *   ask       sends the request
+     *   stays     function that tells for an id if its object stays when the server has it no longer, because somebody works with it
+     *   isSilent  for a page that shows at the place of the list why it could not be read
      * Throws the error of the request, but not when the list is newer than this request.
      */
-    async read(store, ask, stays = () => false) {
+    async read(store, ask, { stays = () => false, isSilent = false } = {}) {
       const state = stateOf(store);
       const asked = (count += 1);
       let items;
@@ -44,6 +47,7 @@ export function serverList(name, idOf) {
         items = (await ask()).data;
       } catch (error) {
         if (asked < state.shown) return;
+        if (title && !isSilent) showError(`The list of ${title} could not be read. ${describeError(error)}`);
         throw error;
       }
       if (asked < state.shown) return;

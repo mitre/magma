@@ -62,10 +62,10 @@ function describeUse({ id }) {
 }
 
 const readLists = () => Promise.all([
-    objectiveStore.getObjectives($api),
-    adversaryStore.getAdversaries($api),
-    abilityStore.getAbilities($api),
-    sourceStore.getSources($api),
+    objectiveStore.getObjectives($api, { isSilent: true }),
+    adversaryStore.getAdversaries($api, { isSilent: true }),
+    abilityStore.getAbilities($api, { isSilent: true }),
+    sourceStore.getSources($api, { isSilent: true }),
 ]);
 useReturn(readLists);
 

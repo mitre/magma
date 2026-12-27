@@ -36,7 +36,7 @@ clearTicks();
 // The list of an earlier visit can be out of date
 onMounted(async () => {
     if (!tickable.length) return;
-    await sourceStore.getSources($api);
+    await sourceStore.getSources($api, { isSilent: true });
     isLoading.value = false;
 });
 

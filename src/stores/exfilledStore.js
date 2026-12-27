@@ -1,3 +1,4 @@
+import { describeError, showError } from "@/utils/errorUtil";
 import { defineStore } from "pinia";
 import { makeTurns } from "@/utils/serverList";
 
@@ -37,6 +38,7 @@ export const useExfilledStore = defineStore("exfilledStore", {
         return true;
       } catch (error) {
         console.error("Error fetching exfilled files", error);
+        showError(`The list of files could not be read. ${describeError(error)}`);
         return false;
       }
     },

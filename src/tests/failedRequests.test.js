@@ -41,6 +41,8 @@ function makeError() {
   const reason = `Reason ${(count += 1)}.`;
   return { reason, error: Object.assign(new Error(reason), { response: { status: 400, data: { error: reason } } }) };
 }
+// The page and a message beside it would say the same
+const isShownTwice = (reason) => document.body.textContent.includes(reason) && messages.some((text) => text.includes(reason));
 const isShown = (reason) => [document.body.textContent, ...messages].some((text) => text.includes(reason));
 
 // The pages below are older than this test and keep the reason for themselves. An entry has to go when its page is repaired.
@@ -58,34 +60,22 @@ const claimedChanges = {
   OperationsView: ["DownloadModal: POST operations/*/event-logs"],
 };
 const silentLists = {
-  AbilitiesView: ["GET abilities"],
-  AdversariesView: ["GET abilities", "GET adversaries", "GET objectives"],
-  App: ["GET config/*", "GET health", "GET plugins"],
-  ContactsView: ["GET contactlist", "GET contacts"],
-  ExfilledFilesView: ["GET config/*", "GET exfil_files", "GET operations"],
-  FactSourcesView: ["GET sources"],
-  HomeView: ["GET abilities", "GET adversaries", "GET agents", "GET config/*", "GET operations"],
-  ObfuscatorsView: ["GET obfuscators"],
-  OperationsView: ["GET agents", "GET obfuscators"],
-  PayloadsView: ["GET payloads"],
-  PlannersView: ["GET planners"],
+  App: ["GET health", "GET plugins"],
+  HomeView: ["GET agents"],
+  OperationsView: ["GET agents"],
   PluginView: ["GET plugin/*/gui"],
-  SchedulesView: ["GET agents", "GET obfuscators", "GET schedules"],
-  SettingsView: ["GET config/*"],
+  SchedulesView: ["GET agents"],
 };
 
 const silentWindows = {
-  AbilitiesView: ["GET abilities", "GET payloads"],
-  AdversariesView: ["GET abilities", "GET adversaries", "GET objectives", "GET payloads"],
-  AgentsView: ["GET abilities", "GET config/*"],
   App: ["GET plugins"],
   OperationsView: [
-    "GET abilities", "GET adversaries", "GET agents", "GET obfuscators", "GET objectives", "GET operations",
+    "GET agents", "GET operations",
     // The scores of the facts in the output window. It shows those that the page has, and asks again by itself.
     "GET operations/*/links/*",
-    "GET operations/*/links/*/result", "GET operations/*/steps", "GET planners", "GET sources",
+    "GET operations/*/links/*/result", "GET operations/*/steps",
   ],
-  SchedulesView: ["GET adversaries", "GET agents", "GET obfuscators", "GET objectives", "GET planners", "GET sources"],
+  SchedulesView: ["GET agents"],
 };
 
 const changes = new Set();
@@ -163,15 +153,18 @@ test.each(Object.keys(views))("%s says which list it could not read", async (fil
   const requests = new Set();
   await explore(views[file], () => {}, undefined, { isOnlyOpened: true, refuse: (method, url) => { requests.add(nameRequest(method, url)); } });
   const silent = [];
+  const twice = [];
   for (const request of requests) {
     lists.add(`${nameOf(file)} ${request}`);
     const { reason, error } = makeError();
-    let wasShown = false;
-    await explore(views[file], () => { wasShown = isShown(reason); }, undefined, {
+    let [wasShown, wasShownTwice] = [false, false];
+    await explore(views[file], () => { [wasShown, wasShownTwice] = [isShown(reason), isShownTwice(reason)]; }, undefined, {
       isOnlyOpened: true, refuse: (method, url) => (nameRequest(method, url) === request ? error : undefined),
     });
     if (!wasShown) silent.push(request);
+    if (wasShownTwice) twice.push(request);
   }
+  expect(twice).toEqual([]);
   expect(silent.sort()).toEqual(silentLists[nameOf(file)] ?? []);
 }, 300000);
 
@@ -179,6 +172,7 @@ test.each(Object.keys(views))("%s says which list it could not read", async (fil
 const opened = new Set();
 test.each(Object.keys(views))("%s says which list of a window it could not read", async (file) => {
   const silent = new Set();
+  const twice = new Set();
   let isPageOpen = false;
   let refused = [];
   const refuse = (method, url) => {
@@ -188,6 +182,7 @@ test.each(Object.keys(views))("%s says which list of a window it could not read"
     return error;
   };
   await explore(views[file], (element) => {
+    refused.filter(({ reason }) => isShownTwice(reason)).forEach(({ request }) => twice.add(request));
     if (element && document.body.querySelector(".modal.is-active")) {
       refused.forEach(({ request, reason }) => {
         opened.add(`${nameOf(file)} ${request}`);
@@ -197,6 +192,7 @@ test.each(Object.keys(views))("%s says which list of a window it could not read"
     refused = [];
     isPageOpen = true;
   }, undefined, { refuse });
+  expect([...twice]).toEqual([]);
   expect([...silent].sort()).toEqual(silentWindows[nameOf(file)] ?? []);
 }, 300000);
 
