@@ -190,9 +190,9 @@ async function createOperation() {
             .field.is-horizontal
                 .field-label 
                     label.label Jitter (sec/sec)
-                .field-body
+                .field-body.is-align-items-center
                     input.input.is-small(v-model="minJitter")
-                    span /
+                    span.mx-2 /
                     input.input.is-small(v-model="maxJitter")
         div(role="alert")
             .notification.is-danger.is-radiusless(v-if="createError") {{ createError }}

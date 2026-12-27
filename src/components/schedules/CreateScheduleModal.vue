@@ -299,9 +299,9 @@ async function callApi() {
       .field.is-horizontal
         .field-label
           label.label Jitter (sec/sec)
-        .field-body
+        .field-body.is-align-items-center
           input.input.is-small(v-model="minJitter" :disabled="scheduleStore.currentSchedule")
-          span /
+          span.mx-2 /
           input.input.is-small(v-model="maxJitter" :disabled="scheduleStore.currentSchedule")
 
     footer.modal-card-foot.is-justify-content-space-between
