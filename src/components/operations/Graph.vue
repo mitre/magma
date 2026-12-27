@@ -64,8 +64,21 @@ async function showAll() {
   const { clientWidth, clientHeight } = graphBox.value ?? {};
   if (!graph.value || !clientWidth || !clientHeight) return;
   const { width, height } = findSize(nodes, layouts.value.nodes);
-  if (width > clientWidth || height > clientHeight) graph.value.fitToContents();
-  else graph.value.panToCenter();
+  if (width > clientWidth || height > clientHeight) return graph.value.fitToContents();
+  // There is room again: letters of the usual size
+  graph.value.setViewBox({ left: 0, top: 0, right: clientWidth, bottom: clientHeight });
+  await graph.value.panToCenter();
+}
+
+// The library draws nothing smaller than its smallest zoom, and leaves this part of the graph free at each side of the hosts. So
+// hosts that have their places from a much wider graph get new ones.
+const SIDE = 0.08;
+function placeAgain() {
+  const { clientWidth } = graphBox.value;
+  const least = findSize(nodes, layouts.value.nodes).width * configData.view.minZoomLevel;
+  if (isSidebarOpen.value || !clientWidth || least <= clientWidth * (1 - 2 * SIDE)) return;
+  layouts.value.nodes = placeHosts(nodes, {}, clientWidth);
+  showAll();
 }
 
 // Resolves to false when the server did not give the data
@@ -216,12 +229,21 @@ function keepChosen() {
 // There is no graph before an operation is open
 watch(graphBox, (box, before, onCleanup) => {
   if (!box) return;
-  const watcher = new ResizeObserver(() => {
-    keepChosen();
+  let timer;
+  const watcher = new ResizeObserver(async () => {
+    // The panel opens and closes in many small steps. New places are for the last one.
+    clearTimeout(timer);
+    timer = setTimeout(placeAgain, 200);
+    // The window, the menu or the panel took or gave room: every host is in sight again
+    if (isSidebarOpen.value) keepChosen();
+    else await showAll();
     placeTooltip();
   });
   watcher.observe(box);
-  onCleanup(() => watcher.disconnect());
+  onCleanup(() => {
+    watcher.disconnect();
+    clearTimeout(timer);
+  });
 });
 
 const previousHostActions = computed(() => {
