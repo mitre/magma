@@ -99,11 +99,11 @@ async function validateAndSave() {
         executor.name &&
         // The server can make the command from the code
         (executor.command || (executor.code && executor.language)) &&
-        executor.timeout !== null &&
+        Number.isInteger(executor.timeout) &&
         executor.timeout >= 0
     )
       ? ""
-      : "There must be at least 1 executor. Each executor must have a command, platform, timeout, and executor.";
+      : "There must be at least 1 executor. Each executor must have a command, platform, timeout in whole seconds, and executor.";
 
   if (Object.keys(validation).every((k) => !validation[k])) {
     const ability = abilityToEdit.value;
