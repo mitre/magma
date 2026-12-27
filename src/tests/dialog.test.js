@@ -26,3 +26,23 @@ test("Escape closes only the window that lies on top", async () => {
   expect([below.value, above.value]).toEqual([false, false]);
   wrapper.unmount();
 });
+
+test.each([["an item of an open menu", false], ["the button of the menu when its item is hidden by then", true]])("the focus goes back to %s", async (name, isHidden) => {
+  const isOpen = ref(false);
+  const menu = () => h("div", { class: "dropdown" }, [
+    h("div", { class: "dropdown-trigger" }, h("button", { id: "trigger" })),
+    h("div", { class: "dropdown-menu" }, h("button", { id: "item", onClick: () => { isOpen.value = true; } })),
+  ]);
+  const wrapper = mount({ render: () => [menu(), h(makeWindow(isOpen))] }, { attachTo: document.body });
+  const item = document.getElementById("item");
+  item.focus();
+  item.click();
+  await flushPromises();
+  expect(document.activeElement.textContent).toBe("Close");
+  // There is no layout here. A button that is switched off cannot take the focus either.
+  item.disabled = isHidden;
+  isOpen.value = false;
+  await flushPromises();
+  expect(document.activeElement.id).toBe(isHidden ? "trigger" : "item");
+  wrapper.unmount();
+});
