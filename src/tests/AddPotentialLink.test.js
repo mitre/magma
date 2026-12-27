@@ -27,6 +27,11 @@ test("starts with the first agent when it is opened for none", async () => {
   expect((await show(agents)).executor).toBe("first-sh");
 });
 
+test("starts with the agent that was seen last when it is opened for none", async () => {
+  const seen = agents.map((agent, index) => ({ ...agent, last_seen: `2026-0${index + 1}-01T00:00:00Z` }));
+  expect((await show(seen)).executor).toBe("second-sh");
+});
+
 test("starts with an executor of its agent when it is opened again for another one", async () => {
   const { wrapper } = await show(agents, { agent: agents[0] });
   await wrapper.setProps({ active: false });
