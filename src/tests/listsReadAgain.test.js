@@ -63,6 +63,13 @@ async function openMenu(menu) {
   ["mouseleave", "mouseenter", "focus"].forEach((name) => menu.dispatchEvent(new Event(name)));
   await flushPromises();
 }
+// The keyboard presses the button that says whether the menu is open. No mouse comes over the menu then.
+async function pressMenu(menu) {
+  menu.dispatchEvent(new Event("mouseleave"));
+  await flushPromises();
+  menu.querySelector("[aria-expanded]").click();
+  await flushPromises();
+}
 const findWindows = () => [...document.body.querySelectorAll(".modal.is-active")];
 const findMenus = () => [...document.body.querySelectorAll("select, .dropdown")].filter((menu) => !menu.closest(".modal, form"));
 
@@ -121,6 +128,9 @@ test.each(Object.keys(views))("%s reads its lists again", async (file) => {
       const name = `${nameOf(fileOf(menu) ?? file)}, ${menu.id || menu.localName}`;
       await check("a menu that is opened", name, () => menu, () => openMenu(menu));
       await comeBack();
+      if (!menu.querySelector("[aria-expanded]")) continue;
+      await check("a menu that is opened", `${name} with the keyboard`, () => menu, () => pressMenu(menu));
+      await comeBack();
     }
     const name = nameOf(file) === "App" ? "Navigation" : nameOf(file);
     await check("a page that somebody comes back to", name, () => document.body, comeBack);
@@ -135,6 +145,6 @@ test.each(Object.keys(known))("%s shows what the server has now", (way) => {
 
 test("the lists were found", () => {
   // As many as today. Lower it only with a reason.
-  const least = { "a page that somebody comes back to": 30, "a window that is opened": 16, "a menu that is opened": 6 };
+  const least = { "a page that somebody comes back to": 30, "a window that is opened": 16, "a menu that is opened": 7 };
   Object.entries(least).forEach(([way, count]) => expect(found[way].size, way).toBeGreaterThanOrEqual(count));
 });
