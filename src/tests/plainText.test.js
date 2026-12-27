@@ -187,9 +187,9 @@ async function fillFields() {
 
 // Vue keeps the component and the listeners of an element on the element
 const findFile = (element) => element.__vueParentComponent?.type.__file?.split("/").at(-1);
-function findListener(element) {
+function findListener(element, event = "onClick") {
   const key = Object.getOwnPropertySymbols(element).find(({ description }) => description === "_vei");
-  return element[key]?.onClick?.value;
+  return element[key]?.[event]?.value;
 }
 // The same button in another line of a list, or with another number, is not pressed again
 const nameOf = (element) =>
@@ -224,6 +224,19 @@ function collectShown() {
   }
 }
 
+// A menu that opens under the mouse opens a moment later. Each one is looked at once.
+const opened = new WeakSet();
+async function lookUnderTheMouse() {
+  for (const element of all("#router *").filter((one) => !opened.has(one) && findListener(one, "onMouseenter"))) {
+    opened.add(element);
+    element.dispatchEvent(new MouseEvent("mouseenter"));
+    await new Promise((resolve) => { setTimeout(resolve, 20); });
+    await flushPromises();
+    collectShown();
+    element.dispatchEvent(new MouseEvent("mouseleave"));
+  }
+}
+
 async function look() {
   await flushPromises();
   all(".v-popper--has-tooltip").forEach((element) => element.dispatchEvent(new Event("mouseenter")));
@@ -236,6 +249,7 @@ async function look() {
   }
   await flushPromises();
   collectShown();
+  await lookUnderTheMouse();
 }
 
 let wrapper;

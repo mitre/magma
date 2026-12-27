@@ -78,11 +78,13 @@ table {
     border-radius: 8px;
 }
 
-/* The name takes what the field leaves */
+/* A name beside its field and the two buttons, also in the smallest window */
 td {
-    max-width: none;
-    overflow-wrap: anywhere;
+    max-width: calc(var(--size-field) + 8rem);
     padding: 0.6rem 1rem;
+}
+td:last-child {
+    max-width: none;
 }
 .value {
     width: var(--size-field);

@@ -18,7 +18,8 @@ beforeAll(() => {
 // What a page has started and not ended
 let running;
 const started = new Set();
-const key = (name, listener, options) => [name, listener, Boolean(options?.capture ?? options)];
+// Options without a word about it, such as { passive: true }, do not capture
+const key = (name, listener, options) => [name, listener, Boolean(typeof options === "object" ? options?.capture : options)];
 const isSame = (one, other) => one.every((part, index) => part === other[index]);
 beforeEach(() => {
   running = { timers: new Set(), listeners: [], boxes: new Set() };
@@ -35,6 +36,9 @@ beforeEach(() => {
     running.timers.delete(id);
     end(id);
   });
+  // The test browser counts frames with an interval, which is no timer of the page. Here a frame comes at once, so a menu
+  // that waits for two of them is open before the page is left.
+  vi.spyOn(window, "requestAnimationFrame").mockImplementation((action) => { action(performance.now()); return 0; });
   vi.spyOn(globalThis, "ResizeObserver").mockImplementation(function Observer() {
     this.observe = () => { running.boxes.add(this); started.add("size of a box"); };
     this.disconnect = () => running.boxes.delete(this);
@@ -58,6 +62,7 @@ afterEach(() => {
   vi.mocked(globalThis.setInterval).mockRestore();
   vi.mocked(globalThis.clearInterval).mockRestore();
   vi.mocked(globalThis.ResizeObserver).mockRestore();
+  vi.mocked(window.requestAnimationFrame).mockRestore();
   [window, document].forEach((target) => ["addEventListener", "removeEventListener"].forEach((name) => vi.mocked(target[name]).mockRestore()));
 });
 const findRunning = () => [...running.timers].map(() => "a timer").concat(
