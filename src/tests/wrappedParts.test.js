@@ -77,5 +77,6 @@ test("the parts were found", () => {
   // As many as today. Lower it only with a reason.
   expect(found.size).toBeGreaterThanOrEqual(27);
   expect([...found]).toContain("fieldset.mark");
+  // The filters of an operation offer only what its commands have, and nothing where there is no choice
   expect(foundChoices.size).toBeGreaterThanOrEqual(35);
 });

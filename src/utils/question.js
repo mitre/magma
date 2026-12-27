@@ -4,12 +4,12 @@ import ConfirmModal from "@/components/core/ConfirmModal.vue";
 
 /*
  * Returns a function that asks something in a window above the page. It takes the texts of ConfirmModal.vue and resolves to true
- * when the person agrees. The question goes with the part that has asked it.
+ * when the person agrees. The question goes with the part that has asked it, and withdraw() of the result takes it away before.
  */
 export function useQuestion() {
   let end = () => {};
   onUnmounted(() => end(false));
-  return (texts) => new Promise((resolve) => {
+  const ask = (texts) => new Promise((resolve) => {
     end(false);
     const place = document.body.appendChild(document.createElement("div"));
     end = (isAgreed) => {
@@ -20,6 +20,7 @@ export function useQuestion() {
     };
     render(h(ConfirmModal, { ...texts, onAnswer: (isAgreed) => end(isAgreed) }), place);
   });
+  return Object.assign(ask, { withdraw: () => end(false) });
 }
 
 /*
@@ -40,11 +41,15 @@ export function useCloseQuestion(element, isOpen, close) {
   };
   onMounted(() => ["input", "click"].forEach((type) => document.addEventListener(type, note, true)));
   onUnmounted(() => ["input", "click"].forEach((type) => document.removeEventListener(type, note, true)));
-  watch(isOpen, () => { isChanged = false; });
+  // A window that closes by itself, after it was saved, takes its question with it
+  watch(isOpen, () => {
+    isChanged = false;
+    ask.withdraw();
+  });
   async function closeOrAsk() {
     if (!isChanged) return close();
     const isAgreed = await ask({ title: "Close without saving?", text: "What you have entered here is lost then.", stay: "Go on editing", action: "Close" });
-    return isAgreed && isOpen() ? close() : undefined;
+    return isAgreed ? close() : undefined;
   }
   return Object.assign(closeOrAsk, { noteSaved: () => { isChanged = false; } });
 }

@@ -129,42 +129,43 @@ const getFactOriginColor = (originType) => {
             font-awesome-icon(icon="fas fa-plus")
         span Add Facts from Adversary
 
-table.table.is-striped.is-fullwidth
-    colgroup(width="30%")
-    colgroup(width="30%")
-    colgroup(width="20%")
-    colgroup(width="20%")
-    thead
-        tr
-            th Fact Trait
-            th Fact Value
-            th Score
-            th
-    tbody
-        tr(v-for="(fact, index) of selectedSource.facts")
-            td 
-                input.input(v-if="factIndexToEdit === index" v-model="fact.trait" placeholder="Fact trait")
-                div.is-flex.is-flex-direction-row(v-else)
-                  span {{ fact.trait || "---" }}
-                  #fact-source-icon.tag.ml-2(v-if="fact.origin_type" :class="getFactOriginColor(fact.origin_type)" v-tooltip="`Origin: ${fact.origin_type.toLowerCase()}`") {{ getFactOriginShort(fact.origin_type) }}
-            td 
-                input.input(v-if="factIndexToEdit === index" :value="fact.value" @input="setValue(fact, $event.target.value)" placeholder="Fact value")
-                span(v-else) {{ fact.value || "---" }}
-            td 
-                input.input(v-if="factIndexToEdit === index" :value="fact.score" @input="setScore(fact, $event.target.value)" placeholder="Fact score")
-                span(v-else) {{ fact.score }}
-            td
-                .buttons
-                    button.button.is-primary(
-                            v-if="factIndexToEdit === index" @click="saveFacts()")
-                        span.icon
-                            font-awesome-icon(icon="fa-save")
-                    button.button(v-else @click="editFact(index)")
-                        span.icon
-                            font-awesome-icon(icon="fa-pencil-alt")
-                    button.button.is-danger.is-outlined(@click="removeFact(index)")
-                        span.icon
-                            font-awesome-icon(icon="fa-trash")
+.table-container
+    table.table.is-striped.is-fullwidth
+        colgroup(width="30%")
+        colgroup(width="30%")
+        colgroup(width="20%")
+        colgroup(width="20%")
+        thead
+            tr
+                th Fact Trait
+                th Fact Value
+                th Score
+                th
+        tbody
+            tr(v-for="(fact, index) of selectedSource.facts")
+                td 
+                    input.input(v-if="factIndexToEdit === index" v-model="fact.trait" placeholder="Fact trait")
+                    div.is-flex.is-flex-direction-row(v-else)
+                      span {{ fact.trait || "---" }}
+                      #fact-source-icon.tag.ml-2(v-if="fact.origin_type" :class="getFactOriginColor(fact.origin_type)" v-tooltip="`Origin: ${fact.origin_type.toLowerCase()}`") {{ getFactOriginShort(fact.origin_type) }}
+                td 
+                    input.input(v-if="factIndexToEdit === index" :value="fact.value" @input="setValue(fact, $event.target.value)" placeholder="Fact value")
+                    span(v-else) {{ fact.value || "---" }}
+                td 
+                    input.input(v-if="factIndexToEdit === index" :value="fact.score" @input="setScore(fact, $event.target.value)" placeholder="Fact score")
+                    span(v-else) {{ fact.score }}
+                td
+                    .buttons
+                        button.button.is-primary(
+                                v-if="factIndexToEdit === index" @click="saveFacts()")
+                            span.icon
+                                font-awesome-icon(icon="fa-save")
+                        button.button(v-else @click="editFact(index)")
+                            span.icon
+                                font-awesome-icon(icon="fa-pencil-alt")
+                        button.button.is-danger.is-outlined(@click="removeFact(index)")
+                            span.icon
+                                font-awesome-icon(icon="fa-trash")
 
 //- Modals
 AbilitySelection(:active="showAbilitySelection" @select="addFromAbility" @close="showAbilitySelection = false" :canCreate="false")

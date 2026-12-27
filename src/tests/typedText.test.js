@@ -44,6 +44,14 @@ const click = async (button) => { vi.setSystemTime(Date.now() + 1); button.click
 const findQuestion = () => document.body.querySelector(".modal.is-active [role=alertdialog]");
 
 const isOpen = (window) => findWindows().includes(window);
+// Returns a function that finds the window on top: the one that was opened last, wherever it stands on the page
+function watchWindows() {
+  let open = [];
+  return () => {
+    open = [...open.filter(isOpen), ...findWindows().filter((window) => !open.includes(window))];
+    return open.at(-1);
+  };
+}
 // Other windows can lie above it
 async function leave(window) {
   for (let count = 0; count < 5 && isOpen(window) && !findQuestion(); count += 1) await pressEscape();
@@ -145,8 +153,75 @@ test.each(Object.keys(views))("Escape loses nothing that was written in a window
   expect([...lost]).toEqual([]);
 }, 300000);
 
+// A question is there only while something would be lost: not after the window was saved, and not without its window or its page
+const SENDS = /^(save|create|start|update|add|submit)/i;
+const saved = new Set();
+test.each(Object.keys(views))("%s asks nothing about what was saved", async (file) => {
+  const wrong = new Set();
+  let isTrying = false;
+  let answers = [];
+  const hold = (method, url) => {
+    if (!isTrying) return refuse(method, url);
+    return isChange(method, url) ? new Promise((resolve) => { answers.push(() => resolve(undefined)); }) : undefined;
+  };
+  const findTop = watchWindows();
+  const onAction = async () => {
+    const window = findTop();
+    const button = [...window?.querySelectorAll("button:not(:disabled)") ?? []].reverse().find((other) => SENDS.test(other.textContent.trim()));
+    if (!button || findQuestion()) return;
+    const part = nameOf(fileOf(window) ?? file);
+    if (saved.has(part)) return;
+    // The same text once more counts as written, and the window still takes it
+    const field = findFields(window)[0];
+    if (field) write(field, field.value);
+    await flushPromises();
+    isTrying = true;
+    await click(button);
+    // Somebody wants to leave while the server is still at it. A window that keeps what was written asks nothing at any time.
+    if (answers.length) {
+      await pressEscape();
+      if (findQuestion()) saved.add(part);
+      answers.forEach((answer) => answer());
+      await flushPromises();
+      if (!isOpen(window) && findQuestion()) wrong.add(`${part}: the question stays without its window`);
+      if (findQuestion()) await click(findQuestion().querySelector(isOpen(window) ? "button:not(.is-danger)" : ".is-danger"));
+      if (isOpen(window)) await pressEscape();
+      if (findQuestion()) {
+        wrong.add(`${part}: asks after it was saved`);
+        await click(findQuestion().querySelector(".is-danger"));
+      }
+    }
+    [isTrying, answers] = [false, []];
+  };
+  for (const isFromTheEnd of [false, true]) await explore(views[file], () => {}, undefined, { refuse: hold, onAction, isFilledIn: true, isFromTheEnd });
+  expect([...wrong]).toEqual([]);
+}, 300000);
+
+const leaving = new Set();
+test.each(Object.keys(views))("a question on %s goes with the page", async (file) => {
+  let isLeft = false;
+  let isLeftOver = false;
+  const findTop = watchWindows();
+  await explore(views[file], () => {}, undefined, { refuse, onAction: async () => {
+    const window = findTop();
+    const field = window && !isLeft && findFields(window)[0];
+    if (!field) return;
+    write(field, VALUES[field.type] ?? "written");
+    await flushPromises();
+    await pressEscape();
+    if (!findQuestion()) return;
+    leaving.add(nameOf(fileOf(window) ?? file));
+    isLeft = true;
+    document.body.querySelector("[data-v-app]").__vue_app__.unmount();
+    isLeftOver = Boolean(findQuestion());
+  } });
+  expect(isLeftOver).toBe(false);
+}, 300000);
+
 test("the windows with fields were found", () => {
   // As many as today. Lower it only with a reason.
+  expect(saved.size).toBeGreaterThanOrEqual(6);
+  expect(leaving.size).toBeGreaterThanOrEqual(4);
   expect(asking.size).toBeGreaterThanOrEqual(7);
   expect(keeping.size).toBeGreaterThanOrEqual(1);
   expect(keys.size).toBeGreaterThanOrEqual(2);

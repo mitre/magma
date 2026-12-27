@@ -19,11 +19,16 @@ test.fails("FactSourcesView should have no accessibility violations", async () =
   expect(results).toHaveNoViolations();
 });
 
-async function openPage(refuses) {
+async function openPage(refuses, more = {}) {
   vi.spyOn(console, "error").mockImplementation(() => {});
-  const chosen = { id: "s-1", name: "Chosen", facts: [], rules: [], relationships: [] };
-  const change = async () => { if (refuses) throw new Error("refused"); };
-  const $api = { get: async (url) => ({ data: url.endsWith("/sources") ? [chosen] : [] }), post: change, delete: change };
+  const chosen = { id: "s-1", name: "Chosen", facts: [], rules: [], relationships: [], ...more };
+  const sent = { post: [], put: [], delete: [] };
+  const change = (method) => async (url, body) => {
+    if (refuses) throw new Error("refused");
+    sent[method].push(JSON.parse(JSON.stringify(body ?? null)));
+    return { data: { ...body, id: "s-2" } };
+  };
+  const $api = { get: async (url) => ({ data: url.endsWith("/sources") ? [chosen] : [] }), ...Object.fromEntries(Object.keys(sent).map((method) => [method, change(method)])) };
   const plugins = [createTestingPinia({ createSpy: vi.fn, stubActions: false })];
   const page = mount(FactSourcesView, { global: { plugins, provide: { $api } } });
   const store = useSourceStore();
@@ -34,7 +39,7 @@ async function openPage(refuses) {
     await page.findAll("button").find((button) => button.text() === label).trigger("click");
     await flushPromises();
   };
-  return { page, store, chosen, press };
+  return { page, store, chosen, press, sent };
 }
 
 test.each(["New Source", "Delete Source"])("the chosen source stays, with what is typed in it, when the server refuses: %s", async (label) => {
@@ -44,6 +49,16 @@ test.each(["New Source", "Delete Source"])("the chosen source stays, with what i
   expect(store.selectedSource).toEqual({ ...chosen, name: "Typed" });
   expect(store.hasUnsavedChanges).toBe(true);
   expect(page.text()).toContain("Download Report");
+});
+
+// The page shows neither the adjustments nor a field that a later server adds. The server replaces the whole source with what it gets
+test.each([["Save", "put", { name: "Typed" }], ["Duplicate Source", "post", { name: "Chosen (copy)", id: "" }]])("%s sends back what the page does not show", async (label, method, changed) => {
+  const hidden = { adjustments: [{ ability_id: "a-1", trait: "host.user.name", value: "admin", offset: 3 }], later: { any: [1] } };
+  const { page, chosen, press, sent } = await openPage(false, hidden);
+  await page.find(".content h3 + button").trigger("click");
+  await page.find(".content input[type=text]").setValue("Typed");
+  await press(label);
+  expect(sent[method]).toEqual([{ ...chosen, ...changed }]);
 });
 
 test("no source is chosen after the chosen one is deleted", async () => {

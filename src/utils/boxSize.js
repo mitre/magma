@@ -9,3 +9,11 @@ export function useBoxSize(box, draw) {
   onMounted(() => watcher.observe(box.value));
   onBeforeUnmount(() => watcher.disconnect());
 }
+
+// The same for a chart of echarts, whose title gets letters as large as those of the page
+export function useChartSize(box, chart) {
+  useBoxSize(box, () => {
+    chart.value?.resize();
+    chart.value?.setOption({ title: { textStyle: { fontSize: parseFloat(getComputedStyle(box.value).fontSize) } } });
+  });
+}

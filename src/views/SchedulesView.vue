@@ -46,15 +46,16 @@ hr
     span.tag.is-medium.m-0
       span.has-text-success
       strong {{ scheduleCount }} schedule{{ scheduleCount === 0 || scheduleCount > 1 ? 's' : '' }}
-table.table.is-striped.is-fullwidth.is-narrow
-  thead
-    tr
-      th.is-one-third Task Name
-      th Schedule
-  tbody
-    tr.pointer(v-pressable v-for="(schedule, id) in schedules" @click="handleClick(id)")
-      td {{ schedule.task.name }}
-      td {{ schedule.schedule }}
+.table-container
+  table.table.is-striped.is-fullwidth.is-narrow
+    thead
+      tr
+        th.is-one-third Task Name
+        th Schedule
+    tbody
+      tr.pointer(v-pressable v-for="(schedule, id) in schedules" @click="handleClick(id)")
+        td {{ schedule.task.name }}
+        td {{ schedule.schedule }}
 
 //- Modals
 CreateScheduleModal

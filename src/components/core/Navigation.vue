@@ -196,8 +196,9 @@ PluginModal(v-if="isRed")
   height: auto;
   max-height: 100%;
   max-width: 100%;
-  padding: 50px 10px 0 10px;
-  margin-bottom: 15px;
+  /* Below the button that unfolds the menu */
+  margin: 50px 0 15px;
+  padding: 0 10px;
 }
 
 #navigation {

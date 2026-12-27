@@ -3,6 +3,7 @@ import { flushPromises } from "@vue/test-utils";
 import { vi } from "vitest";
 
 import { explore, fileOf, isChange, prepare, views } from "./explore";
+import { findRule, readRules } from "./styleRules";
 
 // A person without a mouse, or who cannot see the page, can use every window and every button. The test finds the pages, their
 // windows and everything that takes a click itself.
@@ -29,12 +30,32 @@ const NO_NAME = "has no name";
 const NO_FOCUS = "does not take the keyboard";
 const NO_ESCAPE = "stays open on Escape";
 const NO_RETURN = "does not give the keyboard back";
+const NO_REST = "opens a pop-up when it gives the keyboard back";
+
+const { rules } = readRules(["display"]);
+const popups = new Set();
+// Whether a pop-up around a button is open because the button has the keyboard. The test browser knows no such state in its
+// styles, so the parts around the button get the word for it that readRules() has written into the rules.
+function isPopupOpen(button) {
+  const popup = button.closest(".dropdown");
+  if (!popup) return false;
+  popups.add(fileOf(popup));
+  popup.setAttribute("data-state", "focus");
+  const { value } = findRule(rules, popup.querySelector(".dropdown-menu"), "display");
+  popup.removeAttribute("data-state");
+  return value !== "none";
+}
 
 // What is wrong with each window
 const windows = new Map();
+// What takes the keyboard away with it
+const losing = new Set();
 test.each(Object.keys(views))("the windows of %s are opened", async (file) => {
   let open = [];
+  // Each element of an open window, with its window
+  let holders = new Map();
   const onAction = async (repeat, element) => {
+    if (findWindows().includes(holders.get(element)) && document.activeElement === document.body) losing.add(`${partOf(element, file)}: ${describeElement(element)}`);
     for (const window of findWindows().filter((window) => !open.includes(window))) {
       const part = partOf(window, file);
       const faults = windows.get(part) ?? new Set();
@@ -55,19 +76,24 @@ test.each(Object.keys(views))("the windows of %s are opened", async (file) => {
       await repeat();
       await pressEscape();
       if (document.activeElement !== element) faults.add(NO_RETURN);
+      else if (isPopupOpen(element)) faults.add(NO_REST);
       await repeat();
     }
     open = findWindows();
+    holders = new Map(open.flatMap((window) => [...window.querySelectorAll("*")].map((part) => [part, window])));
   };
-  for (const isFromTheEnd of [false, true]) await explore(views[file], () => {}, undefined, { refuse, onAction, isFromTheEnd });
+  for (const isFromTheEnd of [false, true]) await explore(views[file], () => {}, undefined, { refuse, onAction, isFromTheEnd, isFocused: true });
 }, 300000);
 
 test("every window can be used with the keyboard and a screen reader", () => {
   const faulty = Object.fromEntries([...windows].filter(([, faults]) => faults.size).map(([part, faults]) => [part, [...faults]]));
   // useDialog() in dialog.js does most of what a new window needs
   expect(faulty).toEqual({});
+  // This button is older than the test. Its entry has to go when it is repaired.
+  expect([...losing].sort()).toEqual(["CreateEditAbility: button.delete-btn"]);
   // As many as today. Lower it only with a reason.
   expect(windows.size).toBeGreaterThanOrEqual(20);
+  expect(popups.size).toBeGreaterThanOrEqual(1);
 });
 
 // Each control by its part and its looks
