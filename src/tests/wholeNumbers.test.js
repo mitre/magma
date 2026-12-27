@@ -29,6 +29,8 @@ test.each(Object.keys(views))("%s sends no broken number", async (file) => {
   };
   const look = async () => {
     for (const field of document.body.querySelectorAll("input[type=number]:not(:disabled)")) {
+      // A window that is closed has its fields already, but nobody can write in them
+      if (field.closest(".modal:not(.is-active)")) continue;
       const place = field.closest(".modal.is-active, form") ?? document.body;
       const button = [...place.querySelectorAll("button:not(:disabled)")].reverse().find((other) => SENDS.test(other.textContent.trim()));
       const name = `${nameOf(fileOf(field) ?? file)}: ${[...place.querySelectorAll("input[type=number]")].indexOf(field)}`;
