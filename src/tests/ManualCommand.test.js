@@ -3,9 +3,12 @@ import { createTestingPinia } from "@pinia/testing";
 import { vi } from "vitest";
 import { nextTick } from "vue";
 
+import OperationsView from "@/views/OperationsView.vue";
 import ManualCommand from "@/components/operations/ManualCommand.vue";
 import { useCoreDisplayStore } from "@/stores/coreDisplayStore";
 import { useOperationStore } from "@/stores/operationStore";
+import { explore, prepare } from "./explore";
+import { findRule, readRules } from "./styleRules";
 
 function open(host_group) {
   const operations = { "op-1": { id: "op-1", state: "running", host_group } };
@@ -87,3 +90,40 @@ test("without an answer it is not known whether the command was added", async ()
   await flushPromises();
   expect(wrapper.find("[role=alert]").text()).toBe("It is not known whether the command was added. Look at the list of steps before you try again. The server does not answer.");
 });
+
+// The table of the steps has ten columns, and in the smallest window no room to spare. So nothing in its rows asks for more than
+// it needs, also in the row for a new command. The test finds the rows and what stands in them itself.
+test("the rows of the steps give way in a small window", async () => {
+  prepare();
+  const { rules } = readRules(["white-space", "height", "min-width"]);
+  const read = (element, name) => findRule(rules, element, name)?.value;
+  const wrong = new Set();
+  const buttons = new Set();
+  let isSeen = false;
+  await explore(OperationsView, () => {
+    const table = document.querySelector("#link-table");
+    if (!table) return;
+    const count = table.tHead.rows[0].cells.length;
+    // The words of a button may stand on two lines
+    table.querySelectorAll("tbody button").forEach((button) => {
+      const name = button.textContent.trim();
+      buttons.add(name);
+      if (read(button, "white-space") !== "normal" || read(button, "height") !== "auto") wrong.add(name);
+    });
+    const row = table.querySelector("#manual-input-command");
+    if (!row) return;
+    isSeen = true;
+    const cells = [...row.cells];
+    if (cells.reduce((sum, { colSpan }) => sum + colSpan, 0) !== count) wrong.add("columns");
+    // A name of a host with its user and its id gets as many columns as the command. A list with one column has a smallest width.
+    const [agents, executors] = [...row.querySelectorAll("select")].map((list) => list.closest("td"));
+    if (agents.colSpan < Math.max(...cells.map(({ colSpan }) => colSpan))) wrong.add("agents");
+    if (executors.colSpan === 1 && !read(executors, "min-width")) wrong.add("executors");
+  });
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+  expect([...wrong]).toEqual([]);
+  expect(isSeen).toBe(true);
+  // As many as today. Lower it only with a reason.
+  expect([...buttons]).toEqual(expect.arrayContaining(["Add Command", "Cancel", "View Command", "View Output"]));
+}, 60000);

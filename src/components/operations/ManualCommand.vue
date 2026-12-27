@@ -83,7 +83,7 @@ async function addManualCommand() {
 <template lang="pug">
 tr(id="manual-input-command")
     td New Manual Command
-    td(colspan="2")
+    td(colspan="3")
         .control
             .select.is-fullwidth
                 select(v-model="manualCommand.paw")
@@ -94,7 +94,7 @@ tr(id="manual-input-command")
             .select.is-fullwidth
                 select(v-model="manualCommand.executor.name")
                     option(v-for="(executor) in getExecutors(chosenAgent)" :key="executor" :value="executor") {{`${executor}`}}
-    td(colspan="4")
+    td(colspan="3")
         CodeEditor(v-model="manualCommand.executor.command" language="bash" line-numbers)
         div(role="alert")
             .notification.is-danger.mt-2(v-if="error") {{ error }}
@@ -103,3 +103,21 @@ tr(id="manual-input-command")
             button.button.is-primary(@click="addManualCommand()" :disabled="isSending || !chosenAgent || !manualCommand.executor.command || !manualCommand.executor.name") Add Command 
             button.button.mt-2(@click="modals.operations.showAddManualCommand = false") Cancel 
 </template>
+
+<style scoped>
+/* In the smallest window the table has no room to spare: the words of a button go on two lines, as in the rows above */
+.button {
+    height: auto;
+    white-space: normal;
+}
+.select select:not([multiple]) {
+    padding-left: 0.5em;
+    padding-right: 2em;
+}
+/* psh, proc */
+td:nth-child(3) {
+    min-width: 5em;
+    padding-left: 0.25em;
+    padding-right: 0.25em;
+}
+</style>
