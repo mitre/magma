@@ -168,12 +168,13 @@ hr.mt-2
 .tile .tile {
   max-width: 100%;
 }
-/* The facts and the rules have few columns, so they stand beside each other as soon as both have room */
+/* The facts and the rules have few columns, so they stand beside each other as soon as both have room,
+   also for a line that is being filled in */
 .tile :deep(.table-container > .table:not(.is-dense)) {
-  min-width: calc(0.7 * var(--size-table));
+  min-width: calc(0.9 * var(--size-table));
 }
 /* A field that is being filled in shows its example words, also beside long values */
 .tile :deep(.table:not(.is-dense) td > .input) {
-  min-width: calc(1.4 * var(--size-field-small));
+  min-width: calc(1.2 * var(--size-field-small));
 }
 </style>
