@@ -31,9 +31,14 @@ export function useQuestion() {
 export function useCloseQuestion(element, isOpen, close) {
   const ask = useQuestion();
   let isChanged = false;
-  const note = ({ target }) => { isChanged ||= Boolean(isOpen() && element.value?.contains(target)); };
-  onMounted(() => document.addEventListener("input", note, true));
-  onUnmounted(() => document.removeEventListener("input", note, true));
+  // A button in the middle of a window adds, chooses or takes out something. Those at the end of it have a meaning of their own.
+  const isInBody = (button) => Boolean(button?.closest(".modal-card-body"));
+  const note = ({ type, target }) => {
+    if (!isOpen() || !element.value?.contains(target)) return;
+    isChanged ||= type === "input" || isInBody(target.closest("button, [role=button]"));
+  };
+  onMounted(() => ["input", "click"].forEach((type) => document.addEventListener(type, note, true)));
+  onUnmounted(() => ["input", "click"].forEach((type) => document.removeEventListener(type, note, true)));
   watch(isOpen, () => { isChanged = false; });
   async function closeOrAsk() {
     if (!isChanged) return close();

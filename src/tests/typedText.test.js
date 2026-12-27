@@ -14,6 +14,18 @@ const write = (field, value) => {
   field.dispatchEvent(new Event("input", { bubbles: true }));
 };
 const pressTab = (field) => field.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", keyCode: 9, bubbles: true, cancelable: true }));
+// Not click(), which prepare() switches off for links
+const pressButton = (button) => {
+  vi.setSystemTime(Date.now() + 1);
+  button?.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+};
+const chooseSuggestion = async (field) => {
+  field.dispatchEvent(new Event("focus"));
+  await flushPromises();
+  pressButton(field.parentElement.querySelector(".results [role=button]"));
+};
+// An ability that is chosen for a link opens the next step of its window. Nothing is written by that.
+const findButtons = (window) => [...window.querySelectorAll(".modal-card-body button:not(:disabled), .modal-card-body [role=button]:not(.ability)")];
 const isEditor = (field) => field.matches(".prism-editor__textarea");
 const nameOf = (file) => file.match(/(\w+)\.vue$/)[1];
 const refuse = (method, url) => (isChange(method, url) ? new Error("refused") : undefined);
@@ -28,7 +40,7 @@ async function pressEscape() {
   await flushPromises();
 }
 const click = async (button) => { vi.setSystemTime(Date.now() + 1); button.click(); await flushPromises(); };
-const findQuestion = () => document.body.querySelector("[role=alertdialog]");
+const findQuestion = () => document.body.querySelector(".modal.is-active [role=alertdialog]");
 
 const isOpen = (window) => findWindows().includes(window);
 // Other windows can lie above it
@@ -39,6 +51,7 @@ async function leave(window) {
 const asking = new Set();
 const keeping = new Set();
 const keys = new Set();
+const presses = new Set();
 test.each(Object.keys(views))("Escape loses nothing that was written in a window of %s", async (file) => {
   const lost = new Set();
   const known = new Set();
@@ -47,18 +60,30 @@ test.each(Object.keys(views))("Escape loses nothing that was written in a window
   let open = [];
   async function tryFields(window, part) {
     // One field at a time, because the next one can be the search of a list
-    const tries = findFields(window).flatMap((field, index) => [[index, write], ...(isEditor(field) ? [[index, pressTab]] : [])]);
+    const tries = findFields(window).flatMap((field, index) => [[index, write], ...(isEditor(field) ? [[index, pressTab]] : []), [index, chooseSuggestion]]);
+    // A suggestion that is chosen, or a row that is added, is as much as a word
+    tries.push(...[...findButtons(window).keys()].map((index) => [index, pressButton]));
     for (const [index, change] of tries) {
-      const field = findFields(window)[index];
+      const isButton = change === pressButton;
+      const field = (isButton ? findButtons : findFields)(window)[index];
       // The next step of a window can have another field at the same place
-      const name = `${part}: ${index} ${field?.className} ${change.name}`;
+      const name = `${part}: ${isButton ? field?.textContent.trim() || field?.ariaLabel : index} ${field?.className} ${change.name}`;
       const value = VALUES[field?.type] ?? "written";
       if (!field || (change === write && field.value === value) || known.has(name)) continue;
       known.add(name);
-      const before = field.value;
-      change(field, value);
+      const [before, textsBefore, count] = [field.value, JSON.stringify(read(window)), findWindows().length];
+      await change(field, value);
       await flushPromises();
-      if (field.value === before) lost.add(`${name} changes nothing`);
+      const canDoNothing = isButton || change === chooseSuggestion;
+      if (canDoNothing && textsBefore === JSON.stringify(read(window))) {
+        // It has opened another window, or done something that no field shows. A suggestion can come later, in an empty field.
+        if (!isButton) known.delete(name);
+        if (findWindows().length > count) await pressEscape();
+        if (!isOpen(window)) return;
+        continue;
+      }
+      if (canDoNothing) presses.add(name);
+      else if (field.value === before) lost.add(`${name} changes nothing`);
       if (change === pressTab) keys.add(part);
       const texts = JSON.stringify(read(window));
       await leave(window);
@@ -98,4 +123,5 @@ test("the windows with fields were found", () => {
   expect(asking.size).toBeGreaterThanOrEqual(6);
   expect(keeping.size).toBeGreaterThanOrEqual(1);
   expect(keys.size).toBeGreaterThanOrEqual(2);
+  expect(presses.size).toBeGreaterThanOrEqual(8);
 });
