@@ -296,6 +296,10 @@ const selectPotentialLink = async (link) => {
 </template>
 
 <style scoped>
+/* As large as the words around it */
+.help code {
+  font-size: 1em;
+}
 /* As many beside each other as have room for a name */
 .abilities {
     align-content: start;

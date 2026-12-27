@@ -81,10 +81,13 @@ const BESIDE_THE_ROW = {
 // Rows can come under a mouse that rests while somebody types a command
 const isTyping = () => document.activeElement.matches(".link-menu textarea");
 // It opens with the mouse or the keyboard, and stays open while the keyboard is in it, also when the mouse leaves. After Escape,
-// and after a window that its button has opened, the keyboard is on the button again and the menu stays closed.
+// and after a window that its button has opened, the keyboard is on the button again and the menu stays closed. A button that
+// was pressed with the mouse has the focus, too, also when somebody comes back from another program.
 const openWith = (name) => ({
     mouseenter: () => { if (!isTyping()) openMenu.value = name; },
-    focusin: ({ currentTarget, relatedTarget }) => { if (!currentTarget.contains(relatedTarget) && !currentTarget.matches("[data-closed]")) openMenu.value = name; },
+    focusin: ({ currentTarget, relatedTarget, target }) => {
+        if (target.matches(":focus-visible") && !currentTarget.contains(relatedTarget) && !currentTarget.matches("[data-closed]")) openMenu.value = name;
+    },
     mouseleave: ({ currentTarget }) => { if (openMenu.value === name && !currentTarget.querySelector(":focus-visible")) openMenu.value = ""; },
     focusout: ({ currentTarget, relatedTarget }) => { if (openMenu.value === name && !currentTarget.contains(relatedTarget)) openMenu.value = ""; },
     keydown: ({ key, currentTarget }) => {
@@ -318,6 +321,8 @@ async function highlightLink(linkElement) {
 }
 
 function handleViewOutput(link) {
+  // The menu would lie on the window
+  openMenu.value = "";
   selectedOutputLink.value = link;
   modals.value.operations.showOutput = true;
 }
@@ -505,7 +510,7 @@ FilterBar(v-if="operationStore.currentOperation && !showResults" v-model:choices
               td {{ link.ability.name }}
               td {{ link.ability.tactic }}
               td.paw {{ link.paw }}
-              td {{ link.host }}
+              td.host {{ link.host }}
               td.is-whole {{ link.pid ? link.pid : "N/A" }}
               td.command
                   //- button.button(v-tooltip="b64DecodeUnicode(link.command)" @click="handleViewCommand(link)") View Command
@@ -547,11 +552,6 @@ OutputModal(v-if="selectedOutputLink" :link="selectedOutputLink")
 </template>
 
 <style>
-.node-text {
-  white-space: nowrap;
-  overflow: hidden;
-}
-
 .control-panel {
   position: sticky;
   top: calc(var(--size-bar) + 1rem);
@@ -588,6 +588,10 @@ OutputModal(v-if="selectedOutputLink" :link="selectedOutputLink")
 #link-table .paw {
   max-width: var(--size-col-dense);
 }
+/* A long name leaves room for the buttons */
+#link-table .host {
+  max-width: calc(var(--size-col) - 36px);
+}
 #link-table .command {
   width: 10em;
 }
@@ -610,6 +614,9 @@ OutputModal(v-if="selectedOutputLink" :link="selectedOutputLink")
 }
 #link-table .icon {
   width: 0.8rem;
+}
+#link-table .v-popper__popper .icon {
+  width: 1.5rem;
 }
 
 .gap-5 {

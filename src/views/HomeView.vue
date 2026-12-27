@@ -60,6 +60,10 @@ useFreshLists(() => coreStore.getMainConfig($api));
   height: var(--size-chart);
   padding: 1rem 0.8rem;
 }
+/* The longest words and their arrow stand beside each other in the smallest window */
+.box > .button {
+  font-size: var(--size-letter-small);
+}
 /* The address of a server can be long */
 .box.server {
   height: auto;

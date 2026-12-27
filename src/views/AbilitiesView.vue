@@ -139,7 +139,7 @@ ImportAbilityModal
     align-content: start;
     display: grid;
     gap: 0.5rem;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--size-beside)), 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, calc(var(--size-beside) + 48px)), 1fr));
 }
 .box.ability {
     overflow-wrap: anywhere;

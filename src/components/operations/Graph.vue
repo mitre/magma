@@ -312,9 +312,15 @@ const eventHandlers = {
 </template>
 
 <style scoped>
+/* A long name stays in the panel */
+.node-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 #agent-list {
   display: flex;
-  flex-direction: row;
+  flex-flow: row wrap;
   gap: 0.5rem;
 }
 
@@ -335,6 +341,7 @@ const eventHandlers = {
 
 .graph-header {
   cursor: pointer;
+  gap: 1rem;
   padding-right: 1rem;
   padding-left: 1rem;
   background-color: #383838;
@@ -415,6 +422,7 @@ const eventHandlers = {
 .sidebar-header {
   display: flex;
   flex-direction: row;
+  gap: 0.5rem;
   justify-content: space-between;
   align-items: center;
 }

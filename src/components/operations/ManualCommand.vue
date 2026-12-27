@@ -94,11 +94,11 @@ tr(id="manual-input-command")
             .select.is-fullwidth
                 select(v-model="manualCommand.executor.name")
                     option(v-for="(executor) in getExecutors(chosenAgent)" :key="executor" :value="executor") {{`${executor}`}}
-    td(colspan="3")
+    td(colspan="4")
         CodeEditor(v-model="manualCommand.executor.command" language="bash" line-numbers)
         div(role="alert")
             .notification.is-danger.mt-2(v-if="error") {{ error }}
-    td
+    td(colspan="2")
         .is-flex.is-flex-direction-column.is-justify-content-center
             button.button.is-primary(@click="addManualCommand()" :disabled="isSending || !chosenAgent || !manualCommand.executor.command || !manualCommand.executor.name") Add Command 
             button.button.mt-2(@click="modals.operations.showAddManualCommand = false") Cancel 
