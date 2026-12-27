@@ -18,8 +18,8 @@ function findMade(data) {
 }
 // What a page has to send also when nobody has written it, and with what. The server refuses a fact without a trait and a rule
 // without an action, and the edge of a relationship is empty on the page as it is in the answers of the server. Without a value
-// the server would write "None" into a command.
-const SENT_ANYWAY = { trait: "", value: "", action: "ALLOW", edge: "" };
+// the server would write "None" into a command. A requirement needs its source.
+const SENT_ANYWAY = { trait: "", value: "", action: "ALLOW", edge: "", source: "" };
 
 const made = new Set();
 const own = new Set();
