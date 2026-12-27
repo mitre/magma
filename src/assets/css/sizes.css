@@ -78,6 +78,11 @@ html {
   overflow-x: auto;
 }
 
+/* The name of a page */
+h2 {
+  font-size: var(--size-letter-title);
+}
+
 /* Bulma's small letters are below 12px */
 .is-size-7 {
   font-size: var(--size-letter-small) !important;
