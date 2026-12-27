@@ -1,0 +1,14 @@
+{
+  "src/components/sources/FactTable.vue": [
+    "colgroup attribute width: 20%",
+    "colgroup attribute width: 20%",
+    "colgroup attribute width: 30%",
+    "colgroup attribute width: 30%"
+  ],
+  "src/components/sources/RelationshipTable.vue": [
+    ".edge max-width: 8em",
+    ".source-value width: 22%",
+    ".target-value width: 40%",
+    "td max-width: calc((var(--page) - 112px - 9em) / 4)"
+  ]
+}

@@ -1,0 +1,52 @@
+{
+  "src/components/operations/AddPotentialLinkModal.vue": [
+    ".modal-card width: 60%",
+    "@media (max-width: 1500px) .box.ability width: 98%",
+    "@media (min-width: 1500px) .box.ability width: 49%",
+    "textarea min-height: 10vh"
+  ],
+  "src/components/operations/AgentDetailsModal.vue": [
+    "col attribute width: 30%",
+    "col attribute width: 30%",
+    "col attribute width: 70%",
+    "col attribute width: 70%",
+    "div.panel style max-height: 700px"
+  ],
+  "src/components/operations/CreateModal.vue": [
+    ".field-label label font-size: 0.9rem",
+    ".modal-card width: 800px"
+  ],
+  "src/components/operations/FilterList.vue": [
+    ".values max-height: 20rem",
+    "@media (max-width: 1100px) .dropdown-menu max-width: min(28rem, 100%)"
+  ],
+  "src/components/operations/Graph.vue": [
+    ".graph-header h3 font-size: 1.5rem",
+    ".sidebar-table font-size: 0.89rem",
+    ".sidebar-table width: 350px",
+    ".tooltip font-size: 0.7rem",
+    ".tooltip height: 4rem",
+    ".tooltip min-width: 8rem",
+    "div.graph-container style height: 34rem",
+    "div.sidebar style width: 500px",
+    "div.sidebar style width: 65px"
+  ],
+  "src/components/operations/results/CommandResult.vue": [
+    "dl grid-template-columns: 7rem minmax(0, 1fr)",
+    "pre max-height: 20rem"
+  ],
+  "src/components/operations/results/MarkNote.vue": [
+    ".input flex: 0 1 30rem"
+  ],
+  "src/components/operations/results/OperationResults.vue": [
+    ".count flex: 1 1 20rem"
+  ],
+  "src/components/operations/results/StepLine.vue": [
+    ".values min-width: 3rem",
+    "@media (min-width: 1101px) .step grid-template-columns: 1.5rem minmax(0, 1fr) minmax(0, 2fr) 18rem"
+  ],
+  "src/components/operations/results/WaitingCommands.vue": [
+    ".what flex: 1 1 18rem",
+    "pre max-height: 10rem"
+  ]
+}

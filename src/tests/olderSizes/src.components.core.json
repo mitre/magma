@@ -1,0 +1,19 @@
+{
+  "src/components/core/AutoSuggest.vue": [
+    ".results max-height: 200px"
+  ],
+  "src/components/core/CodeEditor.vue": [
+    ".my-editor font-size: 14px"
+  ],
+  "src/components/core/Navigation.vue": [
+    "#logo > img max-height: 150px",
+    "#navigation width: 220px",
+    "#navigation.collapsed width: 105px"
+  ],
+  "src/components/core/PageTabs.vue": [
+    "#tabs height: 55px"
+  ],
+  "src/components/core/PluginModal.vue": [
+    ".modal-card width: min(800px, calc(100vw - 40px))"
+  ]
+}

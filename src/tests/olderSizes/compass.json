@@ -1,0 +1,5 @@
+{
+  "compass/gui/views/compass.vue": [
+    ".frame height: 900px"
+  ]
+}

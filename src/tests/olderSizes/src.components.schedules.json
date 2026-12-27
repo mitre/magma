@@ -1,0 +1,6 @@
+{
+  "src/components/schedules/CreateScheduleModal.vue": [
+    ".field-label label font-size: 0.9rem",
+    ".modal-card width: 800px"
+  ]
+}

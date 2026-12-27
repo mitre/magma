@@ -1,0 +1,5 @@
+{
+  "src/components/payloads/UploadModal.vue": [
+    ".modal-card width: 70%"
+  ]
+}

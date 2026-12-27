@@ -1,0 +1,13 @@
+{
+  "gameboard/gui/views/gameboard.vue": [
+    "#gameboardPage .card height: 80px",
+    "#gameboardPage .card width: 315px",
+    "#gameboardPage .card.has-blue-line:before width: 15%",
+    "#gameboardPage .card.has-red-line:after width: 15%",
+    "#gameboardPage .modal-form-fields code max-height: 500px",
+    "#gameboardPage .points-container width: 65px",
+    "#gameboardPage .points-table thead th width: 40%",
+    "#gameboardPage .process-column div p:first-child:before height: 72px",
+    "#gameboardPage .stats-table max-width: 100px"
+  ]
+}

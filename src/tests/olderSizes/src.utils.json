@@ -1,0 +1,9 @@
+{
+  "src/utils/graphConfig.js": [
+    "config.node.focusring script width: 4",
+    "config.node.label script fontSize: 12",
+    "config.node.normal script radius: 30",
+    "config.path.hover script width: 12",
+    "config.path.normal script width: 10"
+  ]
+}

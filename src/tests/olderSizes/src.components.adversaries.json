@@ -1,0 +1,27 @@
+{
+  "src/components/adversaries/DetailsTable.vue": [
+    ".objective-select, .objective-select select max-width: 14rem",
+    ".step max-width: 11.25rem",
+    ".step min-width: 11.25rem",
+    ".step width: 35%",
+    ".tactic max-width: 8rem",
+    ".tactic-item line-height: 8px",
+    ".tactic-item.active line-height: 30px",
+    ".technique max-width: calc(var(--page) - 55.5rem)",
+    ".technique width: 25%"
+  ],
+  "src/components/adversaries/FactBreakdownModal.vue": [
+    ".modal-card width: 900px"
+  ],
+  "src/components/adversaries/KnownValues.vue": [
+    ".search width: 12rem",
+    ".values max-height: 12rem",
+    "fieldset flex: 1 1 14rem"
+  ],
+  "src/components/adversaries/StepForm.vue": [
+    ".modal-card width: 900px"
+  ],
+  "src/components/adversaries/StepValues.vue": [
+    ".use font-size: 0.7rem"
+  ]
+}
