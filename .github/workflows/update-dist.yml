@@ -3,7 +3,10 @@ name: Update dist
 on:
   pull_request:
     branches: [ "master" ]
-  
+
+permissions:
+  contents: read
+
 jobs:
   build:
 
@@ -11,14 +14,14 @@ jobs:
 
     strategy:
       matrix:
-        node-version: [20.x]
-        
+        node-version: ['26']
+
     steps:
-    - uses: actions/checkout@v5
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       with:
         fetch-depth: 0
     - name: Use Node.js ${{ matrix.node-version }}
-      uses: actions/setup-node@v3
+      uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
       with:
         node-version: ${{ matrix.node-version }}
         cache: 'npm'
