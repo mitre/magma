@@ -183,6 +183,7 @@ form.box(ref="element" @submit.prevent="save()" aria-label="Objective")
 /* The red of the theme cannot be read on a dark page */
 code {
   color: inherit;
+  font-size: inherit;
 }
 .preview {
   border-left: 3px solid var(--dim, #555);
