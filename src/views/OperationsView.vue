@@ -406,108 +406,109 @@ OperationResults(v-if="showResults && operationStore.currentOperation" :operatio
 FilterBar(v-if="operationStore.currentOperation && !showResults" v-model:choices="tableFilter.filters" :links="operationStore.currentOperation.chain" :count="filteredChain.length")
 
 //- Table
-table.table.is-dense.is-fullwidth.is-narrow.is-striped.mb-8#link-table(v-if="operationStore.currentOperation" v-show="!showResults")
-    thead
-        tr
-          th
-            div.is-flex.is-flex-direction-row.is-align-items-center.gap-5(v-pressable @click="handleTableSort('decide')" :style="{ cursor: 'pointer', width: 'fit-content' }")
-              span Time Ran 
+.table-container.mb-0(v-if="operationStore.currentOperation" v-show="!showResults")
+  table.table.is-dense.is-fullwidth.is-narrow.is-striped.mb-8#link-table
+      thead
+          tr
+            th
+              div.is-flex.is-flex-direction-row.is-align-items-center.gap-5(v-pressable @click="handleTableSort('decide')" :style="{ cursor: 'pointer', width: 'fit-content' }")
+                span Time Ran 
+                div.is-flex.is-flex-direction-column.is-justify-content-center
+                  span.icon.m-n5(:style="{ color: getSortIconColor('decide', 'up') }")
+                    font-awesome-icon(icon="fas fa-angle-up")
+                  span.icon(:style="{ color: getSortIconColor('decide', 'down') }")
+                    font-awesome-icon(icon="fas fa-angle-down")
+            th
+              div.is-flex.is-flex-direction-row.is-align-items-center.gap-5(v-pressable @click="handleTableSort('status')" :style="{ cursor: 'pointer', width: 'fit-content' }")
+                span Status
+                div.is-flex.is-flex-direction-column.is-justify-content-center
+                  span.icon.m-n5(:style="{ color: getSortIconColor('status', 'up') }")
+                    font-awesome-icon(icon="fas fa-angle-up")
+                  span.icon(:style="{ color: getSortIconColor('status', 'down') }")
+                    font-awesome-icon(icon="fas fa-angle-down")
+            th.ability-name
+              div.is-flex.is-flex-direction-row.is-align-items-center.gap-5(v-pressable @click="handleTableSort('abilityName')" :style="{ cursor: 'pointer', width: 'fit-content' }")
+                span Ability Name
+                div.is-flex.is-flex-direction-column.is-justify-content-center
+                  span.icon.m-n5(:style="{ color: getSortIconColor('abilityName', 'up') }")
+                    font-awesome-icon(icon="fas fa-angle-up")
+                  span.icon(:style="{ color: getSortIconColor('abilityName', 'down') }")
+                    font-awesome-icon(icon="fas fa-angle-down")
+            th
+              div.is-flex.is-flex-direction-row.is-align-items-center.gap-5(v-pressable @click="handleTableSort('tactic')" :style="{ cursor: 'pointer', width: 'fit-content' }")
+                span Tactic
+                div.is-flex.is-flex-direction-column.is-justify-content-center
+                  span.icon.m-n5(:style="{ color: getSortIconColor('tactic', 'up') }")
+                    font-awesome-icon(icon="fas fa-angle-up")
+                  span.icon(:style="{ color: getSortIconColor('tactic', 'down') }")
+                    font-awesome-icon(icon="fas fa-angle-down")
+            th
+              div.is-flex.is-flex-direction-row.is-align-items-center.gap-5(v-pressable @click="handleTableSort('agent')" :style="{ cursor: 'pointer', width: 'fit-content' }")
+                span Agent
+                div.is-flex.is-flex-direction-column.is-justify-content-center
+                  span.icon.m-n5(:style="{ color: getSortIconColor('agent', 'up') }")
+                    font-awesome-icon(icon="fas fa-angle-up")
+                  span.icon(:style="{ color: getSortIconColor('agent', 'down') }")
+                    font-awesome-icon(icon="fas fa-angle-down")
+            th
+              div.is-flex.is-flex-direction-row.is-align-items-center.gap-5(v-pressable @click="handleTableSort('host')" :style="{ cursor: 'pointer', width: 'fit-content' }")
+                span Host
+                div.is-flex.is-flex-direction-column.is-justify-content-center
+                  span.icon.m-n5(:style="{ color: getSortIconColor('host', 'up') }")
+                    font-awesome-icon(icon="fas fa-angle-up")
+                  span.icon(:style="{ color: getSortIconColor('host', 'down') }")
+                    font-awesome-icon(icon="fas fa-angle-down")
+            th
+              div.is-flex.is-flex-direction-row.is-align-items-center.gap-5(v-pressable @click="handleTableSort('pid')" :style="{ cursor: 'pointer', width: 'fit-content' }")
+                span pid
+                div.is-flex.is-flex-direction-column.is-justify-content-center
+                  span.icon.m-n5(:style="{ color: getSortIconColor('pid', 'up') }")
+                    font-awesome-icon(icon="fas fa-angle-up")
+                  span.icon(:style="{ color: getSortIconColor('pid', 'down') }")
+                    font-awesome-icon(icon="fas fa-angle-down")
+            th
               div.is-flex.is-flex-direction-column.is-justify-content-center
-                span.icon.m-n5(:style="{ color: getSortIconColor('decide', 'up') }")
-                  font-awesome-icon(icon="fas fa-angle-up")
-                span.icon(:style="{ color: getSortIconColor('decide', 'down') }")
-                  font-awesome-icon(icon="fas fa-angle-down")
-          th
-            div.is-flex.is-flex-direction-row.is-align-items-center.gap-5(v-pressable @click="handleTableSort('status')" :style="{ cursor: 'pointer', width: 'fit-content' }")
-              span Status
+                span.mt-2 Link Command 
+            th
               div.is-flex.is-flex-direction-column.is-justify-content-center
-                span.icon.m-n5(:style="{ color: getSortIconColor('status', 'up') }")
-                  font-awesome-icon(icon="fas fa-angle-up")
-                span.icon(:style="{ color: getSortIconColor('status', 'down') }")
-                  font-awesome-icon(icon="fas fa-angle-down")
-          th.ability-name
-            div.is-flex.is-flex-direction-row.is-align-items-center.gap-5(v-pressable @click="handleTableSort('abilityName')" :style="{ cursor: 'pointer', width: 'fit-content' }")
-              span Ability Name
-              div.is-flex.is-flex-direction-column.is-justify-content-center
-                span.icon.m-n5(:style="{ color: getSortIconColor('abilityName', 'up') }")
-                  font-awesome-icon(icon="fas fa-angle-up")
-                span.icon(:style="{ color: getSortIconColor('abilityName', 'down') }")
-                  font-awesome-icon(icon="fas fa-angle-down")
-          th
-            div.is-flex.is-flex-direction-row.is-align-items-center.gap-5(v-pressable @click="handleTableSort('tactic')" :style="{ cursor: 'pointer', width: 'fit-content' }")
-              span Tactic
-              div.is-flex.is-flex-direction-column.is-justify-content-center
-                span.icon.m-n5(:style="{ color: getSortIconColor('tactic', 'up') }")
-                  font-awesome-icon(icon="fas fa-angle-up")
-                span.icon(:style="{ color: getSortIconColor('tactic', 'down') }")
-                  font-awesome-icon(icon="fas fa-angle-down")
-          th
-            div.is-flex.is-flex-direction-row.is-align-items-center.gap-5(v-pressable @click="handleTableSort('agent')" :style="{ cursor: 'pointer', width: 'fit-content' }")
-              span Agent
-              div.is-flex.is-flex-direction-column.is-justify-content-center
-                span.icon.m-n5(:style="{ color: getSortIconColor('agent', 'up') }")
-                  font-awesome-icon(icon="fas fa-angle-up")
-                span.icon(:style="{ color: getSortIconColor('agent', 'down') }")
-                  font-awesome-icon(icon="fas fa-angle-down")
-          th
-            div.is-flex.is-flex-direction-row.is-align-items-center.gap-5(v-pressable @click="handleTableSort('host')" :style="{ cursor: 'pointer', width: 'fit-content' }")
-              span Host
-              div.is-flex.is-flex-direction-column.is-justify-content-center
-                span.icon.m-n5(:style="{ color: getSortIconColor('host', 'up') }")
-                  font-awesome-icon(icon="fas fa-angle-up")
-                span.icon(:style="{ color: getSortIconColor('host', 'down') }")
-                  font-awesome-icon(icon="fas fa-angle-down")
-          th
-            div.is-flex.is-flex-direction-row.is-align-items-center.gap-5(v-pressable @click="handleTableSort('pid')" :style="{ cursor: 'pointer', width: 'fit-content' }")
-              span pid
-              div.is-flex.is-flex-direction-column.is-justify-content-center
-                span.icon.m-n5(:style="{ color: getSortIconColor('pid', 'up') }")
-                  font-awesome-icon(icon="fas fa-angle-up")
-                span.icon(:style="{ color: getSortIconColor('pid', 'down') }")
-                  font-awesome-icon(icon="fas fa-angle-down")
-          th
-            div.is-flex.is-flex-direction-column.is-justify-content-center
-              span.mt-2 Link Command 
-          th
-            div.is-flex.is-flex-direction-column.is-justify-content-center
-              span.mt-2 Link Output 
-          th
-    tbody
-        tr(v-for="(link, idx) in filteredChain" :key="link.id" :id="`link-${idx}`")
-            td.is-whole {{ getReadableTime(link.decide) }}
-            td.is-whole
-                .is-flex.is-align-items-center(style="border-bottom-width: 0px !important")
-                    .link-status.mr-2(:style="{ color: getLinkStatus(link).color}") 
-                    span(:style="{ color: getLinkStatus(link).color}") {{ getLinkStatus(link).text }}
-            td.ability-name {{ link.ability.name }}
-            td.tactic {{ link.ability.tactic }}
-            td.paw {{ link.paw }}
-            td.host {{ link.host }}
-            td.is-whole {{ link.pid ? link.pid : "N/A" }}
-            td
-                //- button.button(v-tooltip="b64DecodeUnicode(link.command)" @click="handleViewCommand(link)") View Command
-                .dropdown.is-hoverable
-                    .dropdown-trigger
-                        button.button(aria-haspopup="true" aria-controls="dropdown-menu")
-                          span View Command
-                          span.icon.is-small(v-if="link.cleanup != 0")
-                            font-awesome-icon(icon="fas fa-broom")
-                    .dropdown-menu.command-popup(role="menu")
-                        .dropdown-content
-                            CommandPopup(:link="link")
-            td
-                //- button.button(v-if="link.output === 'True'" @click="handleViewOutput(link)") View Output
-                .dropdown.is-hoverable(v-if="link.output === 'True'" @mouseenter="hoveredLinkID = link.id" @focusin="hoveredLinkID = link.id" @mouseleave="hoveredLinkID = ''" @focusout="hoveredLinkID = ''")
-                    .dropdown-trigger
-                        button.button(aria-haspopup="true" aria-controls="dropdown-menu" @click="handleViewOutput(link)") View Output
-                    .dropdown-menu.command-popup(role="menu")
-                        .dropdown-content
-                            OutputPopup(:link="link" :isShown="hoveredLinkID === link.id")
-                span(v-else) No output
-            td(v-if="operationStore.currentOperation.state === 'running'")
-                a.icon(v-pressable aria-label="Re-run Link" @click="once(() => rerunLink(link), link.id)" v-tooltip="'Re-run Link'")
-                    font-awesome-icon(icon="fas fa-redo")
-        ManualCommand(v-if="modals.operations.showAddManualCommand")
+                span.mt-2 Link Output 
+            th
+      tbody
+          tr(v-for="(link, idx) in filteredChain" :key="link.id" :id="`link-${idx}`")
+              td.is-whole {{ getReadableTime(link.decide) }}
+              td.is-whole
+                  .is-flex.is-align-items-center(style="border-bottom-width: 0px !important")
+                      .link-status.mr-2(:style="{ color: getLinkStatus(link).color}") 
+                      span(:style="{ color: getLinkStatus(link).color}") {{ getLinkStatus(link).text }}
+              td.ability-name {{ link.ability.name }}
+              td.tactic {{ link.ability.tactic }}
+              td.paw {{ link.paw }}
+              td.host {{ link.host }}
+              td.is-whole {{ link.pid ? link.pid : "N/A" }}
+              td
+                  //- button.button(v-tooltip="b64DecodeUnicode(link.command)" @click="handleViewCommand(link)") View Command
+                  .dropdown.is-hoverable
+                      .dropdown-trigger
+                          button.button(aria-haspopup="true" aria-controls="dropdown-menu")
+                            span View Command
+                            span.icon.is-small(v-if="link.cleanup != 0")
+                              font-awesome-icon(icon="fas fa-broom")
+                      .dropdown-menu.command-popup(role="menu")
+                          .dropdown-content
+                              CommandPopup(:link="link")
+              td
+                  //- button.button(v-if="link.output === 'True'" @click="handleViewOutput(link)") View Output
+                  .dropdown.is-hoverable(v-if="link.output === 'True'" @mouseenter="hoveredLinkID = link.id" @focusin="hoveredLinkID = link.id" @mouseleave="hoveredLinkID = ''" @focusout="hoveredLinkID = ''")
+                      .dropdown-trigger
+                          button.button(aria-haspopup="true" aria-controls="dropdown-menu" @click="handleViewOutput(link)") View Output
+                      .dropdown-menu.command-popup(role="menu")
+                          .dropdown-content
+                              OutputPopup(:link="link" :isShown="hoveredLinkID === link.id")
+                  span(v-else) No output
+              td(v-if="operationStore.currentOperation.state === 'running'")
+                  a.icon(v-pressable aria-label="Re-run Link" @click="once(() => rerunLink(link), link.id)" v-tooltip="'Re-run Link'")
+                      font-awesome-icon(icon="fas fa-redo")
+          ManualCommand(v-if="modals.operations.showAddManualCommand")
                 
 //- Modals
 CreateModal(:selectInterval="selectOperation")
@@ -563,7 +564,7 @@ OutputModal(v-if="selectedOutputLink" :link="selectedOutputLink")
   border-radius: 10px;
   box-shadow: 0 -2px 10px rgba(0, 0, 0, 1);
   padding: 5rem;
-  margin-bottom: 15rem !important;
+  margin-bottom: 17rem !important;
 }
 /* Ten columns, two of them with wide buttons. The host gets what the others leave, and in a wide window the ability gets
    most of the rest. */
@@ -615,7 +616,7 @@ OutputModal(v-if="selectedOutputLink" :link="selectedOutputLink")
   left: initial;
   right: 90%;
   width: max-content;
-  max-width: 75vw;
+  max-width: min(75vw, 100vw - 32rem);
   max-height: 300px;
   border-radius: 8px;
   padding: 0;
