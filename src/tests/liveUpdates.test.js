@@ -335,21 +335,24 @@ describe.each(names)("%s shows what has happened", (name) => {
     // As many as today. Lower it only with a reason.
     expect(urls.length).toBeGreaterThanOrEqual(name === "AgentsView" ? 4 : 10);
     const compared = [];
+    const lost = [];
     for (const [index, url] of urls.entries()) {
       server = makeServer();
       server.onRequest = () => (server.requests.length === index + 1 ? [10, 24 * 60 * MINUTE] : undefined);
       const page = await openWith(name, "op-1", view);
       events["a new state"]();
       await pass(3 * MINUTE);
-      // Without the list of the operations none could be chosen
-      if (findList(page)?.element.value) compared.push([await readMenus(page), url]);
+      const id = findList(page)?.element.value;
+      if (id) compared.push([await readMenus(page), url]);
+      else lost.push(url);
       await expectUpToDate(name, page, `${index}: ${url}`, view);
       expect(status(page)).toBe("");
       expect(await readGroups(page), url).toEqual(groups);
       close(opened.pop());
     }
     expect(compared).toEqual(compared.map(([, url]) => [menus, url]));
-    expect(compared.length).toBeGreaterThanOrEqual(name === "AgentsView" ? 0 : urls.length - 1);
+    // Without these two there was no list to choose from. The page with the agents has none at all.
+    if (name === "OperationsView") expect(lost).toEqual([CHANGES, "GET /api/v2/operations"]);
   }, 300000);
 
   test("on a server that needs a long time for each answer with everything", async () => {

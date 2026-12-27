@@ -109,6 +109,10 @@ onUpdated(() => {
     min-width: 14rem;
     max-width: min(28rem, calc(100vw - 2rem));
 }
+/* Its edge is seen on the rows below it */
+.dropdown-content {
+    border: 1px solid #5a5a5a;
+}
 /* In a small window the list begins below the first button of the bar, and is not wider than the bar, if that has room for a name */
 @media (max-width: 1100px) {
     .dropdown {

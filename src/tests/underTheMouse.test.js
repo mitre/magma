@@ -37,19 +37,22 @@ test.each(Object.keys(views))("what opens under the mouse on %s opens for the ke
   const known = new Set();
   let asked = [];
   // What the page shows after an action, and what it asks the server for
-  async function act(action) {
+  async function act(action, isSlow) {
     asked = [];
     // Vue ignores an event on its way up that is not newer than the part, and some requests wait a little before they go again
     vi.setSystemTime(Date.now() + 60000);
     action();
     await flushPromises();
+    // A menu of the library opens within the next pictures of the screen
+    if (isSlow) await new Promise((resolve) => { setTimeout(resolve, 100); });
     return { shown: document.body.innerHTML, asked };
   }
   const look = async () => {
     for (const element of document.body.querySelectorAll("*")) {
       const name = `${nameOf(fileOf(element) ?? file)}: ${element.localName}.${element.className}`;
       if (!element.isConnected || !getHandlers(element)?.onMouseenter || known.has(name)) continue;
-      const point = (type) => act(() => element.dispatchEvent(new MouseEvent(type)));
+      const isSlow = Boolean(element.querySelector(".v-popper"));
+      const point = (type) => act(() => element.dispatchEvent(new MouseEvent(type)), isSlow);
       // The first time, some things are asked for only once
       await point("mouseenter");
       const closed = await point("mouseleave");
@@ -60,8 +63,8 @@ test.each(Object.keys(views))("what opens under the mouse on %s opens for the ke
       found.add(name);
       const control = element.matches(FOCUSABLE) ? element : element.querySelector(FOCUSABLE);
       const isOpen = ({ shown, asked: asks }) => shown === open.shown && open.asked.every((request) => asks.includes(request));
-      if (!isOpen(await act(() => control?.focus())) && !isOpen(await act(() => control?.localName === "button" && control.click()))) mouseOnly.add(name);
-      await act(() => control?.blur());
+      if (!isOpen(await act(() => control?.focus(), isSlow)) && !isOpen(await act(() => control?.localName === "button" && control.click(), isSlow))) mouseOnly.add(name);
+      await act(() => control?.blur(), isSlow);
       await point("mouseleave");
     }
   };

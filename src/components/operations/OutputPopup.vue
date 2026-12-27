@@ -37,3 +37,9 @@ template
     pre.m-0.pt-2.pb-2 {{ stderr }}
 span.is-family-monospace.is-size-7(v-else) {{ emptyText }}
 </template>
+
+<style scoped>
+pre {
+    font-size: var(--size-letter-small);
+}
+</style>
