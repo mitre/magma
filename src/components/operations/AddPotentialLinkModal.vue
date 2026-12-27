@@ -103,12 +103,12 @@ const operationSourceFacts = computed(() => props.operation?.source?.facts || []
 
 onMounted(async () => {
     await agentStore.getAgents($api);
-    if (agentStore.agents.length > 0 && canSelectAgent) {
-        filters.agent = agentStore.agents[0];
-        filters.executor = filters.agent.executors[0];
-    } else {
-        filters.agent = props.agent.paw;
-        filters.executor = filters.agent.executors[0];
+    // The agent passed in, else the first agent the user can see. With no agent at all the
+    // window still loads abilities and sources.
+    const agent = canSelectAgent.value ? agentStore.agents[0] : props.agent;
+    if (agent) {
+        filters.agent = agent;
+        filters.executor = agent.executors?.[0] || "";
     }
     await abilityStore.getAbilities($api);
     await sourceStore.getSources($api);
@@ -120,6 +120,19 @@ const selectPotentialLink = async (link) => {
     if (!selectedPotentialLink.value.ability_id) return;
 
     let executor = link.executors.find((e) => filters.executor === e.name && filters.agent.platform === e.platform);
+    if (!executor) {
+        // No agent or executor selected yet, or none that can run this ability.
+        selectedPotentialLink.value = {};
+        toast({
+            message: "Select an agent and an executor that can run this ability first.",
+            type: 'is-warning',
+            dismissible: true,
+            pauseOnHover: true,
+            duration: 2000,
+            position: "bottom-right",
+        });
+        return;
+    }
     potentialLinkCommand.value = executor.command;
     potentialLinkFields.value = [...new Set([...executor.command.matchAll(/#{(.*?)}/gm)].map((field) => field[1]))];
 
