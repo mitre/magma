@@ -93,7 +93,7 @@ async function saveRelationships() {
 }
 .table th,
 .table td {
-    padding: 0.5em;
+    padding: 0.5em 0.3em;
 }
 td {
     max-width: calc(var(--size-col-dense) + 2.5em);
@@ -103,7 +103,7 @@ td {
 }
 /* The field says what belongs into it */
 .has-field {
-    min-width: 10rem;
+    min-width: 9.7rem;
 }
 /* What is left goes to the values, most of it to the target: a password, a hash */
 .source-value {
