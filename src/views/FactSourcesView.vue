@@ -172,4 +172,8 @@ hr.mt-2
 .tile :deep(.table-container > .table:not(.is-dense)) {
   min-width: calc(0.7 * var(--size-table));
 }
+/* A field that is being filled in shows its example words, also beside long values */
+.tile :deep(.table:not(.is-dense) td > .input) {
+  min-width: calc(1.4 * var(--size-field-small));
+}
 </style>
