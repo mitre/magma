@@ -106,12 +106,22 @@ td:nth-child(4) {
 td.edge {
     max-width: calc(var(--size-col-dense) + 1.4em);
 }
-/* The field says what belongs into it */
+/* The field says what belongs into it. Less space in the field leaves more for the values beside it. */
 .has-field {
-    min-width: 10.4rem;
+    min-width: 9.6rem;
 }
 .edge.has-field {
-    min-width: 9.7rem;
+    min-width: 9rem;
+}
+.has-field .input {
+    padding-left: 0.4em;
+    padding-right: 0.4em;
+}
+/* A value breaks anywhere, so that the buttons stay in sight also beside three fields. A word such as administrator stays whole. */
+td:nth-child(2),
+td:nth-child(5) {
+    min-width: 6.9em;
+    overflow-wrap: anywhere;
 }
 /* What is left goes to the values, most of it to the target: a password, a hash */
 .source-value {

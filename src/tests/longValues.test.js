@@ -117,11 +117,29 @@ const hasLongText = (element) => [...element.childNodes].some((node) => node.nod
 // A window or a list that opens above the page needs no room in the cell that it belongs to
 const needsRoom = (element, cell) => element === cell || (!/absolute|fixed/.test(read(element, "position")) && needsRoom(element.parentElement, cell));
 
-// The page beside the menu and between its margins. The cells with a long text need room there, each as much as its limit.
+// The page beside the menu and between its margins. The cells with a long text need room there, each as much as its limit, or as its
+// smallest width when the text breaks anywhere.
 const PAGE = readWidth(document.body, "calc(var(--size-least) - var(--size-menu) - 2rem)");
-const getNeed = (row) => [...row.cells]
-  .filter((cell) => cell.localName === "td" && [cell, ...cell.querySelectorAll("*")].some((part) => hasLongText(part) && needsRoom(part, cell)))
-  .reduce((sum, cell) => sum + readWidth(cell, read(cell, "max-width") || "none"), 0);
+const readLeast = (cell) => readWidth(cell, read(cell, "min-width") || "0");
+function getTextNeed(cell) {
+  const text = [cell, ...cell.querySelectorAll("*")].find((part) => hasLongText(part) && needsRoom(part, cell));
+  if (!text) return 0;
+  return readInherited(text, "overflow-wrap") === "anywhere" ? readLeast(cell) : readWidth(cell, read(cell, "max-width") || "none");
+}
+const getSum = (list) => list.reduce((sum, need) => sum + need, 0);
+const getNeed = (row) => getSum([...row.cells].filter(({ localName }) => localName === "td").map(getTextNeed));
+// A row that is being filled in shares its columns with the values of the others. A cell with a field needs its smallest width, and
+// one with buttons at least two letters for each of them. Nothing when no row is being filled in.
+const FIELDS = "input:not([type=checkbox], [type=radio]), select, textarea";
+function getNeedWithFields(table) {
+  const rows = [...table.tBodies].flatMap((body) => [...body.rows]).filter(({ cells }) => ![...cells].some(({ colSpan }) => colSpan > 1));
+  const find = (cell, selector) => [...cell.querySelectorAll(selector)].filter((element) => needsRoom(element, cell));
+  if (!rows.some(({ cells }) => [...cells].some((cell) => find(cell, FIELDS).length))) return 0;
+  const needs = rows.map(({ cells }) => [...cells].map((cell) => (
+    find(cell, FIELDS).length ? readLeast(cell) : getTextNeed(cell) || 2 * readLetter(cell) * find(cell, "button").length
+  )));
+  return getSum(needs[0].map((_, column) => Math.max(...needs.map((row) => row[column] ?? 0))));
+}
 
 const describe = (element) => `<${element.localName} ${element.className}> ${element.textContent.trim().replace(/\s+/g, " ").slice(0, 60)}`;
 
@@ -138,6 +156,7 @@ test("every long text beside a button gives way", async () => {
   const lists = new Set();
   const seen = new Set();
   const rows = new Set();
+  const filled = new Set();
   for (const [file, view] of Object.entries(views)) {
     await explore(view, () => {
       document.querySelectorAll("body *").forEach((element) => {
@@ -151,6 +170,12 @@ test("every long text beside a button gives way", async () => {
         if (row.closest(".modal") || !hasControl(row) || !row.textContent.includes(LONG)) return;
         rows.add(fileOf(row));
         if (getNeed(row) > PAGE) faults.add(`${file}: ${describe(row)} needs ${Math.round(getNeed(row))} pixels for its long texts, and the page has ${PAGE}`);
+      });
+      document.querySelectorAll("table").forEach((table) => {
+        const need = Math.round(getNeedWithFields(table));
+        if (table.closest(".modal") || !need) return;
+        filled.add(fileOf(table));
+        if (need > PAGE) faults.add(`${file}: ${describe(table)} needs ${need} pixels while a row is filled in, and the page has ${PAGE}`);
       });
       document.querySelectorAll("select").forEach((select) => {
         if (![...select.options].some(({ text }) => text.includes(LONG))) return;
@@ -168,6 +193,7 @@ test("every long text beside a button gives way", async () => {
   expect(PAGE).toBeGreaterThan(SCREEN / 2);
   expect(withRows.length).toBeGreaterThanOrEqual(9);
   expect(rows.size).toBeGreaterThanOrEqual(1);
+  expect(filled.size, [...filled].join()).toBeGreaterThanOrEqual(3);
   // The lists of the filters above the commands lie over the page, so they are not among them.
   expect(places.size).toBeGreaterThanOrEqual(60);
   expect(lists.size).toBeGreaterThanOrEqual(5);
