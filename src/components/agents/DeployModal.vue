@@ -125,7 +125,7 @@ function copyCommandToClipboard(command) {
             p.modal-card-title Deploy an agent 
         .modal-card-body 
             p.mb-4(v-if="explainTeam(authStore.group)") {{ explainTeam(authStore.group) }}
-            form.has-text-centered
+            form.has-text-centered(@submit.prevent)
                 .field
                     label.label Agent 
                     .control 
@@ -156,7 +156,7 @@ function copyCommandToClipboard(command) {
                                 font-awesome-icon(icon="fab fa-apple").fa-2x
                             br
                             span {{ getSystemName('darwin') }}
-            form.mt-4
+            form.mt-4(@submit.prevent)
                 div(v-for="field in agentFields" :key="field.name")
                     .field.is-horizontal.mb-2
                         .field-label 

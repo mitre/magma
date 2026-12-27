@@ -136,7 +136,7 @@ async function deleteAbility() {
             p.modal-card-title {{ props.creating ? 'Create' : 'Edit' }} Ability
         //- What is changed while the server saves would be neither sent nor kept
         .modal-card-body.content.m-0(:inert="isSaving || null")
-            form
+            form(@submit.prevent)
                 label.label Ability ID
                 .field(v-if="!props.creating")
                     .control
@@ -191,7 +191,7 @@ async function deleteAbility() {
                 button.button.delete-btn(@click="abilityToEdit.executors.splice(index, 1)")
                     span.icon
                         font-awesome-icon(icon="fas fa-times")
-                form
+                form(@submit.prevent)
                     .field
                         label.label Platform
                         .control

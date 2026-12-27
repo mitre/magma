@@ -25,7 +25,7 @@ async function handleLogin() {
 #login.container.content.fullwh.is-flex.is-flex-direction-column.is-align-items-center.is-justify-content-center()
     img(src="/src/assets/img/caldera-logo.png" alt="Caldera Logo")
     .p-6
-        form
+        form(@submit.prevent)
             .field
                 label.label Username
                 .control.has-icons-left

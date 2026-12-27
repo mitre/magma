@@ -76,7 +76,7 @@ hr
             span.icon
                 font-awesome-icon(icon="fas fa-file-import")
             span Import
-        form
+        form(@submit.prevent)
             .field
                 .control.has-icons-left
                     input.input.is-small(v-model="filters.searchQuery" type="text" placeholder="Find an ability...")

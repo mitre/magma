@@ -62,7 +62,7 @@ function selectSteps() {
         header.modal-card-head 
             p#add-from-adversary-title.modal-card-title Add Abilities from Adversary
         .modal-card-body 
-            form
+            form(@submit.prevent)
                 .field
                     label.label(for="add-from-adversary") Select an adversary
                     .control

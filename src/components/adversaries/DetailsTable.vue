@@ -282,7 +282,7 @@ function addStepsFromAdversary(rows) {
             span.icon
                 font-awesome-icon(icon="fas fa-pencil-alt")
     p.pointer {{ selectedAdversary.description }}
-form.mb-4(v-else)
+form.mb-4(v-else @submit.prevent)
     .field
         .control
             input.input.is-large(v-model="selectedAdversary.name" placeholder="Adversary name" aria-label="Adversary name")

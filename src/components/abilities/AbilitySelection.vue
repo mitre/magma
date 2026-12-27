@@ -67,7 +67,7 @@ function createAbility() {
         header.modal-card-head
             p.modal-card-title Select Ability
         .modal-card-body
-            form
+            form(@submit.prevent)
                 .field
                     .control.has-icons-left
                         input.input(v-model="filters.searchQuery" type="text" placeholder="Search for an ability...")
