@@ -13,8 +13,8 @@ export const NO_ADVERSARY = "ad-hoc";
 const DEFAULT_SOURCE = "basic";
 
 /*
- * The profile, the fact source and the planner of an operation that starts now or later. They are kept by id, so that a choice
- * stays when the lists are read again.
+ * The profile, the fact source, the planner and the group of agents of an operation that starts now or later. The first three
+ * are kept by id, so that a choice stays when the lists are read again.
  */
 export function useOperationChoices($api) {
   const adversaryStore = useAdversaryStore();
@@ -29,6 +29,10 @@ export function useOperationChoices($api) {
   const plannerId = ref("");
   const adversary = computed(() => adversaryStore.adversaries.find(({ adversary_id }) => adversary_id === adversaryId.value));
   const source = computed(() => sourceStore.sources.find(({ id }) => id === sourceId.value));
+  // "" stands for all groups
+  const group = ref("");
+  // The chosen one stays in sight when its last agent is gone
+  const groups = computed(() => [...new Set([...agentStore.agentGroups, group.value])].filter(Boolean));
   const planner = computed(() => coreStore.planners.find(({ id }) => id === plannerId.value));
 
   // Only where nobody has chosen anything
@@ -59,5 +63,5 @@ export function useOperationChoices($api) {
     return missing.length ? `The chosen ${missing.join(" and the chosen ")} cannot be found any more. Choose again.` : "";
   }
 
-  return { sources: computed(() => sourceStore.sources), adversaryId, sourceId, plannerId, adversary, source, chooseDefaults, readChoices, describeMissing };
+  return { sources: computed(() => sourceStore.sources), adversaryId, sourceId, plannerId, group, groups, adversary, source, chooseDefaults, readChoices, describeMissing };
 }

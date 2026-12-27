@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref, inject, watch } from "vue";
+import { ref, inject, watch } from "vue";
 import { storeToRefs } from "pinia";
 import { toast } from 'bulma-toast';
 import { validateInput } from "@/utils/sanitize";
@@ -8,7 +8,6 @@ import { useCoreDisplayStore } from "@/stores/coreDisplayStore";
 import { useOperationStore } from '@/stores/operationStore';
 import { useAdversaryStore } from "@/stores/adversaryStore";
 import { useCoreStore } from "@/stores/coreStore";
-import { useAgentStore } from "@/stores/agentStore";
 import { useObjectiveStore } from "@/stores/objectiveStore";
 import ObjectiveSummary from "@/components/objectives/ObjectiveSummary.vue";
 import { describeFailure } from "@/utils/errorUtil";
@@ -24,9 +23,8 @@ const { modals } = storeToRefs(coreDisplayStore);
 const adversaryStore = useAdversaryStore();
 const operationStore = useOperationStore();
 const coreStore = useCoreStore();
-const agentStore = useAgentStore();
 const objectiveStore = useObjectiveStore();
-const { sources, adversaryId, sourceId, plannerId, adversary: selectedAdversary, source: selectedSource, readChoices, describeMissing } = useOperationChoices($api);
+const { sources, adversaryId, sourceId, plannerId, group: selectedGroup, groups, adversary: selectedAdversary, source: selectedSource, readChoices, describeMissing } = useOperationChoices($api);
 
 const props = defineProps({
     selectInterval: {
@@ -35,7 +33,6 @@ const props = defineProps({
 });
 
 let operationName = ref("");
-let selectedGroup = ref("");
 let selectedObfuscator = ref({ name: "plain-text" });
 let isAuto = ref(true);
 let isDefParser = ref(true);
@@ -52,9 +49,6 @@ let createError = ref("");
 watch(() => modals.value.operations.showCreate, () => createError.value = "");
 
 useFreshLists(readChoices, () => modals.value.operations.showCreate);
-
-// The chosen group stays in sight when its last agent is gone
-const groups = computed(() => [...new Set([...agentStore.agentGroups, selectedGroup.value])].filter(Boolean));
 
 async function createOperation() {
     if (!validateInput(operationName.value, "string")) {

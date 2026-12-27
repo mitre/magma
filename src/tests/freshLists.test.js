@@ -142,6 +142,13 @@ test("a chosen thing that is gone is not sent, and the chosen group stays", asyn
   }));
 });
 
+test("the window of a schedule shows a group that has no agent any more", async () => {
+  server.lists.schedules[0].task.group = "left-group";
+  app = await openApp(server, "/schedules");
+  await press(all("#router tbody tr")[0]);
+  expect(findButton("left-group", findWindow()).className).toContain("is-primary");
+});
+
 test("no other agent takes the place of the chosen one that is gone", async () => {
   await openOperations();
   await openWindow("Potential Link");

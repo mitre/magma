@@ -11,7 +11,6 @@ import { useCoreDisplayStore } from "@/stores/coreDisplayStore";
 import { useScheduleStore } from "@/stores/schedulesStore";
 import { useAdversaryStore } from "@/stores/adversaryStore";
 import { useCoreStore } from "@/stores/coreStore";
-import { useAgentStore } from "@/stores/agentStore";
 import { useObjectiveStore } from "@/stores/objectiveStore";
 import ObjectiveSummary from "@/components/objectives/ObjectiveSummary.vue";
 
@@ -25,15 +24,13 @@ const { modals } = storeToRefs(coreDisplayStore);
 const adversaryStore = useAdversaryStore();
 const scheduleStore = useScheduleStore();
 const coreStore = useCoreStore();
-const agentStore = useAgentStore();
 const objectiveStore = useObjectiveStore();
-const { sources, adversaryId, sourceId, plannerId, adversary, source: selectedSource, chooseDefaults, readChoices, describeMissing } = useOperationChoices($api);
+const { sources, adversaryId, sourceId, plannerId, group: selectedGroup, groups, adversary, source: selectedSource, chooseDefaults, readChoices, describeMissing } = useOperationChoices($api);
 // A schedule has its own copy of the profile
 const selectedAdversary = computed(() => (adversaryId.value ? adversary.value ?? scheduleStore.currentSchedule?.task.adversary : undefined));
 
 let schedule = ref("");
 let taskName = ref("");
-let selectedGroup = ref("");
 let selectedObfuscator = ref({ name: "plain-text" });
 let isAuto = ref(true);
 let isDefParser = ref(true);
@@ -242,7 +239,7 @@ async function callApi() {
           label.label Group
         .field-body
           button.button(:class="{ 'is-primary': selectedGroup === '' }" @click="selectedGroup = ''") All groups
-          button.button.is-value.mx-2(v-for="group in agentStore.agentGroups" :key="group" :class="{ 'is-primary': selectedGroup === group }", @click="selectedGroup = group") {{`${group}`}}
+          button.button.is-value.mx-2(v-for="group in groups" :key="group" :class="{ 'is-primary': selectedGroup === group }", @click="selectedGroup = group") {{`${group}`}}
       .field.is-horizontal
         .field-label.is-normal
           label.label Planner
