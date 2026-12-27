@@ -28,9 +28,12 @@ async function initChart() {
     textColor: "white",
   });
 
-  await agentStore.getAgents($api);
-  setChartOption();
-  chart.value.hideLoading();
+  try {
+    await agentStore.getAgents($api);
+    setChartOption();
+  } finally {
+    chart.value.hideLoading();
+  }
 }
 
 function setChartOption() {

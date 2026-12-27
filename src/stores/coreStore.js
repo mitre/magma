@@ -6,7 +6,7 @@ const planners = serverList("planners", ({ id }) => id, "planners");
 const obfuscators = serverList("obfuscators", ({ name }) => name, "obfuscators");
 const contacts = serverList("contacts", ({ name }) => name, "contacts");
 const availableContacts = serverList("availableContacts", (name) => name, "contacts with a report");
-const availablePlugins = serverList("availablePlugins", ({ name }) => name);
+const availablePlugins = serverList("availablePlugins", ({ name }) => name, "plugins");
 const takeConfigTurn = makeTurns();
 
 const DEFAULT_USER_SETTINGS = {
@@ -46,8 +46,9 @@ export const useCoreStore = defineStore("coreStore", {
         showError(`The settings could not be read. ${describeError(error)}`);
       }
     },
-    async getAvailablePlugins($api, options) {
-      await availablePlugins.read(this, () => $api.get("/api/v2/plugins", options));
+    // As getAgents() of the agentStore
+    async getAvailablePlugins($api, options, reading) {
+      await availablePlugins.read(this, () => $api.get("/api/v2/plugins", options), reading);
     },
     // Caldera answers when the change is done. The browser stops waiting before that if a plugin hangs.
     async switchPlugin($api, name, enabled) {

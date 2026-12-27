@@ -3,7 +3,7 @@ import { describeError, showError } from "@/utils/errorUtil";
 import { noteRequest, showNow, takeOver } from "@/utils/liveUpdates";
 import { makeTurns, serverList } from "@/utils/serverList";
 
-const agents = serverList("agents", ({ paw }) => paw);
+const agents = serverList("agents", ({ paw }) => paw, "agents");
 const takeConfigTurn = makeTurns();
 
 // Sort agents so most recently seen is the first index. Those that were seen in the same second have an order too, so that
@@ -24,9 +24,10 @@ export const useAgentStore = defineStore("agentStore", {
     },
 
     actions: {
-        async getAgents($api, options) {
+        // `options` of the request, `reading` as for read() of a serverList()
+        async getAgents($api, options, reading) {
             const askAgain = noteRequest("agents");
-            await agents.read(this, () => $api.get("/api/v2/agents", options));
+            await agents.read(this, () => $api.get("/api/v2/agents", options), reading);
             sort(this.agents);
             askAgain();
         },

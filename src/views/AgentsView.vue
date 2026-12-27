@@ -24,7 +24,7 @@ const authStore = useAuthStore();
 
 const liveProblem = useLiveUpdates({
     kind: "agents",
-    load: (options) => agentStore.getAgents($api, options),
+    load: (options) => agentStore.getAgents($api, options, { isSilent: true }),
     loadOne: (paw, options) => agentStore.getAgent($api, paw, options),
     apply: (changes) => agentStore.applyChanges(changes),
 });

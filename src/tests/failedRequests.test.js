@@ -53,24 +53,21 @@ const silentChanges = {
 // A window that closes, or a green message, says that the change was made. These parts are older, too.
 const claimedChanges = {};
 const silentLists = {
-  App: ["GET health", "GET plugins"],
-  HomeView: ["GET agents"],
-  OperationsView: ["GET agents"],
+  // The page says that there is no such plugin
   PluginView: ["GET plugin/*/gui"],
-  SchedulesView: ["GET agents"],
 };
 
 const silentWindows = {
+  // The window of the plugins says that its list is old
   App: ["GET plugins"],
   OperationsView: [
-    "GET agents", "GET operations",
+    "GET operations",
     // The page asks for these again every few seconds, and a line on it says when the server does not answer.
     "GET operations/*", "GET operations/*/hosts",
     // The scores of the facts in the output window. It shows those that the page has, and asks again by itself.
     "GET operations/*/links/*",
     "GET operations/*/links/*/result", "GET operations/*/steps",
   ],
-  SchedulesView: ["GET agents"],
 };
 
 const changes = new Set();
