@@ -6,7 +6,7 @@ const { normal: circle, label } = config.node;
 const MOST_RINGS = 5;
 const LINE = 3;
 // Between two names or two rings
-const FREE = 24;
+const FREE = 12;
 // From the middle of a host to the note about it
 const NOTE_AWAY = 26;
 // A longer name ends in three dots. The note under the mouse and the panel hold all of it.
@@ -72,6 +72,22 @@ function placeAll(hosts, room) {
     y += most(row, "below") + FREE;
   });
   return places;
+}
+
+// New places for all hosts, so that they are drawn as large as a box allows. Many hosts need rows that are wider than the box,
+// else there would be more rows than it is high.
+const TRIES = 12;
+export function fillBox(hosts, box) {
+  let best;
+  for (let index = 0; index <= TRIES; index += 1) {
+    const zoom = 1 - ((1 - config.view.minZoomLevel) * index) / TRIES;
+    const places = placeAll(hosts, box.width / zoom);
+    const drawn = findZoom(hosts, places, box);
+    if (!best || drawn > best.drawn) best = { places, drawn };
+    // Wider rows make them only smaller
+    if (drawn >= zoom) break;
+  }
+  return best.places;
 }
 
 // The place of every host, in rows that are no wider than `room`. A host that has a place keeps it. A later one stands at the end

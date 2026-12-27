@@ -6,7 +6,7 @@ import { toast } from "bulma-toast";
 import { getAgentTooltipText } from "@/utils/agentUtil.js";
 import { getSystemName } from "@/utils/abilityUtil";
 import { usePacedLoad } from "@/utils/liveUpdates";
-import { findBounds, findBox, findLabelMargin, findRing, findZoom, placeHosts, placeNote, ringsOf, shortenName } from "@/utils/hostPlaces";
+import { fillBox, findBounds, findBox, findLabelMargin, findRing, findZoom, placeHosts, placeNote, ringsOf, shortenName } from "@/utils/hostPlaces";
 
 import * as vNG from "v-network-graph";
 import configData from "@/utils/graphConfig";
@@ -101,12 +101,19 @@ function keepChosen() {
   drawing.panBy({ x: findShift(start.x, end.x, clientWidth), y: findShift(start.y, end.y, clientHeight) });
 }
 
-// The library draws nothing smaller than its smallest zoom. So hosts that have their places from a much wider graph get new ones.
+// Hosts that were placed for a graph of another size get new places when some would be out of sight, and also when their names are
+// small and would be clearly larger. While the panel is open they move only when all of them are in sight afterwards.
+const SMALL = 0.75; // letters of 9 pixels
+const CLEARLY = 1.2;
 function placeAgain() {
   const free = findFree();
-  if (isSidebarOpen.value || !free || !Object.keys(nodes).length || isZoomedByHand()) return;
-  if (findZoom(nodes, layouts.value.nodes, free) >= minZoomLevel) return;
-  layouts.value.nodes = placeHosts(nodes, {}, free.width);
+  if (!free || !Object.keys(nodes).length || isZoomedByHand()) return;
+  const now = findZoom(nodes, layouts.value.nodes, free);
+  if (now >= (isSidebarOpen.value ? minZoomLevel : SMALL)) return;
+  const places = fillBox(nodes, free);
+  const then = findZoom(nodes, places, free);
+  if (then <= now * (now < minZoomLevel ? 1 : CLEARLY) || (isSidebarOpen.value && then < minZoomLevel)) return;
+  layouts.value.nodes = places;
   showAll();
 }
 
@@ -171,7 +178,12 @@ const buildGraph = async (options) => {
     // The places come first, else the library chooses its own
     const before = placedID === operationID ? layouts.value.nodes : {};
     const hasNew = Object.keys(newNodes).some((name) => !before[name]);
-    layouts.value.nodes = placeHosts(newNodes, before, findFree()?.width);
+    const free = findFree();
+    const places = placeHosts(newNodes, before, free?.width);
+    // The first ones fill the graph. Later ones stand beside them, until they would be out of sight.
+    const least = placedID === operationID ? minZoomLevel : 1;
+    const isCrowded = hasNew && free && findZoom(newNodes, places, free) < least;
+    layouts.value.nodes = isCrowded ? fillBox(newNodes, free) : places;
     placedID = operationID;
     Object.assign(nodes, newNodes);
     for (const edge in edges) {

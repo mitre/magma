@@ -3,8 +3,9 @@ import { createTestingPinia } from "@pinia/testing";
 import { vi } from "vitest";
 
 import Graph from "@/components/operations/Graph.vue";
+import { useOperationStore } from "@/stores/operationStore";
 import config from "@/utils/graphConfig";
-import { findBox, findLabelMargin, findRing, findSize, placeHosts, placeNote, ringsOf, shortenName } from "@/utils/hostPlaces";
+import { fillBox, findBox, findLabelMargin, findRing, findSize, findZoom, placeHosts, placeNote, ringsOf, shortenName } from "@/utils/hostPlaces";
 
 // In the graph of an operation nothing lies on anything else: no circle, no ring of an agent and no name of a host. The test
 // makes hosts with short and long names and with few and many agents, and works out what each of them covers. The test
@@ -110,6 +111,22 @@ test("the box of a host holds its rings and its name", () => {
       expect(box.top).toBeGreaterThanOrEqual(top);
       expect(box.bottom).toBeLessThanOrEqual(bottom);
     });
+  });
+});
+
+// The rows get wider than the box when there are many hosts, and the hosts are then drawn smaller
+test.each([[633, 384], [409, 384], [1014, 384], [1500, 624]])("many hosts fill a box of %i x %i as large as they can", (width, height) => {
+  const box = { width, height };
+  COUNTS.forEach((count) => {
+    const hosts = makeHosts(count);
+    const places = fillBox(hosts, box);
+    const zoom = findZoom(hosts, places, box);
+    expect(findFaults(hosts, places)).toEqual([]);
+    // Never smaller than in rows of any other width that the library can draw
+    for (let room = width; room <= width / config.view.minZoomLevel; room += 5) {
+      expect(zoom, `${count} hosts, rows of ${room}`).toBeGreaterThan(findZoom(hosts, placeHosts(hosts, {}, room), box) - 0.05);
+    }
+    if (findZoom(hosts, placeHosts(hosts, {}, width), box) === 1) expect(places).toEqual(placeHosts(hosts, {}, width));
   });
 });
 
@@ -240,13 +257,12 @@ describe("a graph that gets more or less room", () => {
     }
   });
 
-  test.each([1, 6, 12])("keeps the chosen one of %i hosts whole when the window gets smaller and larger while the panel is open", async (count) => {
+  test.each([1, 6, 12])("shows all %i hosts when the window gets smaller and larger while the panel is open", async (count) => {
     await open(count, SIZES.at(-1));
-    const chosen = names().at(-1);
-    await choose(chosen);
+    await choose(names().at(-1));
     for (const { width, height } of [...SIZES, ...SIZES.toReversed()]) {
       await resizeSlowly({ width: width - PANEL, height });
-      expect(findCut()).not.toContain(chosen);
+      expect(findCut()).toEqual([]);
     }
     await closePanel();
     expect(findCut()).toEqual([]);
@@ -273,5 +289,44 @@ describe("a graph that gets more or less room", () => {
     drawing.applyAbsoluteZoomLevel(usual, minZoomLevel, maxZoomLevel);
     await resizeSlowly(SIZES[1]);
     expect(findCut()).toEqual([]);
+  });
+
+  test.each(SIZES)("shows 20 and 30 hosts at once, and as large as before when it was small for a while: $width pixels", async (size) => {
+    for (const count of [20, 30]) {
+      await open(count, size, 1);
+      expect(findCut()).toEqual([]);
+      const zoom = view.zoom;
+      await resizeSlowly(SIZES[0]);
+      expect(findCut()).toEqual([]);
+      await resizeSlowly(size);
+      expect(findCut()).toEqual([]);
+      expect(view.zoom).toBeGreaterThan(zoom / 1.2);
+      wrapper.unmount();
+    }
+    await open(1, size);
+  });
+
+  test("shows 20 hosts when the window gets smaller while the panel is open", async () => {
+    await open(20, SIZES.at(-1), 1);
+    await choose(names().at(-1));
+    await resizeSlowly({ width: SIZES[0].width - PANEL, height: SIZES[0].height });
+    expect(findCut()).toEqual([]);
+  });
+
+  test("shows the hosts that an operation finds one after the other, and moves none while there is room", async () => {
+    await open(1, SIZES[0], 1);
+    let moves = 0;
+    const store = useOperationStore();
+    for (let count = 2; count <= 24; count += 1) {
+      const before = places();
+      setHosts(count, 1);
+      store.currentOperation.chain.push({ paw: `${count}`, host: `${count}`, facts: [] });
+      await vi.advanceTimersByTimeAsync(10000);
+      expect(names()).toHaveLength(count);
+      expect(findCut(), `${count} hosts`).toEqual([]);
+      const after = places();
+      if (Object.keys(before).some((name) => before[name].x !== after[name].x || before[name].y !== after[name].y)) moves += 1;
+    }
+    expect(moves).toBeLessThanOrEqual(3);
   });
 });
