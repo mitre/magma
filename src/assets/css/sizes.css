@@ -79,7 +79,7 @@ html {
 }
 
 /* The name of a page */
-h2 {
+.content h2 {
   font-size: var(--size-letter-title);
 }
 
