@@ -142,8 +142,8 @@ p(v-if="isOff") This plugin is off.
 /* A page that is wider than the window scrolls by itself. The menu and the tabs stay where they are. */
 .plugin-page {
   /* Room for the columns of a page, which begin and end a little outside of it */
-  margin: 0 -0.75rem;
-  padding: 0 0.75rem;
+  margin: -0.75rem;
+  padding: 0.75rem;
   overflow-x: auto;
   position: relative;
 }

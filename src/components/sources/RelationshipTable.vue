@@ -44,44 +44,45 @@ async function saveRelationships() {
             font-awesome-icon(icon="fas fa-plus")
         span Add Relationship
 
-table.table.is-dense.is-striped.is-fullwidth
-    thead
-        tr
-            th Source Name
-            th.source-value Source Value
-            th Edge
-            th Target Name
-            th.target-value Target Value
-            th
-    tbody
-        tr(v-for="(relationship, index) of selectedSource.relationships")
-            td
-                input.input(v-if="relationshipIndexToEdit === index" v-model="relationship.source.trait" placeholder="Relationship source")
-                span(v-else) {{ relationship.source.trait }}
-            td
-                span {{ relationship.source.value }}
-            td.edge
-                input.input(v-if="relationshipIndexToEdit === index" v-model="relationship.edge" placeholder="Relationship edge")
-                span(v-else) {{ relationship.edge }}
-            td
-                input.input(v-if="relationshipIndexToEdit === index" v-model="relationship.target.trait" placeholder="Relationship target")
-                span(v-else) {{ relationship.target.trait }}
-            td
-                span {{ relationship.target.value }}
-            td
-                .buttons
-                    button.button.is-primary(
-                            v-if="relationshipIndexToEdit === index" @click="saveRelationships()"
-                            :disabled="!relationship.source.trait || !relationship.edge || !relationship.target.trait"
-                            )
-                        span.icon
-                            font-awesome-icon(icon="fa-save")
-                    button.button(v-else @click="relationshipIndexToEdit = index")
-                        span.icon
-                            font-awesome-icon(icon="fa-pencil-alt")
-                    button.button.is-danger.is-outlined(@click="removeRelationship(index)")
-                        span.icon
-                            font-awesome-icon(icon="fa-trash")
+.table-container
+    table.table.is-dense.is-striped.is-fullwidth
+        thead
+            tr
+                th Source Name
+                th.source-value Source Value
+                th Edge
+                th Target Name
+                th.target-value Target Value
+                th
+        tbody
+            tr(v-for="(relationship, index) of selectedSource.relationships")
+                td
+                    input.input(v-if="relationshipIndexToEdit === index" v-model="relationship.source.trait" placeholder="Relationship source")
+                    span(v-else) {{ relationship.source.trait }}
+                td
+                    span {{ relationship.source.value }}
+                td.edge
+                    input.input(v-if="relationshipIndexToEdit === index" v-model="relationship.edge" placeholder="Relationship edge")
+                    span(v-else) {{ relationship.edge }}
+                td
+                    input.input(v-if="relationshipIndexToEdit === index" v-model="relationship.target.trait" placeholder="Relationship target")
+                    span(v-else) {{ relationship.target.trait }}
+                td
+                    span {{ relationship.target.value }}
+                td
+                    .buttons
+                        button.button.is-primary(
+                                v-if="relationshipIndexToEdit === index" @click="saveRelationships()"
+                                :disabled="!relationship.source.trait || !relationship.edge || !relationship.target.trait"
+                                )
+                            span.icon
+                                font-awesome-icon(icon="fa-save")
+                        button.button(v-else @click="relationshipIndexToEdit = index")
+                            span.icon
+                                font-awesome-icon(icon="fa-pencil-alt")
+                        button.button.is-danger.is-outlined(@click="removeRelationship(index)")
+                            span.icon
+                                font-awesome-icon(icon="fa-trash")
 
 </template>
 

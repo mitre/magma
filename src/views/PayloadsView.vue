@@ -70,18 +70,19 @@ hr
                 strong
                     | {{ nonPluginStructuredPayloads.length }}
                     | payload{{ nonPluginStructuredPayloads.length === 0 || nonPluginStructuredPayloads.length > 1 ? 's' : '' }}
-    table.table.is-striped.is-fullwidth.is-narrow
-        thead
-            tr
-                th File name
-                th File path
-                th
-        tbody
-            tr.pointer(v-for="(payload, index) in nonPluginStructuredPayloads")
-                td {{ payload.fileName }}
-                td.is-four-fifths {{ payload.fullPath }}
-                td.has-text-centered
-                    button.delete.is-white(@click.stop="deletePayload(payload.fileName)")
+    .table-container
+        table.table.is-striped.is-fullwidth.is-narrow
+            thead
+                tr
+                    th File name
+                    th File path
+                    th
+            tbody
+                tr.pointer(v-for="(payload, index) in nonPluginStructuredPayloads")
+                    td {{ payload.fileName }}
+                    td.is-four-fifths {{ payload.fullPath }}
+                    td.has-text-centered
+                        button.delete.is-white(@click.stop="deletePayload(payload.fileName)")
 
 .content
     h2 Plugin Payloads
@@ -92,17 +93,18 @@ hr
                 strong
                     | {{ pluginStructuredPayloads.length }}
                     | payload{{ pluginStructuredPayloads.length === 0 || pluginStructuredPayloads.length > 1 ? 's' : '' }}
-    table.table.is-striped.is-fullwidth.is-narrow
-        thead
-            tr
-                th File name
-                th File path
-                th Plugin Name
-        tbody
-            tr.pointer(v-for="payload in pluginStructuredPayloads")
-                td {{ payload.fileName }}
-                td.is-four-fifths {{ payload.fullPath }}
-                td {{ payload.pluginName }}
+    .table-container
+        table.table.is-striped.is-fullwidth.is-narrow
+            thead
+                tr
+                    th File name
+                    th File path
+                    th Plugin Name
+            tbody
+                tr.pointer(v-for="payload in pluginStructuredPayloads")
+                    td {{ payload.fileName }}
+                    td.is-four-fifths {{ payload.fullPath }}
+                    td {{ payload.pluginName }}
 UploadModal
 </template>
 

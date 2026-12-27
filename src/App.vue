@@ -23,6 +23,9 @@ onMounted(() => {
 .is-flex.page-frame(v-else)
     Suspense
         Navigation
+        //- Keeps the room of the menu until the server has told what stands in it. Else the page is laid out twice.
+        template(#fallback)
+            .menu-room(:class="{ 'is-folded': coreStore.userSettings.collapseNavigation }")
 
     main
         PageTabs
@@ -38,6 +41,14 @@ onMounted(() => {
     max-width: var(--size-page);
     min-height: 100vh;
     min-width: var(--size-least);
+}
+.menu-room {
+    background-color: #060606;
+    flex: none;
+    width: var(--size-menu);
+}
+.menu-room.is-folded {
+    width: var(--size-menu-small);
 }
 main {
     flex: 1 1 0;

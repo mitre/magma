@@ -12,11 +12,17 @@ const emit = defineEmits(['update:modelValue']);
 let results = ref([]);
 let isFocused = ref(false);
 let isMouseover = ref(false);
+const field = ref(null);
 const list = ref(null);
 
 onMounted(() => {
     getResults("");
 })
+
+function openList() {
+    isFocused.value = true;
+    getResults(modelValue || "");
+}
 
 function getResults(value) {
     results.value = items.filter((item) => {
@@ -33,6 +39,8 @@ function leave(event) {
 
 function selectItem(result) {
     emit('update:modelValue', result);
+    // The item goes away with its list. The keyboard goes on from the field, whose list stays closed
+    field.value.focus();
     getResults(result);
     isFocused.value = false;
     isMouseover.value = false;
@@ -40,12 +48,13 @@ function selectItem(result) {
 
 function updateValue(event) {
     emit('update:modelValue', event.target.value);
+    isFocused.value = true;
     getResults(event.target.value);
 }
 </script>
 
 <template lang="pug">
-input.input(type="text" :placeholder="placeholder" :value="modelValue" @input="updateValue" autocomplete="off" @focus="isFocused = true; getResults(modelValue || '')" @focusout="leave" :class="{ 'is-danger': isDanger }")
+input.input(ref="field" type="text" :placeholder="placeholder" :value="modelValue" @input="updateValue" autocomplete="off" @focus="openList()" @click="openList()" @focusout="leave" :class="{ 'is-danger': isDanger }")
 .results(ref="list" v-if="isFocused || isMouseover" @focusout="leave" @mouseenter="isMouseover = true" @mouseleave="isMouseover = false")
     a.dropdown-item(v-pressable v-for="result in results" @click="selectItem(result)") {{ result }}
 </template>
