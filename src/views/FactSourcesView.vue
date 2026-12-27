@@ -44,7 +44,8 @@ function followList() {
   const before = selectedSource.value;
   sourceStore.followList();
   const now = selectedSource.value;
-  if (now.id !== before.id) return;
+  // After "Delete Source" there is none
+  if (!now.id || now.id !== before.id) return;
   openRows.value = Object.fromEntries(Object.entries(openRows.value).map(([list, row]) => {
     const isOpenOne = (entry) => textOf(entry) === textOf(before[list][row]);
     return [list, isOpenOne(now[list][row]) ? row : now[list].findIndex(isOpenOne)];
