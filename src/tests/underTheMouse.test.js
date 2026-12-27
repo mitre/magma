@@ -11,8 +11,9 @@ beforeAll(prepare);
 
 // A style: ".menu:hover .items" shows what is not there otherwise
 const SHOWS = { display: "none", visibility: "hidden", opacity: "0" };
-// Not ":has(:focus)": while the keyboard goes from one item to the next, nothing has it for a moment, and the menu would close
-const KEYBOARD = /:focus-within(:not\(:has\(:focus:not\(:focus-visible\)\)\))?/;
+// Not ":has(:focus)": while the keyboard goes from one item to the next, nothing has it for a moment, and the menu would close.
+// "data-closed" is there while a window has given the focus back: dialog.js
+const KEYBOARD = /(:not\(\[data-closed\]\))?:focus-within(:not\(:has\(:focus:not\(:focus-visible\)\)\))?/;
 test("a style that shows something under the mouse shows it for the keyboard too", () => {
   const showing = rules.flatMap(({ selector, read }) => Object.entries(SHOWS)
     .filter(([name, hidden]) => /:hover[^,]*[\s>+~]/.test(selector) && read(name) && read(name) !== hidden)
@@ -74,7 +75,36 @@ test.each(Object.keys(views))("what opens under the mouse on %s opens for the ke
   expect([...mouseOnly]).toEqual([]);
 }, 300000);
 
+// A list that opens when the keyboard comes to a field: the keyboard gets from there into the list, and the list closes behind it
+const lists = new Set();
+test.each(Object.keys(views))("a list that opens for the keyboard on %s closes behind it", async (file) => {
+  const wrong = new Set();
+  const look = async () => {
+    for (const field of document.body.querySelectorAll("*")) {
+      const name = `${nameOf(fileOf(field) ?? file)}: ${field.placeholder}`;
+      if (!getHandlers(field)?.onFocus || lists.has(name)) continue;
+      document.activeElement.blur();
+      await flushPromises();
+      const before = new Set(document.body.querySelectorAll("*"));
+      field.focus();
+      await flushPromises();
+      const items = [...document.body.querySelectorAll(FOCUSABLE)].filter((element) => !before.has(element));
+      if (!items.length) continue;
+      lists.add(name);
+      items.at(-1).focus();
+      await flushPromises();
+      if (!items.at(-1).isConnected) wrong.add(`${name} closes in front of the keyboard`);
+      document.activeElement.blur();
+      await flushPromises();
+      if (items.some((item) => item.isConnected)) wrong.add(`${name} stays open`);
+    }
+  };
+  await explore(views[file], look, undefined, { refuse });
+  expect([...wrong]).toEqual([]);
+}, 300000);
+
 test("the parts that notice the mouse were found", () => {
   // As many as today. Lower it only with a reason.
   expect(found.size).toBeGreaterThanOrEqual(6);
+  expect(lists.size).toBeGreaterThanOrEqual(4);
 });

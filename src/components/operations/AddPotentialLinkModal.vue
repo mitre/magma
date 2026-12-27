@@ -1,5 +1,5 @@
  <script setup>
-import { inject, ref, computed, watch } from "vue";
+import { inject, nextTick, ref, computed, watch } from "vue";
 import { toast } from 'bulma-toast'
 
 import CodeEditor from "@/components/core/CodeEditor.vue";
@@ -22,6 +22,7 @@ const props = defineProps({
 });
 const emit = defineEmits(['select', 'close']);
 const card = ref(null);
+const title = ref(null);
 
 const $api = inject("$api");
 
@@ -109,6 +110,11 @@ const potentialLinksToAdd = computed(() => {
 
 // A window that is opened again starts at the list. Else its button would add once more what the server has taken already.
 watch(() => props.active, (isActive) => { if (!isActive) selectedPotentialLink.value = ""; });
+// What was pressed goes away with its step. The keyboard goes on from the title
+watch(() => selectedPotentialLink.value.name, async () => {
+    await nextTick();
+    if (props.active) title.value.focus();
+});
 
 // The command belongs to one agent. It waits while this one is not in the list, and goes to no other one.
 const isTargetGone = computed(() => Boolean(selectedPotentialLink.value.name) && canSelectAgent.value && !agentStore.agents.some(({ paw }) => paw === selectedTarget.value.paw));
@@ -185,7 +191,7 @@ const selectPotentialLink = async (link) => {
     .modal-background(@click="emit('close')")
     .modal-card(ref="card" role="dialog" aria-modal="true" aria-labelledby="potential-links-title")
         header.modal-card-head 
-            p#potential-links-title.modal-card-title Add Potential Links
+            p#potential-links-title.modal-card-title(ref="title" tabindex="-1") Add Potential Links
         .modal-card-body(v-if="!selectedPotentialLink.name")
             .field.is-horizontal
                 .field-label.is-normal 

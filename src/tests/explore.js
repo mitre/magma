@@ -1,5 +1,6 @@
 import { flushPromises, mount } from "@vue/test-utils";
 import { createTestingPinia } from "@pinia/testing";
+import * as messages from "bulma-toast";
 import { h } from "vue";
 import { vi } from "vitest";
 
@@ -163,6 +164,7 @@ const kindOf = (element) =>
 // `leavesBoxes` leaves the boxes with a tick as they are, also with `isFilledIn`.
 // `onAction` runs after each click, before the page can show the answer to a request that `refuse` holds back. It gets a
 // function that clicks once more, if a person could, and the element.
+// `isFocused` gives each element the focus before it is pressed, as the keyboard does.
 // `state` is what the stores hold already, for example from the last visit.
 // `isOnlyOpened` stops before the first click. `isFromTheEnd` begins with the last button, so that "Add" comes before "Back".
 export const isChange = (method, url) => method !== "GET" && url !== CHANGES;
@@ -174,7 +176,7 @@ export async function tellNews(isReset = false) {
 }
 const refuseChanges = (method, url) => (isChange(method, url) ? new Error("refused") : undefined);
 export async function explore(view, look, order = SYSTEMS, options = {}) {
-  const { answer = (path, data) => data, onError = () => {}, later, beforeReadAgain = () => {}, onReadAgain = () => {}, refuse = refuseChanges, isOnlyOpened = false, isFromTheEnd = false, isFilledIn = false, leavesBoxes = false, onAction, state } = options;
+  const { answer = (path, data) => data, onError = () => {}, later, beforeReadAgain = () => {}, onReadAgain = () => {}, refuse = refuseChanges, isOnlyOpened = false, isFromTheEnd = false, isFilledIn = false, leavesBoxes = false, isFocused = false, onAction, state } = options;
   let isLater = false;
   // What the page does every few seconds, or after a few seconds, without waiting for it
   const repeated = new Map();
@@ -297,6 +299,7 @@ export async function explore(view, look, order = SYSTEMS, options = {}) {
   async function press(element, action) {
     // Vue ignores an event on its way up that is not newer than the part
     if (isFilledIn) vi.setSystemTime(Date.now() + 1);
+    if (isFocused) element.focus();
     const act = () => (["submit", "checkbox"].includes(element.type) ? element.click() : element.dispatchEvent(new Event(action, { bubbles: true, cancelable: true })));
     act();
     await flushPromises();
@@ -363,6 +366,8 @@ export async function explore(view, look, order = SYSTEMS, options = {}) {
   if (later && !isOnlyOpened) await tryLater(() => true);
   wrapper.unmount();
   if (later) vi.unstubAllGlobals();
+  // The library goes on using the place of its messages until the last one is over. The next page gets a place of its own.
+  if ("setDoc" in messages) messages.setDoc(document);
   document.body.innerHTML = "";
   return shown;
 }
