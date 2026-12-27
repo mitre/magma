@@ -6,6 +6,7 @@ import { toast } from "bulma-toast";
 import { getAgentTooltipText } from "@/utils/agentUtil.js";
 import { getSystemName } from "@/utils/abilityUtil";
 import { usePacedLoad } from "@/utils/liveUpdates";
+import { findLabelMargin, findRing, placeHosts, ringsOf, shortenName } from "@/utils/hostPlaces";
 
 import * as vNG from "v-network-graph";
 import configData from "@/utils/graphConfig";
@@ -25,10 +26,14 @@ const { modals } = storeToRefs(coreDisplayStore);
 
 //Graph stuff
 const graph = ref();
+const graphBox = ref();
 const tooltip = ref();
 const hasError = ref(false);
 const selectedNodeId = ref();
-const graphConfig = reactive(vNG.defineConfigs(configData));
+const graphConfig = reactive(vNG.defineConfigs({
+  ...configData,
+  node: { ...configData.node, label: { ...configData.node.label, text: "label", margin: findLabelMargin } },
+}));
 let isSidebarOpen = ref(false);
 let isGraphOpen = ref(true);
 
@@ -68,6 +73,7 @@ const buildGraph = async (options) => {
         newNodes[host.host] = {
           name: host.host,
           displayName: host.host,
+          label: shortenName(host.host),
           platform: host.platform,
           reachable: host.reachable_hosts,
           ips: host.host_ip_addrs,
@@ -108,7 +114,8 @@ const buildGraph = async (options) => {
     for (const node in nodes) {
       delete nodes[node];
     }
-    // console.log(newNodes);
+    // The places come first, else the library chooses its own
+    layouts.value.nodes = placeHosts(newNodes, layouts.value.nodes, graphBox.value?.clientWidth || undefined);
     Object.assign(nodes, newNodes);
     for (const edge in edges) {
       delete edges[edge];
@@ -128,16 +135,7 @@ const buildGraph = async (options) => {
 };
 
 const getAgentRings = (agents) => {
-  if (!agents) return 0;
-  const rings = [];
-  for (let i = 0; i < Math.min(agents.length, 5); i++) {
-    if (agents[i].trusted === true) {
-      rings.push("#4a9");
-    } else {
-      rings.push("#F7DB89");
-    }
-  }
-  return rings;
+  return ringsOf(agents).map(({ trusted }) => (trusted === true ? "#4a9" : "#F7DB89"));
 };
 
 const getHostIcon = (node) => {
@@ -254,7 +252,7 @@ const eventHandlers = {
     span.icon(v-pressable role="button" aria-label="Hide the graph" aria-expanded="true" v-if="isGraphOpen")
       font-awesome-icon(icon="fas fa-minus")
   .graph-container(:style="{height: isGraphOpen ? 'var(--size-graph)' : '0px'}")
-    .tooltip-wrapper()
+    .tooltip-wrapper(ref="graphBox")
       v-network-graph.graph(ref="graph" :nodes="nodes" :edges="edges" :paths="paths" :event-handlers="eventHandlers" :configs="graphConfig" :layouts="layouts")
         defs
           clipPath(id="faceCircle" clipPathUnits="objectBoundingBox")
@@ -262,7 +260,7 @@ const eventHandlers = {
         template(v-slot:override-node="{ nodeId, scale, config, ...slotProps }")
           circle.face-circle(:r="config.radius * scale" fill="#ffffff" v-bind="slotProps")
           image.face-picture(:x="-config.radius * scale" :y="-config.radius * scale" :width="config.radius * scale * 2" :height="config.radius * scale * 2" :xlink:href="getHostIcon(nodes[nodeId])" clip-path="url(#faceCircle)")
-          circle.face-circle(v-for="(stroke, idx) in getAgentRings(nodes[nodeId].agents)" :r="config.radius + (8 + (((idx + 1) - 1) * 9))" :key="idx" fill="none" :stroke="stroke" :stroke-width="3 * scale" v-bind="slotProps")
+          circle.face-circle(v-for="(stroke, idx) in getAgentRings(nodes[nodeId].agents)" :r="findRing(idx) * scale" :key="idx" fill="none" :stroke="stroke" :stroke-width="3 * scale" v-bind="slotProps")
       .tooltip(ref="tooltip" :style="{...tooltipPos, opacity: tooltipOpacity}")
         span(v-if="targetNodeId") {{ nodes[targetNodeId].displayName }}
         span(v-if="targetNodeId") Platform: {{ getSystemName(nodes[targetNodeId].platform) }}
