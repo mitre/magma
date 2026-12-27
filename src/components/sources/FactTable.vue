@@ -7,32 +7,37 @@ import AbilitySelection from "@/components/abilities/AbilitySelection.vue";
 import AddAbilitiesFromAdversaryModal from "@/components/adversaries/AddAbilitiesFromAdversaryModal.vue";
 import { useSourceStore } from "@/stores/sourceStore.js";
 import { getAbilityFacts } from "@/utils/abilityUtil.js";
+import { useTraitGroups } from "@/utils/traitGroups.js";
 
 const $api = inject("$api");
 
 const sourceStore = useSourceStore();
 const { selectedSource } = storeToRefs(sourceStore);
 
-let factIndexToEdit = ref(-1);
+const {
+  groups: factGroups,
+  itemToEdit: factToEdit,
+  startEditing,
+  stopEditing,
+} = useTraitGroups(() => selectedSource.value.facts);
+
 let showAbilitySelection = ref(false);
 let showAddFromAdversary = ref(false);
 
-function addFact() {
-  selectedSource.value.facts.push({
-    trait: "",
-    value: "",
-    score: 0,
-  });
-  factIndexToEdit.value = selectedSource.value.facts.length - 1;
+function addFact(trait = "") {
+  const fact = { trait, value: "", score: 0 };
+  selectedSource.value.facts.push(fact);
+  startEditing(fact);
 }
 
-function removeFact(factIndex) {
-  selectedSource.value.facts.splice(factIndex, 1);
+function removeFact(fact) {
+  const facts = selectedSource.value.facts;
+  facts.splice(facts.indexOf(fact), 1);
   saveFacts();
 }
 
 async function saveFacts() {
-  factIndexToEdit.value = -1;
+  stopEditing();
   await sourceStore.saveSource($api);
 }
 
@@ -123,29 +128,34 @@ table.table.is-striped.is-fullwidth
             th Fact Value
             th Score
             th
-    tbody
-        tr(v-for="(fact, index) of selectedSource.facts")
+    tbody(v-for="group of factGroups" :key="group.trait")
+        tr
+            th(colspan="3" scope="rowgroup") {{ group.trait || "---" }}
+            td
+                button.button.is-small(v-if="group.trait" @click="addFact(group.trait)")
+                    span.icon
+                        font-awesome-icon(icon="fas fa-plus")
+                    span Add Value
+        tr(v-for="fact of group.items")
             td 
-                input.input(v-if="factIndexToEdit === index" v-model="fact.trait" placeholder="Fact trait")
-                div.is-flex.is-flex-direction-row(v-else)
-                  span {{ fact.trait || "---" }}
-                  #fact-source-icon.tag.ml-2(v-if="fact.origin_type" :class="getFactOriginColor(fact.origin_type)" v-tooltip="`Origin: ${fact.origin_type.toLowerCase()}`") {{ getFactOriginShort(fact.origin_type) }}
+                input.input(v-if="factToEdit === fact" v-model="fact.trait" placeholder="Fact trait")
+                #fact-source-icon.tag(v-else-if="fact.origin_type" :class="getFactOriginColor(fact.origin_type)" v-tooltip="`Origin: ${fact.origin_type.toLowerCase()}`") {{ getFactOriginShort(fact.origin_type) }}
             td 
-                input.input(v-if="factIndexToEdit === index" v-model="fact.value" placeholder="Fact value")
+                input.input(v-if="factToEdit === fact" v-model="fact.value" placeholder="Fact value")
                 span(v-else) {{ fact.value || "---" }}
             td 
-                input.input(v-if="factIndexToEdit === index" v-model="fact.score" placeholder="Fact score")
+                input.input(v-if="factToEdit === fact" v-model="fact.score" placeholder="Fact score")
                 span(v-else) {{ fact.score }}
             td
                 .buttons
                     button.button.is-primary(
-                            v-if="factIndexToEdit === index" @click="saveFacts()")
+                            v-if="factToEdit === fact" @click="saveFacts()")
                         span.icon
                             font-awesome-icon(icon="fa-save")
-                    button.button(v-else @click="factIndexToEdit = index")
+                    button.button(v-else @click="startEditing(fact)")
                         span.icon
                             font-awesome-icon(icon="fa-pencil-alt")
-                    button.button.is-danger.is-outlined(@click="removeFact(index)")
+                    button.button.is-danger.is-outlined(@click="removeFact(fact)")
                         span.icon
                             font-awesome-icon(icon="fa-trash")
 
