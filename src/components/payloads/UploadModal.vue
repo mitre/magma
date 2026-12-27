@@ -44,7 +44,7 @@ async function submitFile($event) {
 <template lang="pug">
 .modal(:class="{ 'is-active': modals.payloads.showUpload }")
     .modal-background(@click="modals.payloads.showUpload = false")
-    .modal-card(ref="card" role="dialog" aria-modal="true" aria-labelledby="upload-payload-title")
+    .modal-card.is-medium(ref="card" role="dialog" aria-modal="true" aria-labelledby="upload-payload-title")
         header.modal-card-head
             p#upload-payload-title.modal-card-title Upload a payload
         .modal-card-body
@@ -63,9 +63,3 @@ async function submitFile($event) {
                     font-awesome-icon(icon="fas fa-save")
                 span Upload
 </template>
-
-<style scoped>
-.modal-card{
-    width: 70%;
-}
-</style>

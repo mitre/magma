@@ -148,8 +148,6 @@ function addDeadmanAbility(id) {
             p#agent-configuration-title.modal-card-title Agent Configuration
         .modal-card-body 
             table
-                col(width="35%")
-                col(width="65%")
                 tbody
                     tr
                         th Beacon Timers (sec)
@@ -177,7 +175,7 @@ function addDeadmanAbility(id) {
                             p.help.has-text-danger(v-if="validation.implantName") {{ validation.implantName }}
                     tr
                         th Bootstrap Abilities 
-                                    img(src="../../assets/img/info-icon.png" alt="info-icon" style="width:10%; margin-left:10px;" title="For exact search start your search query with \"")
+                                    img(src="../../assets/img/info-icon.png" alt="info-icon" title="For exact search start your search query with \"")
                         td
                             .field.is-grouped.is-grouped-multiline
                                 .control(v-for="(abilityId, index) of config.bootstrap_abilities")
@@ -198,7 +196,7 @@ function addDeadmanAbility(id) {
                                     a.button(v-pressable aria-expanded="true" @click="isAddingBootstrapAbility = false") Cancel
                     tr
                         th Deadman Abilities
-                            img(src="../../assets/img/info-icon.png" alt="info-icon" style="width:10%; margin-left:10px;" title="For exact search start your search query with \"")
+                            img(src="../../assets/img/info-icon.png" alt="info-icon" title="For exact search start your search query with \"")
                         td
                             .field.is-grouped.is-grouped-multiline
                                 .control(v-for="(abilityId, index) of config.deadman_abilities")
@@ -229,7 +227,23 @@ function addDeadmanAbility(id) {
 <style scoped>
 table {
     border-collapse: separate;
-    border-spacing: 10px;
+    border-spacing: 0.6em;
+    width: 100%;
+}
+/* The names beside their fields, which get the rest */
+th {
+    vertical-align: top;
+    width: var(--size-col);
+}
+td {
+    max-width: none;
+    min-width: var(--size-field);
+    overflow-wrap: anywhere;
+}
+th img {
+    margin-left: 0.5em;
+    vertical-align: middle;
+    width: 1.5em;
 }
 
 .auto-complete:active .search-results, .auto-complete:focus-within .search-results {
@@ -239,7 +253,7 @@ table {
 
 .search-results {
     overflow-y: scroll;
-    max-height: 400%;
+    max-height: var(--size-list);
     background-color: #262626;
     position: absolute;
     z-index: 5;

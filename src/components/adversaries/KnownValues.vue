@@ -151,17 +151,17 @@ section.box(v-if="traits.length" aria-labelledby="known-values-title")
     border: 1px solid hsl(0, 0%, 30%);
 }
 .search {
-    width: 12rem;
+    width: var(--size-field);
 }
 .variables {
     gap: 1rem;
 }
 fieldset {
-    flex: 1 1 14rem;
+    flex: 1 1 var(--size-field);
     min-width: 0;
 }
 .values {
-    max-height: 12rem;
+    max-height: var(--size-list);
     overflow-y: auto;
     /* Room for the frame of the focused tick */
     padding: 3px;

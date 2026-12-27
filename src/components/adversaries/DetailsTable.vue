@@ -342,7 +342,7 @@ p.is-sr-only(role="status") {{ announcement }}
 
 //- Ability table
 .table-container.mb-5
-    table.table.is-striped.is-fullwidth.is-narrow
+    table.table.is-dense.is-striped.is-fullwidth.is-narrow
         thead
             tr
                 th
@@ -447,25 +447,24 @@ DeleteAdversaryConfirmationModal
 
 .objective-select,
 .objective-select select {
-    max-width: 14rem;
+    max-width: var(--size-field);
 }
 
 .drag {
     cursor: grab;
 }
 
-/* Eleven columns. The technique gets what the others leave, and in a wide window it shares the rest with the name. */
+/* Eleven columns. What the others leave goes to the name, and then to the technique. */
 .step {
-    min-width: 11.25rem;
-    max-width: 11.25rem;
-    width: 35%;
+    max-width: var(--size-col);
+    min-width: var(--size-col-dense);
 }
-.tactic {
-    max-width: 8rem;
+.tactic,
+.technique {
+    max-width: var(--size-col-dense);
 }
 .technique {
-    max-width: calc(var(--page) - 55.5rem);
-    width: 25%;
+    min-width: var(--size-col-dense);
 }
 
 .step-name {
@@ -523,13 +522,13 @@ DeleteAdversaryConfirmationModal
 
 .tactic-item {
     display: table-cell;
-    line-height: 8px;
+    line-height: 0.5;
     text-indent: -9999px;
     border-bottom: none !important;
 }
 .tactic-item.active {
-    line-height: 30px;
-    text-indent: 6px;
-    font-size: .7em;
+    line-height: 2.5;
+    text-indent: 0.5em;
+    font-size: var(--size-letter-small);
 }
 </style>

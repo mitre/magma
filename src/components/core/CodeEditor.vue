@@ -70,7 +70,7 @@ prism-editor.my-editor(ref="editor" :key="editorNumber" :model-value="modelValue
     height: auto;
 
     font-family: Fira code, Fira Mono, Consolas, Menlo, Courier, monospace;
-    font-size: 14px;
+    font-size: var(--size-letter-small);
     line-height: 1.5;
     padding: 5px;
 }

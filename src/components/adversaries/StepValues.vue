@@ -45,7 +45,7 @@ function openTexts(row) {
 
 <style scoped>
 .use {
-    font-size: 0.7rem;
+    font-size: var(--size-letter-small);
     overflow-wrap: anywhere;
 }
 .use > span {

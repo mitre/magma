@@ -51,7 +51,7 @@ function close() {
 <template lang="pug">
 .modal(:class="{ 'is-active': modals.adversaries.showFactBreakdown }")
     .modal-background(@click="close()")
-    .modal-card(ref="card" role="dialog" aria-modal="true" aria-labelledby="fact-breakdown-title")
+    .modal-card.is-large(ref="card" role="dialog" aria-modal="true" aria-labelledby="fact-breakdown-title")
         header.modal-card-head 
             p#fact-breakdown-title.modal-card-title Fact Breakdown
         .modal-card-body 
@@ -70,32 +70,29 @@ function close() {
             p(v-else) No facts to show
             template(v-if="variables.length")
                 h2.mt-5.mb-2 Variables in the commands
-                table.table.is-fullwidth.is-narrow
-                    thead
-                        tr
-                            th Variable
-                            th Step
-                            th Ability
-                            th Values in the step
-                    tbody
-                        tr(v-for="variable in variables")
-                            td {{ variable.trait }}
-                            td {{ variable.step }}
-                            td {{ variable.name }}
-                            td
-                                p(v-for="{ system, value } in variable.values" :key="system")
-                                    | {{ getSystemName(system) }}:&#32;
-                                    code(v-if="value.trim()") {{ value }}
-                                    template(v-else) none
+                .table-container
+                    table.table.is-fullwidth.is-narrow
+                        thead
+                            tr
+                                th Variable
+                                th Step
+                                th Ability
+                                th Values in the step
+                        tbody
+                            tr(v-for="variable in variables")
+                                td {{ variable.trait }}
+                                td {{ variable.step }}
+                                td {{ variable.name }}
+                                td
+                                    p(v-for="{ system, value } in variable.values" :key="system")
+                                        | {{ getSystemName(system) }}:&#32;
+                                        code(v-if="value.trim()") {{ value }}
+                                        template(v-else) none
         footer.modal-card-foot.is-flex.is-justify-content-flex-end 
             button.button(@click="close()") Close
 </template>
 
 <style scoped>
-.modal-card {
-    width: 900px;
-    max-width: 100%;
-}
 .table {
     background: none;
 }

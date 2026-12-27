@@ -66,7 +66,7 @@ function createAbility() {
 <template lang="pug">
 .modal(:class="{ 'is-active': props.active }")
     .modal-background(@click="emit('close')")
-    .modal-card(ref="card" role="dialog" aria-modal="true" aria-labelledby="select-ability-title")
+    .modal-card.is-medium(ref="card" role="dialog" aria-modal="true" aria-labelledby="select-ability-title")
         header.modal-card-head
             p#select-ability-title.modal-card-title Select Ability
         .modal-card-body
@@ -116,10 +116,6 @@ CreateEditAbility(v-if="props.canCreate" :ability="newAbility" :active="showCrea
 }
 .card:hover {
     border: 1px solid white;
-}
-
-.modal-card {
-    width: 800px;
 }
 </style> 
     

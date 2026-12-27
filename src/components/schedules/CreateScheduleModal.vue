@@ -201,7 +201,7 @@ async function callApi() {
 <template lang="pug">
 .modal(:class="{ 'is-active': modals.schedules.showCreate }")
   .modal-background(@click="closeModal()")
-  .modal-card(ref="card" role="dialog" aria-modal="true" aria-labelledby="edit-schedule-title")
+  .modal-card.is-medium(ref="card" role="dialog" aria-modal="true" aria-labelledby="edit-schedule-title")
     header.modal-card-head
       p#edit-schedule-title.modal-card-title {{ scheduleStore.currentSchedule ? "Update" : "Create New" }} Schedule
     .modal-card-body
@@ -313,11 +313,7 @@ async function callApi() {
 </template>
 
 <style scoped>
-.modal-card {
-  width: 800px;
-}
-
 .field-label label {
-  font-size: 0.9rem;
+  font-size: var(--size-letter-table);
 }
 </style>

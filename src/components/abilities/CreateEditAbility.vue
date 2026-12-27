@@ -141,7 +141,7 @@ async function deleteAbility() {
 <template lang="pug">
 .modal(:class="{ 'is-active': props.active }")
     .modal-background(@click="emit('close')")
-    .modal-card(ref="card" role="dialog" aria-modal="true" aria-labelledby="edit-ability-title")
+    .modal-card.is-large(ref="card" role="dialog" aria-modal="true" aria-labelledby="edit-ability-title")
         header.modal-card-head 
             p#edit-ability-title.modal-card-title {{ props.creating ? 'Create' : 'Edit' }} Ability
         //- What is changed while the server saves would be neither sent nor kept
@@ -343,13 +343,4 @@ async function deleteAbility() {
   right: 20px;
 }
 
-.modal-card {
-  width: 1000px;
-}
-
-@media screen and (max-width: 1050px) {
-  .modal-card {
-    width: 600px;
-  }
-}
 </style>
