@@ -220,7 +220,7 @@ async function deleteAbility() {
                         .control(v-if="executor.payloads.length === 0" class="ml-4")
                             span.tag.is-light No payloads
                         .control(v-for="(payload, idx) in executor.payloads" class="ml-4")
-                          .tags.has-addons
+                          .tags.has-addons.is-flex-wrap-nowrap.is-align-items-stretch
                             span.tag.is-value.is-primary {{ payload }}
                             a.tag.is-delete(v-pressable aria-label="Remove" @click="executor.payloads.splice(idx, 1)")
                     .field
@@ -336,11 +336,15 @@ async function deleteAbility() {
 .box {
   position: relative;
 }
+/* The cross stays beside a long name */
+.tag.is-delete {
+  flex: none;
+  height: auto;
+}
 
 .delete-btn {
   position: absolute;
   top: 18px;
   right: 20px;
 }
-
 </style>

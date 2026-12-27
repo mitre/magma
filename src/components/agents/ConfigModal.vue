@@ -179,7 +179,7 @@ function addDeadmanAbility(id) {
                         td
                             .field.is-grouped.is-grouped-multiline
                                 .control(v-for="(abilityId, index) of config.bootstrap_abilities")
-                                    .tags.has-addons
+                                    .tags.has-addons.is-flex-wrap-nowrap.is-align-items-stretch
                                         a.tag.is-value.is-info {{ getAbilityName(abilityId) }}
                                         a.tag.is-delete(v-pressable aria-label="Remove" @click="config.bootstrap_abilities.splice(index, 1)")
                                 .control 
@@ -200,7 +200,7 @@ function addDeadmanAbility(id) {
                         td
                             .field.is-grouped.is-grouped-multiline
                                 .control(v-for="(abilityId, index) of config.deadman_abilities")
-                                    .tags.has-addons
+                                    .tags.has-addons.is-flex-wrap-nowrap.is-align-items-stretch
                                         a.tag.is-value.is-info {{ getAbilityName(abilityId) }}
                                         a.tag.is-delete(v-pressable aria-label="Remove" @click="config.deadman_abilities.splice(index, 1)")
                                 .control 
@@ -230,15 +230,21 @@ table {
     border-spacing: 0.6em;
     width: 100%;
 }
-/* The names beside their fields, which get the rest */
+/* The names on one line beside their fields, which get the rest */
 th {
     vertical-align: top;
-    width: var(--size-col);
+    white-space: nowrap;
 }
 td {
     max-width: none;
     min-width: var(--size-field);
     overflow-wrap: anywhere;
+    width: 100%;
+}
+/* The cross stays beside a long name */
+.tag.is-delete {
+    flex: none;
+    height: auto;
 }
 th img {
     margin-left: 0.5em;
