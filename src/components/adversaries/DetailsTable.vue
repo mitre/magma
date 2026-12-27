@@ -452,24 +452,25 @@ DeleteAdversaryConfirmationModal
 
 .objective-select,
 .objective-select select {
-    max-width: var(--size-field);
+    max-width: 14rem;
 }
 
 .drag {
     cursor: grab;
 }
 
-/* Eleven columns. What the others leave goes to the name, and then to the technique. */
+/* Eleven columns. What the others leave goes to the name, and then to the technique. An ordinary word stays whole. */
 .step {
     max-width: var(--size-col);
-    min-width: var(--size-col-dense);
+    min-width: 7.5em;
 }
-.tactic,
-.technique {
-    max-width: var(--size-col-dense);
+.tactic {
+    max-width: 8.5em;
+    overflow-wrap: break-word;
 }
 .technique {
-    min-width: var(--size-col-dense);
+    max-width: var(--size-col);
+    overflow-wrap: break-word;
 }
 
 .step-name {
@@ -485,7 +486,10 @@ DeleteAdversaryConfirmationModal
 
 .table.is-narrow th,
 .table.is-narrow td {
-    padding: 0.25em 0.4em;
+    padding: 0.25em 0.3em;
+}
+.table.is-narrow th {
+    font-size: var(--size-letter-small);
 }
 
 .red-row {

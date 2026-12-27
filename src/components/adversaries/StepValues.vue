@@ -53,6 +53,7 @@ function openTexts(row) {
 }
 .value code {
     color: inherit;
+    font-size: inherit;
     white-space: pre-wrap;
     padding: 0 0.25em;
 }

@@ -72,4 +72,10 @@ input.input(ref="field" type="text" :placeholder="placeholder" :value="modelValu
     overflow-y: scroll;
     max-height: var(--size-list);
 }
+/* A long entry goes on in the next line */
+.results .dropdown-item {
+    overflow-wrap: anywhere;
+    padding-right: 1rem;
+    white-space: normal;
+}
 </style>

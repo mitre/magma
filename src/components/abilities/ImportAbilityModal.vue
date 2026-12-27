@@ -93,7 +93,7 @@ function closeModal() {
                         span.file-icon
                             font-awesome-icon(icon="fas fa-upload")
                         span.file-label Choose a file...
-                    span.file-name {{ file ? file.name : "No file selected." }}
+                    span.file-name(:title="file?.name") {{ file ? file.name : "No file selected." }}
             div(role="alert")
                 .notification.is-danger.mt-3(v-if="importError") {{ importError }}
         footer.modal-card-foot.is-flex.is-justify-content-flex-end

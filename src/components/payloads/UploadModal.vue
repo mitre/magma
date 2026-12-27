@@ -55,7 +55,7 @@ async function submitFile($event) {
                         span.file-icon
                             font-awesome-icon(icon="fas fa-upload")
                         span.file-label Choose a file...
-                    span.file-name {{ fileName }}
+                    span.file-name(:title="fileName") {{ fileName }}
         footer.modal-card-foot.is-flex.is-justify-content-flex-end
             button.button(@click="modals.payloads.showUpload = false") Close
             button.button.is-primary(:class="{ 'is-loading': isSending() }" :disabled="!isFileSelected", @click="submitFile($event)")
