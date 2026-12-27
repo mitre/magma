@@ -19,7 +19,7 @@ const sizes = readNames(readFileSync("src/assets/css/sizes.css", "utf8"));
 const SCREEN = Number(sizes["--window-left-width"]);
 const isForScreen = (media) => !/print/.test(media)
   && [...media.matchAll(/(min|max)-width:\s*([\d.]+)px/g)].every(([, side, width]) => (side === "min" ? width <= SCREEN : width >= SCREEN));
-const PROPERTIES = ["overflow-wrap", "white-space", "display", "flex-direction", "flex-shrink", "flex", "min-width", "max-width", "font-size", "position", "overflow", "overflow-x"];
+const PROPERTIES = ["overflow-wrap", "white-space", "display", "flex-direction", "flex-shrink", "flex", "min-width", "max-width", "font-size", "position", "overflow", "overflow-x", "flex-wrap", "padding", "padding-left"];
 const { rules, names } = readRules(PROPERTIES, isForScreen);
 const read = (element, name) => element.style.getPropertyValue(name) || findRule(rules, element, name)?.value || "";
 const readInherited = (element, name) => (element ? read(element, name).replace("inherit", "") || readInherited(element.parentElement, name) : "");
@@ -171,4 +171,47 @@ test("every long text beside a button gives way", async () => {
   // The lists of the filters above the commands lie over the page, so they are not among them.
   expect(places.size).toBeGreaterThanOrEqual(60);
   expect(lists.size).toBeGreaterThanOrEqual(5);
+}, 200000);
+
+// A name of an ordinary length stays whole. The widest that facts usually have, and how wide a browser draws them, in the size of
+// their letters. In a table with many columns the limit of its cell leaves room for the name. In any other table there is room, but
+// the name does not share it with a mark behind it.
+const FACT = "domain.user.password";
+const EDGE = "has_password";
+const DRAWN = { [FACT]: 10.4, [EDGE]: 6.7 };
+const giveNames = (data) => JSON.parse(JSON.stringify(data), (key, value) => {
+  if (key === "trait") return FACT;
+  if (key === "edge") return EDGE;
+  return value?.trait ? { ...value, origin_type: "IMPORTED" } : value;
+});
+// The space at each side of a cell. "0.5em 0.3em" says it, too, and the stronger rule counts.
+function readPadding(cell) {
+  const [short, side] = ["padding", "padding-left"].map((name) => findRule(rules, cell, name));
+  return rules.indexOf(short) > rules.indexOf(side) ? short.value.split(" ")[1] ?? short.value : side.value;
+}
+function findBreak(element, cell) {
+  const line = element.parentElement;
+  if (line !== cell && isFlex(line) && line.children.length > 1 && !/^wrap/.test(read(line, "flex-wrap"))) return "shares its line with a mark";
+  if (!cell.closest(".is-dense")) return undefined;
+  const room = readWidth(cell, read(cell, "max-width")) - 2 * readWidth(cell, readPadding(cell));
+  const need = DRAWN[element.textContent.trim()] * readLetter(element);
+  return room < need ? `needs ${Math.ceil(need)} pixels and has ${Math.floor(room)}` : undefined;
+}
+test("the usual names of facts stay whole in a table", async () => {
+  prepare();
+  const faults = new Set();
+  const cells = new Set();
+  for (const [file, view] of Object.entries(views)) {
+    await explore(view, () => document.querySelectorAll("td, td *").forEach((element) => {
+      if (element.children.length || !(element.textContent.trim() in DRAWN) || element.closest("option")) return;
+      const cell = element.closest("td");
+      const name = `${file}: ${element.textContent.trim()} in column ${cell.cellIndex + 1} of ${fileOf(cell).split("/").at(-1)}`;
+      cells.add(name);
+      const fault = findBreak(element, cell);
+      if (fault) faults.add(`${name} ${fault}`);
+    }), undefined, { answer: (path, data) => giveNames(fill(data)) });
+  }
+  expect([...faults].sort()).toEqual([]);
+  // As many as today. Lower it only with a reason.
+  expect(cells.size).toBeGreaterThanOrEqual(5);
 }, 200000);

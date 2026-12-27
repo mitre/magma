@@ -98,8 +98,13 @@ async function saveRelationships() {
 td {
     max-width: calc(var(--size-col-dense) + 2.5em);
 }
-.edge {
-    max-width: var(--size-col-dense);
+/* The usual names stay whole: domain.user.password, has_password */
+td:nth-child(1),
+td:nth-child(4) {
+    max-width: calc(var(--size-col-dense) + 5em);
+}
+td.edge {
+    max-width: calc(var(--size-col-dense) + 1.4em);
 }
 /* The field says what belongs into it */
 .has-field {
