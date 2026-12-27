@@ -70,6 +70,6 @@ input.input(ref="field" type="text" :placeholder="placeholder" :value="modelValu
     z-index: 20;
     width: 100%;
     overflow-y: scroll;
-    max-height: 200px;
+    max-height: var(--size-list);
 }
 </style>

@@ -87,22 +87,29 @@ async function saveRelationships() {
 </template>
 
 <style scoped>
-/* Six columns. The names and the values share what the edge, the two buttons and the box around the table leave. */
+/* Six columns. In the smallest window they just fit into the box around the table, with names of an ordinary length. */
+.table-container > .table.is-dense {
+    min-width: var(--size-table);
+}
 .table th,
 .table td {
     padding: 0.5em;
 }
 td {
-    max-width: calc((var(--page) - 112px - 9em) / 4);
+    max-width: calc(var(--size-col-dense) + 2.5em);
 }
 .edge {
-    max-width: 8em;
+    max-width: var(--size-col-dense);
 }
 /* What is left goes to the values, most of it to the target: a password, a hash */
 .source-value {
+    max-width: var(--size-col);
+    min-width: var(--size-col-dense);
     width: 22%;
 }
 .target-value {
+    max-width: var(--size-read);
+    min-width: var(--size-col-dense);
     width: 40%;
 }
 </style>
