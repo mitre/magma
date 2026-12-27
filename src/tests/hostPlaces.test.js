@@ -1,5 +1,5 @@
 import config from "@/utils/graphConfig";
-import { findLabelMargin, findRing, findSize, placeHosts, placeNote, ringsOf, shortenName } from "@/utils/hostPlaces";
+import { findLabelMargin, findRing, findSize, findSpan, placeHosts, placeNote, ringsOf, shortenName } from "@/utils/hostPlaces";
 
 // In the graph of an operation nothing lies on anything else: no circle, no ring of an agent and no name of a host. The test
 // makes hosts with short and long names and with few and many agents, and works out what each of them covers. The test
@@ -92,4 +92,16 @@ test.each([200, 400, 727, 1500])("the note about a host leaves its middle free a
       expect(top >= y + 20 || top + offsetHeight <= y - 20, `${x} ${y}`).toBe(true);
     }
   }
+});
+
+test("the span of a host holds its rings and its name", () => {
+  const hosts = makeHosts(12);
+  const places = placeHosts(hosts, {}, 900);
+  Object.entries(hosts).forEach(([name, host]) => {
+    const [left, right] = findSpan(host, places[name]);
+    findBoxes(host, places[name]).forEach((box) => {
+      expect(box.left).toBeGreaterThanOrEqual(left);
+      expect(box.right).toBeLessThanOrEqual(right);
+    });
+  });
 });

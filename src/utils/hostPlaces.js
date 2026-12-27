@@ -31,6 +31,8 @@ function measure(host) {
     below: circle.radius + findLabelMargin(host) + label.fontSize + vertical,
   };
 }
+// From its left end to its right end
+export const findSpan = (host, { x }) => [x - measure(host).half, x + measure(host).half];
 const boxOf = ({ half, above, below }, { x, y }) => ({ left: x - half, right: x + half, top: y - above, bottom: y + below });
 const most = (list, name) => Math.max(...list.map((item) => item[name]));
 const least = (list, name) => Math.min(...list.map((item) => item[name]));

@@ -6,7 +6,7 @@ import { toast } from "bulma-toast";
 import { getAgentTooltipText } from "@/utils/agentUtil.js";
 import { getSystemName } from "@/utils/abilityUtil";
 import { usePacedLoad } from "@/utils/liveUpdates";
-import { findLabelMargin, findRing, findSize, placeHosts, placeNote, ringsOf, shortenName } from "@/utils/hostPlaces";
+import { findLabelMargin, findRing, findSize, findSpan, placeHosts, placeNote, ringsOf, shortenName } from "@/utils/hostPlaces";
 
 import * as vNG from "v-network-graph";
 import configData from "@/utils/graphConfig";
@@ -192,21 +192,37 @@ const graphParts = computed(() => {
 const buildAgain = usePacedLoad(buildGraph);
 watch(graphParts, () => operationStore.currentOperation && buildAgain(operationStore.currentOperation.id), { immediate: true });
 
-watch(
-  () => [targetNodePos.value, tooltipOpacity.value],
-  () => {
-    if (!graph.value || !tooltip.value || !targetNodeId.value) return;
+function placeTooltip() {
+  if (!graph.value || !tooltip.value || !targetNodeId.value) return;
 
-    // translate coordinates: SVG -> DOM
-    const domPoint = graph.value.translateFromSvgToDomCoordinates(
-      targetNodePos.value
-    );
-    const { left, top } = placeNote(domPoint, tooltip.value, graphBox.value);
-    tooltipPos.value = { left: `${left}px`, top: `${top}px` };
-  },
-  // Its size is known only when its text is on the page
-  { deep: true, flush: "post" }
-);
+  // translate coordinates: SVG -> DOM
+  const domPoint = graph.value.translateFromSvgToDomCoordinates(
+    targetNodePos.value
+  );
+  const { left, top } = placeNote(domPoint, tooltip.value, graphBox.value);
+  tooltipPos.value = { left: `${left}px`, top: `${top}px` };
+}
+// Its size is known only when its text is on the page
+watch(() => [targetNodePos.value, tooltipOpacity.value], placeTooltip, { deep: true, flush: "post" });
+// The panel about a host takes room from the graph. The host itself stays in sight.
+function keepChosen() {
+  const place = layouts.value.nodes[selectedNodeId.value];
+  if (!graph.value || !nodes[selectedNodeId.value] || !place) return;
+  const [left, right] = findSpan(nodes[selectedNodeId.value], place).map((x) => graph.value.translateFromSvgToDomCoordinates({ x, y: place.y }).x);
+  const { clientWidth } = graphBox.value;
+  if (right > clientWidth) graph.value.panBy({ x: clientWidth - right, y: 0 });
+  else if (left < 0) graph.value.panBy({ x: -left, y: 0 });
+}
+// There is no graph before an operation is open
+watch(graphBox, (box, before, onCleanup) => {
+  if (!box) return;
+  const watcher = new ResizeObserver(() => {
+    keepChosen();
+    placeTooltip();
+  });
+  watcher.observe(box);
+  onCleanup(() => watcher.disconnect());
+});
 
 const previousHostActions = computed(() => {
   if (!operationStore.currentOperation || !selectedNodeId.value) return [];
@@ -389,10 +405,11 @@ const eventHandlers = {
   border-right: 1px solid #8b00ff;
 }
 
-/* The graph takes what the panel leaves */
+/* The graph takes what the panel leaves. The note about a host stays inside, also one that nobody sees any more. */
 .tooltip-wrapper {
   flex: 1 1 0;
   min-width: 0;
+  overflow: hidden;
   position: relative;
 }
 
