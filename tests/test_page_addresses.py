@@ -4,7 +4,7 @@ The test finds the addresses in the sources and compares them with the routes of
 python -m pytest --asyncio-mode=auto plugins/magma/tests
 
 It does not see an address that a page puts together from words without a slash, such as ['api', name].join('/'), nor what a value in an
-address is.
+address is. After the name of a server it knows only the addresses that start with api, plugin, file or gui.
 """
 import re
 from pathlib import Path
@@ -36,8 +36,12 @@ OLD_PAGES = '/gui/'  # the styles and scripts that such a page of a plugin needs
 VALUE = '<value>'
 PLACEHOLDER = re.compile(r'\$\{(?:[^{}]|\{[^{}]*\})*\}')
 COMMENT = re.compile(r'^\s*(?://|/?\*|#(?!\S)).*$', re.MULTILINE)
-# "/enter", "api/v2/agents", `${origin}/enter?x=1`: a text that starts with a slash or with the first word of an address
-ADDRESS = re.compile(r"""(?:\$api\s*\.\s*(\w+)\(\s*)?(["'`])(?:%s)?(?=/|api/|plugin/|file/|gui/)/?([\w./:%%<>-]*)(?:[?#][^"'`]*)?\2""" % VALUE)
+FIRST_WORD = '(?:api|plugin|file|gui)/'
+# "http://localhost:8888", "."
+SERVER = rf"""(?:[^/\s"'`]*//)?[^/\s"'`]*(?=/{FIRST_WORD})"""
+# "/enter", "api/v2/agents", `${origin}/enter?x=1`: a text that starts with a slash or with the first word of an address, or has a server before it
+ADDRESS = re.compile(
+    rf"""(?:\$api\s*\.\s*(\w+)\(\s*)?(["'`])(?:{SERVER}|(?:{VALUE})*)(?=/|{FIRST_WORD})/?([\w./:%<>-]*)(?:[?#](?:(?!\2).)*)?\2""", re.DOTALL)
 PAGE = re.compile(r'\bpath: "([^"]*)"')
 
 
@@ -101,6 +105,8 @@ async def test_every_address_leads_to_something(find_fault):
 WAYS_TO_WRITE = [
     '$api.get("%s")', "$api.get('%s', {})", '$api\n  .get(\n    `%s`,\n    x)', 'fetch("%s")', 'open("%s" + name)', 'const address = "%s?a=${b}";',
     'a(href="%s")', '''a(:href="'%s'")''', "url('%s#a')", '`${window.location.origin}%s`', '`${x({ y })}%s`', '`%s?file=${encodeURIComponent(name)}`',
+    '''`%s?as="${name}"`''', 'fetch(".%s")', 'fetch("http://localhost:8888%s")', 'fetch(`http://${host}:${port}%s`)', '`${location.protocol}//${location.host}%s`',
+    '`${scheme}${host}%s`',
 ]
 ADDRESSES = {
     'not in the API': ['/api/rest', '/api/agents', '/file/download_exfil', '/plugin/access/executor', '/plugin/${name}/x'],
