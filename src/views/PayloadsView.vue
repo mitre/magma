@@ -113,6 +113,12 @@ tr {
     cursor: pointer;
 }
 
+/* A path gets the room that the names leave, and stays readable */
+td {
+    max-width: none;
+    overflow-wrap: anywhere;
+}
+
 td.has-text-centered {
     width: 2.5rem;
 }

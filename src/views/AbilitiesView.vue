@@ -116,7 +116,7 @@ hr
             | / {{ abilities.length }} abilities
     .column.m-0.abilities
         .box.m-0.p-3.ability(v-pressable v-for="ability in filteredAbilities" @click="selectAbility(ability, false)" :key="ability.ability_id")
-            .is-flex.is-justify-content-space-between.is-align-items-center.mb-1
+            .is-flex.is-flex-wrap-wrap.is-justify-content-space-between.is-align-items-center.mb-1
                 .is-flex
                     span.tag.is-value.is-small.mr-3 {{ ability.tactic }} 
                 p.help.mt-0 {{ ability.technique_id }} - {{ ability.technique_name }}

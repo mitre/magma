@@ -93,4 +93,9 @@ ImportModal
     max-width: var(--size-read);
     margin: 0 auto;
 }
+/* The list shows whole names, on more lines when they are long */
+#adversary-list .dropdown-item {
+    overflow-wrap: anywhere;
+    white-space: normal;
+}
 </style>

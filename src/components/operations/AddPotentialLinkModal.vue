@@ -248,7 +248,7 @@ const selectPotentialLink = async (link) => {
                 h3.m-0 {{ `${filteredAbilities.length} available links` }}
             .abilities
                 .box.m-0.p-3.ability(v-pressable v-for="ability in filteredAbilities" @click="selectPotentialLink(ability)")
-                    .is-flex.is-justify-content-space-between.is-align-items-center.mb-1
+                    .is-flex.is-flex-wrap-wrap.is-justify-content-space-between.is-align-items-center.mb-1
                         .is-flex
                             span.tag.is-value.is-small.mr-3 {{ ability.tactic }} 
                         p.help.mt-0 {{ ability.technique_id }} - {{ ability.technique_name }}
@@ -296,6 +296,9 @@ const selectPotentialLink = async (link) => {
 </template>
 
 <style scoped>
+.content h1 {
+  font-size: var(--size-letter-title);
+}
 /* As large as the words around it */
 .help code {
   font-size: 1em;
