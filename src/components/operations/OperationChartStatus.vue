@@ -1,7 +1,7 @@
 <script setup>
 import { inject, ref, onMounted, watch } from "vue";
 import * as echarts from "echarts";
-import { useBoxSize } from "@/utils/boxSize";
+import { useChartSize } from "@/utils/boxSize";
 import { useReturn } from "@/utils/freshLists";
 import { storeToRefs } from "pinia";
 
@@ -20,7 +20,7 @@ const operationChartStatus = ref(null);
 const chart = ref(null);
 
 onMounted(initChart);
-useBoxSize(operationChartStatus, resizeChart);
+useChartSize(operationChartStatus, chart);
 
 watch(() => operationStore.operations, setChartOption);
 useReturn(() => operationStore.getOperations($api));
@@ -31,7 +31,6 @@ async function initChart() {
     maskColor: "rgba(25, 25, 25, 0.8)",
     textColor: "white",
   });
-  resizeChart();
 
   await operationStore.getOperations($api);
   setChartOption();
@@ -122,11 +121,6 @@ function getChartData() {
       itemStyle: { color: "#a05195" },
     },
   ];
-}
-
-function resizeChart() {
-  if (!chart.value) return;
-  chart.value.resize();
 }
 </script>
 
