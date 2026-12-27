@@ -1,5 +1,0 @@
-{
-  "src/components/core/AutoSuggest.vue": [
-    ".results max-height: 200px"
-  ]
-}
