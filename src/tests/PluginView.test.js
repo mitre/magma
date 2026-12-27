@@ -12,13 +12,23 @@ vi.mock("vue", async (importOriginal) => ({ ...(await importOriginal()), defineA
 // An older plugin has no component, only a page that the server sends
 const older = "older";
 const $api = { get: vi.fn() };
-beforeEach(() => $api.get.mockReset().mockResolvedValue({ data: "<h2>Older plugin</h2>" }));
+beforeEach(() => { $api.get.mockReset().mockResolvedValue({ data: "<h2>Older plugin</h2>" }); });
 
 test("the page of an older plugin comes from the server of the web interface", async () => {
   const wrapper = mount(PluginView, { props: { pluginName: older }, global: { provide: { $api } }, attachTo: document.body });
   await flushPromises();
   expect($api.get.mock.calls).toEqual([["/plugin/older/gui"]]);
   expect(wrapper.find("#legacyContainer h2").text()).toBe("Older plugin");
+  wrapper.unmount();
+});
+
+test("an address without a plugin says so, and does not speak of an older page", async () => {
+  $api.get.mockRejectedValue(new Error("404"));
+  vi.spyOn(console, "error").mockImplementationOnce(() => {});
+  const wrapper = mount(PluginView, { props: { pluginName: "nobody" }, global: { provide: { $api } }, attachTo: document.body });
+  await flushPromises();
+  expect(wrapper.text()).toContain("Error finding plugin UI.");
+  expect(wrapper.text()).not.toContain("legacy");
   wrapper.unmount();
 });
 

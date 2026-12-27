@@ -110,6 +110,7 @@ async function loadComp() {
       return;
     } catch (error) {
       pluginComponent.value = PluginErrorView;
+      isUsingLegacy.value = false;
       console.error(error);
       return;
     }
