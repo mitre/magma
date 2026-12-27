@@ -20,9 +20,12 @@ onMounted(() => {
     router-view
 
 //- All other pages
-.is-flex.is-flex-direction-row(v-else style="min-height: 100vh;")
+.is-flex.page-frame(v-else)
     Suspense
         Navigation
+        //- Keeps the room of the menu until the server has told what stands in it. Else the page is laid out twice.
+        template(#fallback)
+            .menu-room(:class="{ 'is-folded': coreStore.userSettings.collapseNavigation }")
 
     main
         PageTabs
@@ -32,20 +35,39 @@ onMounted(() => {
 </template>
 
 <style scoped>
+/* The menu and the page beside it. In a wide window they stand in the middle, in a small one the window scrolls. */
+.page-frame {
+    margin: 0 auto;
+    max-width: var(--size-page);
+    min-height: 100vh;
+    min-width: var(--size-least);
+}
+.menu-room {
+    background-color: #060606;
+    flex: none;
+    width: var(--size-menu);
+}
+.menu-room.is-folded {
+    width: var(--size-menu-small);
+}
+main {
+    flex: 1 1 0;
+    min-width: 0;
+}
 #router {
-    height: calc(100% - 55px);
-    margin-top: 55px;
+    height: calc(100% - var(--size-bar));
 }
 </style>
 
 <style>
 /* GLOBAL STYLES */
 @import "/src/assets/css/custom-bulma.css";
+@import "/src/assets/css/sizes.css";
 
 main {
-    width: calc(100% - 220px);
-    /* What the menu, the margins and the scroll bar leave of the window. The columns get no narrower than in one of 1280 pixels. */
-    --page: calc(max(1280px, 100vw) - 260px);
+    /* What the menu, the margins and the scroll bar leave of the page. The columns get no narrower than in a window of 1280
+       pixels, and no wider than in the largest. */
+    --page: calc(clamp(1280px, 100vw, var(--size-page)) - 260px);
 }
 
 /* What scrolls by itself, such as a wide table, holds the words for a screen reader in it. Else the whole page would scroll, too. */
@@ -56,7 +78,7 @@ main {
 
 /* A long line scrolls inside its window. The window itself stays on the screen, with its buttons. */
 .modal-card {
-    max-width: calc(100vw - 40px);
+    max-width: calc(100vw - 2 * var(--size-edge));
 }
 
 /* What users and agents write can be long, without a space. It breaks anywhere, so that the buttons beside it stay on the
@@ -68,7 +90,7 @@ h3,
 }
 /* In a table a word stays whole up to this width. A table with many columns has a smaller one for each. */
 td {
-    max-width: 21rem;
+    max-width: var(--size-col);
 }
 td,
 :where(td) li {
@@ -105,26 +127,20 @@ label,
 td .buttons {
     flex-wrap: nowrap;
 }
-/* A table with many columns. In a narrow window its letters are smaller, so that the usual names stay whole. */
-@media (max-width: 1439px) {
-    .table.is-dense {
-        font-size: 0.875rem;
-    }
-}
 /* The open list still shows the whole name */
 .select:not(.is-fullwidth, .is-multiple) {
-    max-width: 22rem;
+    max-width: var(--size-field);
 }
 
 *::-webkit-scrollbar {
   background-color: #0000;
-  width: 8px;
-  height: 8px;
+  width: 0.5rem;
+  height: 0.5rem;
 }
 *::-webkit-scrollbar-thumb {
   background: #3f3f3f;
   border-radius: 10px;
-  height: 50px;
+  height: 3rem;
 }
 *::-webkit-scrollbar-corner {
   background-color: #0000;
@@ -136,7 +152,7 @@ td .buttons {
 }
 
 .dropdown.searchable .dropdown-content {
-    max-height: 300px;
+    max-height: var(--size-list);
     overflow-y: scroll;
 }
 .dropdown.searchable .dropdown-trigger {
@@ -162,7 +178,7 @@ td .buttons {
 
 .vr {
     width: 1px;
-    height: 30px;
+    height: 2rem;
     margin: 0 20px 0 10px;
     background-color: grey;
 }

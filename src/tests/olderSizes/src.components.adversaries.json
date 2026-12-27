@@ -1,0 +1,17 @@
+{
+  "src/components/adversaries/DetailsTable.vue": [
+    ".step width: 35%",
+    ".tactic-item line-height: 8px",
+    ".tactic-item.active line-height: 30px",
+    ".technique width: 25%"
+  ],
+  "src/components/adversaries/FactBreakdownModal.vue": [
+    ".modal-card width: 900px"
+  ],
+  "src/components/adversaries/StepForm.vue": [
+    ".modal-card width: 900px"
+  ],
+  "src/components/adversaries/StepValues.vue": [
+    ".use font-size: 0.7rem"
+  ]
+}

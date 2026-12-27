@@ -53,11 +53,11 @@ async function handleLogin() {
 
 <style scoped>
 #login {
-    height: 100vh;
+    min-height: 100vh;
 }
 
 #login img {
-    width: 250px;
+    width: 16rem;
     margin: 16px;
 }
 

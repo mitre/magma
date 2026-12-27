@@ -1,0 +1,5 @@
+{
+  "src/components/schedules/CreateScheduleModal.vue": [
+    ".modal-card width: 800px"
+  ]
+}

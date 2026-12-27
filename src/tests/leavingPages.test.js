@@ -4,8 +4,8 @@ import { vi } from "vitest";
 
 import { explore, prepare, views } from "./explore";
 
-// A page that was left does nothing more: it asks the server for nothing every few seconds, and the keys and the size of the
-// window no longer reach it. Otherwise each visit makes the browser and the server busier. The test finds the pages itself, and
+// A page that was left does nothing more: it asks the server for nothing every few seconds, and the keys and the size of
+// its boxes no longer reach it. Otherwise each visit makes the browser and the server busier. The test finds the pages itself, and
 // what each of them starts. It leaves every page with all answers there, before the first one, and after each click.
 // The words of a pop-up stay after the page
 vi.mock("bulma-toast", () => ({ toast: () => {} }));
@@ -21,7 +21,7 @@ const started = new Set();
 const key = (name, listener, options) => [name, listener, Boolean(options?.capture ?? options)];
 const isSame = (one, other) => one.every((part, index) => part === other[index]);
 beforeEach(() => {
-  running = { timers: new Set(), listeners: [] };
+  running = { timers: new Set(), listeners: [], boxes: new Set() };
   const start = globalThis.setInterval;
   const end = globalThis.clearInterval;
   vi.spyOn(globalThis, "setInterval").mockImplementation((action, time) => {
@@ -34,6 +34,10 @@ beforeEach(() => {
   vi.spyOn(globalThis, "clearInterval").mockImplementation((id) => {
     running.timers.delete(id);
     end(id);
+  });
+  vi.spyOn(globalThis, "ResizeObserver").mockImplementation(function Observer() {
+    this.observe = () => { running.boxes.add(this); started.add("size of a box"); };
+    this.disconnect = () => running.boxes.delete(this);
   });
   for (const target of [window, document]) {
     const { addEventListener, removeEventListener } = target;
@@ -53,9 +57,12 @@ afterEach(() => {
   running.listeners.forEach(([target, name, listener, capture]) => target.removeEventListener(name, listener, capture));
   vi.mocked(globalThis.setInterval).mockRestore();
   vi.mocked(globalThis.clearInterval).mockRestore();
+  vi.mocked(globalThis.ResizeObserver).mockRestore();
   [window, document].forEach((target) => ["addEventListener", "removeEventListener"].forEach((name) => vi.mocked(target[name]).mockRestore()));
 });
-const findRunning = () => [...running.timers].map(() => "a timer").concat(running.listeners.map(([, name]) => `a listener for ${name}`));
+const findRunning = () => [...running.timers].map(() => "a timer").concat(
+  running.listeners.map(([, name]) => `a listener for ${name}`), [...running.boxes].map(() => "the size of a box"),
+);
 
 const visited = {};
 test.each(Object.keys(views))("%s ends what it has started", async (file) => {
@@ -91,5 +98,5 @@ test.each(Object.keys(views))("%s starts nothing when an answer comes after it w
 
 test("the timers and the listeners were found", () => {
   // As many as today. Lower it only with a reason.
-  expect([...started].sort()).toEqual(expect.arrayContaining(["keydown", "resize", "visibilitychange"]));
+  expect([...started].sort()).toEqual(expect.arrayContaining(["keydown", "size of a box", "visibilitychange"]));
 });

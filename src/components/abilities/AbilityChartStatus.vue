@@ -1,6 +1,7 @@
 <script setup>
-import { inject, ref, onMounted, onBeforeUnmount, watch } from "vue";
+import { inject, ref, onMounted, watch } from "vue";
 import * as echarts from "echarts";
+import { useChartSize } from "@/utils/boxSize";
 import { useReturn } from "@/utils/freshLists";
 import { storeToRefs } from "pinia";
 
@@ -13,14 +14,8 @@ const abilityStore = useAbilityStore();
 const abilityChartStatus = ref(null);
 const chart = ref(null);
 
-onMounted(() => {
-  initChart();
-  window.addEventListener("resize", resizeChart);
-});
-
-onBeforeUnmount(() => {
-  window.removeEventListener("resize", resizeChart);
-});
+onMounted(initChart);
+useChartSize(abilityChartStatus, chart);
 
 watch(() => abilityStore.abilities, setChartOption);
 useReturn(() => abilityStore.getAbilities($api));
@@ -31,7 +26,6 @@ async function initChart() {
     maskColor: "rgba(25, 25, 25, 0.8)",
     textColor: "white",
   });
-  resizeChart();
 
   await abilityStore.getAbilities($api);
   setChartOption();
@@ -116,11 +110,6 @@ function getChartData() {
     },
   ];
 }
-
-function resizeChart() {
-  if (!chart.value) return;
-  chart.value.resize();
-}
 </script>
 
 <template lang="pug">
@@ -131,5 +120,6 @@ function resizeChart() {
 #abilityChartStatus {
   width: 100%;
   height: 100%;
+  min-height: 0;
 }
 </style>

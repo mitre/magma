@@ -187,7 +187,7 @@ PluginModal(v-if="isRed")
   text-align: center;
 }
 #logo > img {
-  max-height: 150px;
+  max-height: var(--size-menu);
   cursor: pointer;
   padding: 1.5em 3em;
 }
@@ -196,17 +196,19 @@ PluginModal(v-if="isRed")
   height: auto;
   max-height: 100%;
   max-width: 100%;
-  padding: 50px 10px 0 10px;
-  margin-bottom: 15px;
+  /* Below the button that unfolds the menu */
+  margin: 50px 0 15px;
+  padding: 0 10px;
 }
 
 #navigation {
   position: relative;
   background-color: #060606;
-  width: 220px;
+  flex: none;
+  width: var(--size-menu);
 }
 #navigation.collapsed {
-  width: 105px;
+  width: var(--size-menu-small);
 }
 
 #navigation {

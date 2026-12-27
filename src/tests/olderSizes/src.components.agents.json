@@ -1,0 +1,19 @@
+{
+  "src/components/agents/ConfigModal.vue": [
+    ".search-results max-height: 400%",
+    "col attribute width: 35%",
+    "col attribute width: 65%",
+    "img style width: 10%",
+    "img style width: 10%"
+  ],
+  "src/components/agents/DeployModal.vue": [
+    ".modal-card width: 800px",
+    ".platform width: 80px"
+  ],
+  "src/components/agents/DetailsModal.vue": [
+    "col attribute width: 30%",
+    "col attribute width: 30%",
+    "col attribute width: 70%",
+    "col attribute width: 70%"
+  ]
+}

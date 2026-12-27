@@ -1,0 +1,127 @@
+/* The sizes that follow the window, each with a smallest and a largest value. A page takes them by name and writes no number
+   of its own: width: var(--size-window). Bulma comes before this sheet. */
+:root {
+  /* The smallest and the largest window in pixels. Between them every size grows evenly, outside of them none changes. */
+  --window-least-width: 1024;
+  --window-least-height: 768;
+  --window-most-width: 1920;
+  --window-most-height: 1080;
+  /* What a page gets on a screen of the smallest size. An estimate for Ubuntu: the dock takes 72 pixels and the bar 32, the
+     browser 120 for its tabs, the address and the bookmarks. Nothing may be out of reach there either. */
+  --window-left-width: 944;
+  --window-left-height: 616;
+
+  /* From 0px in the smallest window to 1px in the largest, and the other way round. So 192 * --small + 256 * --large is 192px
+     in the smallest and 256px in the largest window. --low and --high do the same for the height. */
+  --large: clamp(0px, (100vw - 1px * var(--window-least-width)) / (var(--window-most-width) - var(--window-least-width)), 1px);
+  --small: calc(1px - var(--large));
+  --high: clamp(0px, (100vh - 1px * var(--window-least-height)) / (var(--window-most-height) - var(--window-least-height)), 1px);
+  --low: calc(1px - var(--high));
+
+  /* Letters. Everything in rem follows --size-letter, also in Bulma. At 1500 pixels they are as large as before: 16px. */
+  --size-letter: calc(15 * var(--small) + 17 * var(--large));
+  /* Notes, tags and small buttons. Below 12px nobody likes to read. */
+  --size-letter-small: calc(12 * var(--small) + 14 * var(--large));
+  /* Tables with many columns. The smallest keeps ten columns beside each other. */
+  --size-letter-table: calc(13 * var(--small) + 16 * var(--large));
+  /* The name of a page, on one line with its buttons */
+  --size-letter-title: calc(24 * var(--small) + 32 * var(--large));
+
+  /* The page with its menu. The smallest is what the scroll bar leaves of --window-left-width. */
+  --size-least: calc(1px * var(--window-left-width) - 16px);
+  --size-page: calc(1px * var(--window-most-width));
+  /* The menu: its longest word with the margins, and not much more than an eighth of the window */
+  --size-menu: calc(192 * var(--small) + 256 * var(--large));
+  /* The folded menu: a button with an icon, and the logo */
+  --size-menu-small: calc(64 * var(--small) + 104 * var(--large));
+  /* The bar with the open pages: the height of one tab and a scroll bar */
+  --size-bar: calc(48 * var(--small) + 56 * var(--large));
+  /* Text and single choices: 80 to 100 letters on a line. More is hard to follow. */
+  --size-read: calc(640 * var(--small) + 800 * var(--large));
+
+  /* What a window leaves free at each side of the screen */
+  --size-edge: calc(16 * var(--small) + 24 * var(--large));
+  /* Windows: a question, a form, two columns or a wide table. The largest of them just fits on the smallest screen. At 1500
+     pixels they are as wide as before: 640, 800 and 1000px. */
+  --size-window-small: calc(544 * var(--small) + 720 * var(--large));
+  --size-window: calc(704 * var(--small) + 880 * var(--large));
+  --size-window-large: calc(864 * var(--small) + 1120 * var(--large));
+
+  /* A table gets no narrower, its frame scrolls instead. The smallest of both fit beside the open menu on the smallest screen. */
+  --size-table: calc(640 * var(--small) + 800 * var(--large));
+  --size-table-dense: calc(704 * var(--small) + 1120 * var(--large));
+  /* The space at each side of the text in a cell. The largest is the one that Bulma was given here. */
+  --size-cell: calc(6 * var(--small) + 40 * var(--large));
+  /* How wide one word may make a column before it breaks: an ordinary word stays whole. The second is for ten columns. */
+  --size-col: calc(160 * var(--small) + 336 * var(--large));
+  --size-col-dense: calc(80 * var(--small) + 136 * var(--large));
+
+  /* A field or a list of choices in a row with buttons, and a field for a number of four digits */
+  --size-field: calc(224 * var(--small) + 352 * var(--large));
+  --size-field-small: calc(64 * var(--small) + 112 * var(--large));
+
+  /* Heights. What opens or scrolls: ten lines, and never more than half of the window */
+  --size-list: calc(240 * var(--low) + 360 * var(--high));
+  /* A graph or a terminal: a row of hosts with their names, and what lies below it stays in sight */
+  --size-graph: calc(400 * var(--low) + 640 * var(--high));
+  /* The boxes of the first page: a ring with its words */
+  --size-chart: calc(240 * var(--low) + 352 * var(--high));
+  /* A page of somebody else inside ours: its own bars and some rows, and no second scroll bar in a large window */
+  --size-frame: calc(480 * var(--low) + 920 * var(--high));
+  /* The panel beside a graph: a name and a value on one line. More than half of the page stays for the graph. */
+  --size-beside: calc(288 * var(--small) + 500 * var(--large));
+}
+
+/* A window that is smaller than the smallest scrolls, so that everything can be reached */
+html {
+  font-size: var(--size-letter);
+  overflow-x: auto;
+}
+
+/* The name of a page */
+.content h2 {
+  font-size: var(--size-letter-title);
+}
+
+/* Bulma's small letters are below 12px */
+.is-size-7 {
+  font-size: var(--size-letter-small) !important;
+}
+.help,
+.menu-label,
+.tag:not(body, .is-medium, .is-large),
+.button.is-small,
+.input.is-small,
+.textarea.is-small,
+.select.is-small,
+.label.is-small {
+  font-size: var(--size-letter-small);
+}
+
+/* A window of the page. It has one of three widths. Between its head and its buttons it scrolls. */
+.modal-card {
+  max-height: calc(100vh - 2 * var(--size-edge));
+  width: var(--size-window-small);
+}
+.modal-card.is-medium {
+  width: var(--size-window);
+}
+.modal-card.is-large {
+  width: var(--size-window-large);
+}
+
+/* A table that needs more room than there is scrolls in this frame, and the page stays where it is */
+.table-container > .table {
+  min-width: var(--size-table);
+}
+.table-container > .table.is-dense {
+  min-width: var(--size-table-dense);
+}
+.table.is-dense {
+  font-size: var(--size-letter-table);
+}
+.table td,
+.table th {
+  padding-left: var(--size-cell);
+  padding-right: var(--size-cell);
+}

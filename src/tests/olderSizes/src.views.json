@@ -1,0 +1,36 @@
+{
+  "src/views/AbilitiesView.vue": [
+    "@media (max-width: 1200px) .box.ability width: 98%",
+    "@media (min-width: 1200px) .box.ability width: 48%"
+  ],
+  "src/views/AdversariesView.vue": [
+    "#select-adversary max-width: 800px"
+  ],
+  "src/views/ExfilledFilesView.vue": [
+    "#select-operation max-width: 800px",
+    "ul.tree li font-size: 16px",
+    "ul.tree li:before width: 10px"
+  ],
+  "src/views/HomeView.vue": [
+    ".box height: 300px"
+  ],
+  "src/views/ObfuscatorsView.vue": [
+    "#obfuscators max-width: 800px"
+  ],
+  "src/views/OperationsView.vue": [
+    "#link-table .ability-name width: 30%",
+    ".dropdown-menu.command-popup > .dropdown-content max-height: 300px",
+    ".dropdown-menu.command-popup > .dropdown-content max-width: 85vw",
+    ".dropdown-menu.command-popup max-height: 300px",
+    ".dropdown-menu.command-popup max-width: min(75vw, 100vw - 32rem)"
+  ],
+  "src/views/PayloadsView.vue": [
+    "td.has-text-centered width: 40px"
+  ],
+  "src/views/PlannersView.vue": [
+    "#planners max-width: 800px"
+  ],
+  "src/views/SchedulesView.vue": [
+    "td.has-text-centered width: 40px"
+  ]
+}

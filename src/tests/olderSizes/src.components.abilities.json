@@ -1,0 +1,9 @@
+{
+  "src/components/abilities/AbilitySelection.vue": [
+    ".modal-card width: 800px"
+  ],
+  "src/components/abilities/CreateEditAbility.vue": [
+    ".modal-card width: 1000px",
+    "@media screen and (max-width: 1050px) .modal-card width: 600px"
+  ]
+}
