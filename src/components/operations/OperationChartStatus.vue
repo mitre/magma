@@ -1,6 +1,7 @@
 <script setup>
-import { inject, ref, onMounted, onBeforeUnmount, watch } from "vue";
+import { inject, ref, onMounted, watch } from "vue";
 import * as echarts from "echarts";
+import { useBoxSize } from "@/utils/boxSize";
 import { useReturn } from "@/utils/freshLists";
 import { storeToRefs } from "pinia";
 
@@ -18,14 +19,8 @@ const operationStore = useOperationStore();
 const operationChartStatus = ref(null);
 const chart = ref(null);
 
-onMounted(() => {
-  initChart();
-  window.addEventListener("resize", resizeChart);
-});
-
-onBeforeUnmount(() => {
-  window.removeEventListener("resize", resizeChart);
-});
+onMounted(initChart);
+useBoxSize(operationChartStatus, resizeChart);
 
 watch(() => operationStore.operations, setChartOption);
 useReturn(() => operationStore.getOperations($api));
@@ -143,5 +138,6 @@ function resizeChart() {
 #operationChartStatus {
   width: 100%;
   height: 100%;
+  min-height: 0;
 }
 </style>

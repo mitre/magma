@@ -1,6 +1,7 @@
 <script setup>
-import { inject, ref, onMounted, onBeforeUnmount, watch } from "vue";
+import { inject, ref, onMounted, watch } from "vue";
 import * as echarts from "echarts";
+import { useBoxSize } from "@/utils/boxSize";
 import { useReturn } from "@/utils/freshLists";
 import { storeToRefs } from "pinia";
 
@@ -13,14 +14,8 @@ const adversaryChartStatus = ref(null);
 const chart = ref(null);
 const possibleColors = ["#4a9", "#F7DB89", "hsl(207deg, 61%, 53%)", "#c31"];
 
-onMounted(() => {
-  initChart();
-  window.addEventListener("resize", resizeChart);
-});
-
-onBeforeUnmount(() => {
-  window.removeEventListener("resize", resizeChart);
-});
+onMounted(initChart);
+useBoxSize(adversaryChartStatus, resizeChart);
 
 watch(() => adversaryStore.adversaries, setChartOption);
 useReturn(() => adversaryStore.getAdversaries($api));
@@ -120,5 +115,6 @@ function resizeChart() {
 #adversaryChartStatus {
   width: 100%;
   height: 100%;
+  min-height: 0;
 }
 </style>
