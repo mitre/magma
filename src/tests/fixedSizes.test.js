@@ -1,6 +1,6 @@
 import { readFileSync, rmSync, writeFileSync } from "node:fs";
 
-import { readNames } from "./cssLengths";
+import { readNames, toPixels } from "./cssLengths";
 import { findSizes, followLetters } from "./findSizes";
 
 // Every size on a page follows the window and has a smallest and a largest value. The named sizes in assets/css/sizes.css do
@@ -27,19 +27,28 @@ const lists = import.meta.glob("./olderSizes/*.json", { import: "default", eager
 const older = Object.assign({}, ...Object.values(lists));
 
 // What is no size on the screen, with the reason
+const UNIT = "is a unit of a graph, which its zoom keeps between a half and one and a half pixels";
 const ELSEWHERE = {
   "debrief/static/js/graph.js": "draws the graphs of the PDF report",
   "debrief/gui/views/debrief.vue: #debrief-graph ": "holds the graphs of the PDF report and is hidden",
   "debrief/gui/views/debrief.vue: div.d3-tooltip ": "stands in the hidden graph",
-  "src/utils/graphConfig.js": "are units of a graph, which its zoom keeps between a half and one and a half pixels",
+  "src/utils/graphConfig.js: config.node.focusring script width": UNIT,
+  "src/utils/graphConfig.js: config.node.label script fontSize": UNIT,
+  "src/utils/graphConfig.js: config.node.normal script radius": UNIT,
+  "src/utils/graphConfig.js: config.path.hover script width": UNIT,
+  "src/utils/graphConfig.js: config.path.normal script width": UNIT,
   "stockpile/templates/weather.html": "is a page that a payload reads",
 };
 
 // The sheets that every page has. When the letters there follow the window, everything in rem and em does too.
 const taken = [...sources["src/App.vue"].matchAll(/@import "\/(src\/[^"]+)"/g)].map(([, path]) => sources[path]);
-const hasLetters = followLetters(taken.join("\n"));
+const names = readNames(sources["src/assets/css/sizes.css"]);
+const smallest = { names, width: Number(names["--window-least-width"]), height: Number(names["--window-least-height"]) };
+// How many rem the smallest letters have that people can read
+const readable = toPixels(names["--size-letter-small"], smallest) / toPixels(names["--size-letter"], smallest);
+const leastLetter = followLetters(taken.join("\n")) ? readable : 0;
 
-const found = Object.entries(sources).flatMap(([file, source]) => findSizes(file, source, hasLetters).map((size) => (
+const found = Object.entries(sources).flatMap(([file, source]) => findSizes(file, source, leastLetter).map((size) => (
   { ...size, file, name: `${size.element} ${size.property}: ${size.value}` }
 )));
 const isElsewhere = ({ file, name }) => Object.keys(ELSEWHERE).some((place) => `${file}: ${name}`.startsWith(place));
@@ -77,7 +86,7 @@ test.skipIf(!guis.length)("the pages of every plugin with a gui folder were foun
 // A browser leaves out a size with a name that it does not know, and says nothing
 test("each named size has its value in sizes.css and nowhere else", () => {
   const named = Object.entries(sources).filter(([file]) => file !== "src/assets/css/sizes.css");
-  const known = Object.keys(readNames(sources["src/assets/css/sizes.css"]));
+  const known = Object.keys(names);
   const find = (pattern) => named.flatMap(([file, source]) => [...source.matchAll(pattern)].map(([, name]) => `${file} ${name}`));
   expect(find(/(--size-[\w-]+)(?!\s*:|[\w-])/g).filter((place) => !known.includes(place.split(" ")[1]))).toEqual([]);
   expect(find(/(--size-[\w-]+)["']?\s*:/g)).toEqual([]);
@@ -112,7 +121,7 @@ const options = { grid: { width: 640 }, pageSize: 50, strokeWidth: 8 }; // wrong
 chart.attr("height", 300); // wrong
 function draw(radius = 30) {} // wrong
 const node = { size: isOpen ? 30 : 60 }; // wrong, wrong
-const isOpen = true, size = 2, columns = 4;
+const isOpen = true, size = 2, columns = 4, tabSize = 640, bufferSize = 4096;
 </script>
 <template lang="pug">
 .box(style="width: 420px; color: red" title="wrong")
@@ -152,7 +161,14 @@ select(size="6" title="wrong")
 .t { min-width: 0; max-width: 400px; } /* wrong */
 .u { width: calc(40% - var(--size-edge)); } /* wrong */
 .v { width: calc(100% - var(--size-menu)); height: calc(var(--size-bar) + 20px); max-width: min(100%, var(--size-read)); }
-.w { background: url("data:image/svg+xml,width=300px"); padding: 40px; top: 70px; }
+.w { grid-template-columns: var(--size-menu) 800px; } /* wrong */
+.x { grid-template-columns: repeat(auto-fit, minmax(800px, 1fr)); } /* wrong */
+.y { min-width: 100px; width: 800px; max-width: 900px; } /* wrong */
+.z { width: calc(var(--size-edge) + 800px); } /* wrong */
+.aa { grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--size-field)), 1fr)); width: calc(var(--size-edge) + 2em); }
+.ab { grid-template-columns: var(--size-menu) minmax(0, 1fr); min-width: 100px; width: 50%; max-width: 900px; }
+.ac { --line: hsl(0deg, 0%, 71%); --back: linear-gradient(90deg, red 0%, blue 40%); }
+.ad { background: url("data:image/svg+xml,width=300px"); padding: 40px; top: 70px; }
 </style>
 `,
   "script.js": `
@@ -183,16 +199,20 @@ h2 { font-size: inherit; }
 };
 const countWrong = (source) => source.split("\n").flatMap((line, index) => Array((line.match(/wrong/g) ?? []).length).fill(index + 1));
 test.each(Object.entries(PAGES))("planted sizes are found in a %s, and nothing else", (file, source) => {
-  expect(findSizes(file, source, false).map(({ line }) => line).sort((one, other) => one - other)).toEqual(countWrong(source));
+  expect(findSizes(file, source, 0).map(({ line }) => line).sort((one, other) => one - other)).toEqual(countWrong(source));
 });
 
 test("sizes in rem and em are in order as soon as the letters of the page follow the window", () => {
   const styles = ".a { width: 20rem; font-size: 0.7em; } .b { max-width: 14rem; } .c { height: calc(100% - 3rem); } .d { width: 40%; } .e { width: calc(2rem + 40px); }";
   const list = "<template><select size='6'></select></template>";
-  expect([false, true].map((letters) => findSizes("page.vue", list, letters).length)).toEqual([1, 0]);
-  const find = (letters) => findSizes("sheet.css", styles, letters).map(({ element }) => element);
-  expect(find(false)).toEqual([".a", ".b", ".c", ".d", ".e"]);
-  expect(find(true)).toEqual([".d", ".e"]);
+  expect([0, 0.8].map((least) => findSizes("page.vue", list, least).length)).toEqual([1, 0]);
+  const find = (least) => findSizes("sheet.css", styles, least).map(({ element }) => element);
+  expect(find(0)).toEqual([".a", ".b", ".c", ".d", ".e"]);
+  expect(find(0.8)).toEqual([".d", ".e"]);
+  // Then letters in rem are too small to read when they have less rem than the smallest letters of the set
+  const letters = ".a { font-size: 0.7rem; } .b { font: 0.75rem monospace; } .c { font-size: 0.8rem; } .d { font-size: 0.7em; } .e { width: 0.5rem; }";
+  expect(findSizes("sheet.css", letters, 0.8).map(({ element, fault }) => `${element} ${fault}`)).toEqual([".a too small", ".b too small"]);
+  expect(readable).toBeCloseTo(0.8);
   expect(followLetters("/* html { font-size: var(--size-letter); } */ html { font-size: 16px; }")).toBe(false);
   expect(followLetters("p { color: red } html { color: red; font-size: var(--size-letter); }")).toBe(true);
 });

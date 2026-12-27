@@ -1,5 +1,5 @@
 <script setup>
-import { watch } from "vue";
+import { ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { storeToRefs } from "pinia";
 import { useCoreDisplayStore } from "../../stores/coreDisplayStore.js";
@@ -28,6 +28,12 @@ watch(activeTab, (tab, prevTab) => {
     if (!tab) router.push("/");
 });
 
+// With many open tabs the bar scrolls. The tab of the page that opens comes into sight.
+const bar = ref(null);
+watch(activeTab, () => {
+    bar.value.querySelector(".is-primary")?.parentElement.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+}, { flush: "post" });
+
 function closeTab(index, isActive) {
     coreDisplayStore.removeTab(index)
     if (openTabs.value.length && isActive) {
@@ -38,7 +44,7 @@ function closeTab(index, isActive) {
 </script>
 
 <template lang="pug">
-#tabs.is-flex.is-flex-direction-row
+#tabs.is-flex.is-flex-direction-row(ref="bar")
     .tags.has-addons.mr-2.mb-0(v-for="(tab, index) in openTabs" @click="router.push(tab.path)")
         p.tag.is-large(v-pressable :class="{ 'is-primary': tab.name === activeTab }") {{ tab.name }}
         p.tag.is-large.is-delete(v-pressable :aria-label="`Close ${tab.name}`" @click.stop="closeTab(index, tab.name === activeTab)" :class="{ 'is-primary': tab.name === activeTab }")
@@ -46,12 +52,18 @@ function closeTab(index, isActive) {
 
 <style scoped>
 #tabs {
-    position: fixed;
-    width: 100%;
-    height: 55px;
-    padding: 10px;
+    align-items: center;
+    height: var(--size-bar);
+    overflow-x: auto;
+    padding: 0 10px;
+    position: sticky;
+    top: 0;
     background-color: #111;
     z-index: 10;
+}
+
+.tags {
+    flex: none;
 }
 
 .tag {

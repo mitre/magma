@@ -6,10 +6,6 @@
   "src/views/AdversariesView.vue": [
     "#select-adversary max-width: 800px"
   ],
-  "src/views/AgentsView.vue": [
-    ".host max-width: calc(var(--page) - 51rem)",
-    ".name max-width: 8.5rem"
-  ],
   "src/views/ExfilledFilesView.vue": [
     "#select-operation max-width: 800px",
     "ul.tree li font-size: 16px",
@@ -18,22 +14,11 @@
   "src/views/HomeView.vue": [
     ".box height: 300px"
   ],
-  "src/views/LoginView.vue": [
-    "#login img width: 250px"
-  ],
   "src/views/ObfuscatorsView.vue": [
     "#obfuscators max-width: 800px"
   ],
-  "src/views/ObjectivesView.vue": [
-    ".used font-size: 0.875rem"
-  ],
   "src/views/OperationsView.vue": [
-    "#link-table .ability-name max-width: 10.6em",
     "#link-table .ability-name width: 30%",
-    "#link-table .host max-width: calc(var(--page) - 60.3em)",
-    "#link-table .icon width: 1rem",
-    "#link-table .paw max-width: 6.8em",
-    "#link-table .tactic max-width: 7.9em",
     ".dropdown-menu.command-popup > .dropdown-content max-height: 300px",
     ".dropdown-menu.command-popup > .dropdown-content max-width: 85vw",
     ".dropdown-menu.command-popup max-height: 300px",
