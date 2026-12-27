@@ -16,8 +16,6 @@ export const useExfilledStore = defineStore("exfilledStore", {
   state: () => ({
     exfilDir: "",
     files: {},
-    // Whether the server has said which files there are
-    isLoaded: false,
   }),
   getters: {
     // Every file with its path on the server and with the names on the way to it, which are its address in the API
@@ -29,15 +27,17 @@ export const useExfilledStore = defineStore("exfilledStore", {
     setExfilDir(dir) {
       this.exfilDir = dir;
     },
+    // Returns true if these are the files that the server has said now
     async loadFiles($api, operationID) {
       const isLast = takeTurn();
       try {
         const response = await $api.get("/api/v2/exfil_files", { params: { operation_id: operationID } });
-        if (!isLast()) return;
+        if (!isLast()) return false;
         this.files = Object.fromEntries(Object.entries(sortIntoFolders(response.data)).map(([agent, entries]) => [agent, sortIntoFolders(entries)]));
-        this.isLoaded = true;
+        return true;
       } catch (error) {
         console.error("Error fetching exfilled files", error);
+        return false;
       }
     },
   },

@@ -13,7 +13,9 @@ const exfilStore = useExfilledStore();
 const operationStore = useOperationStore();
 const { mainConfig } = storeToRefs(coreStore);
 const { operations } = storeToRefs(operationStore);
-const { files, exfilDir, allFiles, isLoaded } = storeToRefs(exfilStore);
+const { files, exfilDir, allFiles } = storeToRefs(exfilStore);
+// Whether the server has said on this visit which files there are
+const isLoaded = ref(false);
 const selectedOperationId = ref("");
 // The paths of the files with a tick, also of one that is gone from the list
 const selectedFiles = ref([]);
@@ -29,7 +31,7 @@ useFreshLists(async () => {
   await coreStore.getMainConfig($api);
   exfilStore.setExfilDir(mainConfig.value.exfil_dir);
   await operationStore.getOperations($api);
-  await exfilStore.loadFiles($api, selectedOperationId.value);
+  if (await exfilStore.loadFiles($api, selectedOperationId.value)) isLoaded.value = true;
   // Add folders to folder state (open close)
   Object.keys(files.value).forEach((agentName) => {
     folderState[agentName] ??= false;

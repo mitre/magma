@@ -1,10 +1,11 @@
+import { getActivePinia } from "pinia";
 import { vi } from "vitest";
 
 import { explore, prepare, views } from "./explore";
 
-// A page says that there is nothing only after the server has said so, not while it waits and not when it got no answer. The
-// test finds the pages and their requests itself, and also the words: they are there when one answer is empty, and not when
-// it is full.
+// A page says that there is nothing only after the server has said so, not while it waits and not when it got no answer. What
+// the server has said on an earlier visit is no answer for this one. The test finds the pages and their requests itself, and
+// also the words: they are there when one answer is empty, and not when it is full.
 vi.mock("bulma-toast", () => ({ toast: () => {} }));
 beforeAll(prepare);
 // Some pages do not wait for their requests, so nobody catches the error
@@ -43,10 +44,12 @@ function readTexts() {
   return texts;
 }
 
-// Everything that the page says while somebody uses it, and what it asks for. `request` is the one that goes `how`.
-async function readPage(view, request, how) {
+// Everything that the page says while somebody uses it, what it asks for, and what the stores hold in the end. `request` is the
+// one that goes `how`. `before` is what the stores hold from an earlier visit.
+async function readPage(view, request, how, before) {
   const texts = new Set();
   const requests = new Set();
+  let state;
   const isIt = (url) => nameRequest(url) === request;
   const refuse = (method, url) => {
     if (method !== "GET") return new Error("refused");
@@ -55,8 +58,12 @@ async function readPage(view, request, how) {
     return { waits: new Promise(() => {}), fails: new Error(NO_ANSWER) }[how];
   };
   const answer = (path, data, url) => (how === "is empty" && isIt(url) ? empty(data) : fill(data));
-  await explore(view, () => readTexts().forEach((text) => texts.add(text)), undefined, { refuse, answer });
-  return { texts, requests };
+  const look = () => {
+    readTexts().forEach((text) => texts.add(text));
+    state = JSON.stringify(getActivePinia().state.value);
+  };
+  await explore(view, look, undefined, { refuse, answer, state: before && JSON.parse(before) });
+  return { texts, requests, state };
 }
 
 // The pages below are older than this test. An entry has to go when its page is repaired.
@@ -77,12 +84,13 @@ test.each(Object.keys(views))("%s does not say too early that there is nothing",
   const full = await readPage(views[file]);
   const wrong = [];
   for (const request of full.requests) {
-    const none = [...(await readPage(views[file], request, "is empty")).texts].filter((text) => !full.texts.has(text));
+    const earlier = await readPage(views[file], request, "is empty");
+    const none = [...earlier.texts].filter((text) => !full.texts.has(text));
     if (!none.length) continue;
     count += 1;
     for (const how of ["fails", "waits"]) {
-      const { texts } = await readPage(views[file], request, how);
-      if (none.some((text) => texts.has(text))) wrong.push(`${request} ${how}`);
+      const visits = [await readPage(views[file], request, how), await readPage(views[file], request, how, earlier.state)];
+      if (visits.some(({ texts }) => none.some((text) => texts.has(text)))) wrong.push(`${request} ${how}`);
     }
   }
   expect(wrong.sort()).toEqual(older[nameOf(file)] ?? []);
