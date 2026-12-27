@@ -26,6 +26,8 @@ const exceptions = {
   login: "authStore.js reads the value",
   useDialog: "dialog.js reads the value when the window opens",
   useCloseQuestion: "question.js reads the value when somebody writes in the window",
+  useBoxSize: "boxSize.js reads the value when the page is there",
+  useChartSize: "boxSize.js reads the values when the box gets another size",
 };
 
 function namesOfRefs({ id, init }) {
