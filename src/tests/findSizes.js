@@ -87,15 +87,17 @@ function findInStyles(source, filename, hasLetters) {
 }
 
 const ATTRIBUTES = /^(width|height|font-size|cols|size)$/;
+// Of a list or a field, these are rows or letters
+const IN_LETTERS = /^(cols|size)$/;
 const NUMBER = /^[\d.]+(px|rem|em|vh|vw|%)?$/;
-const toUnit = (value) => (/^[\d.]+$/.test(value) ? `${value}px` : value);
+const toUnit = (value, unit = "px") => (/^[\d.]+$/.test(value) ? value + unit : value);
 const readPairs = (style) => style.split(";").map((pair) => pair.split(/:(.*)/s).map((text) => text?.trim()));
 function findInAttributes({ element, attributes }, hasLetters) {
   return attributes.filter(({ name }) => name === "style" || ATTRIBUTES.test(name)).flatMap(({ name, value, isCode }) => {
     const code = isCode && babelParse(`(${value})`).program.body[0].expression;
     const values = isCode ? readValues(code) : [value];
     if (name !== "style") {
-      return values.filter((text) => NUMBER.test(text)).map((text) => ({ element, property: `attribute ${name}`, value: text, fault: judge("width", toUnit(text), hasLetters) }));
+      return values.filter((text) => NUMBER.test(text)).map((text) => ({ element, property: `attribute ${name}`, value: text, fault: judge("width", toUnit(text, IN_LETTERS.test(name) ? "em" : "px"), hasLetters) }));
     }
     const pairs = values.flatMap(readPairs);
     if (isCode) {

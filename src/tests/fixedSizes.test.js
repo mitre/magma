@@ -26,11 +26,12 @@ const sources = Object.fromEntries([...Object.entries(own), ...Object.entries(of
 const lists = import.meta.glob("./olderSizes/*.json", { import: "default", eager: true });
 const older = Object.assign({}, ...Object.values(lists));
 
-// What nobody sees on the screen, with the reason
+// What is no size on the screen, with the reason
 const ELSEWHERE = {
   "debrief/static/js/graph.js": "draws the graphs of the PDF report",
   "debrief/gui/views/debrief.vue: #debrief-graph ": "holds the graphs of the PDF report and is hidden",
   "debrief/gui/views/debrief.vue: div.d3-tooltip ": "stands in the hidden graph",
+  "src/utils/graphConfig.js": "are units of a graph, which its zoom keeps between a half and one and a half pixels",
   "stockpile/templates/weather.html": "is a page that a payload reads",
 };
 
@@ -124,6 +125,7 @@ table
 svg(width="120" height="100%" title="wrong")
 svg(:width="isOpen ? 640 : 0" title="wrong")
 img(src="a.png" width="2" alt="200px")
+select(size="6" title="wrong")
 </template>
 <style scoped>
 .a { width: 800px; } /* wrong */
@@ -184,6 +186,8 @@ test.each(Object.entries(PAGES))("planted sizes are found in a %s, and nothing e
 
 test("sizes in rem and em are in order as soon as the letters of the page follow the window", () => {
   const styles = ".a { width: 20rem; font-size: 0.7em; } .b { max-width: 14rem; } .c { height: calc(100% - 3rem); } .d { width: 40%; } .e { width: calc(2rem + 40px); }";
+  const list = "<template><select size='6'></select></template>";
+  expect([false, true].map((letters) => findSizes("page.vue", list, letters).length)).toEqual([1, 0]);
   const find = (letters) => findSizes("sheet.css", styles, letters).map(({ element }) => element);
   expect(find(false)).toEqual([".a", ".b", ".c", ".d", ".e"]);
   expect(find(true)).toEqual([".d", ".e"]);
