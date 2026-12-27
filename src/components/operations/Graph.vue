@@ -1,12 +1,12 @@
 <script setup>
-import { ref, reactive, watch, computed, inject, nextTick } from "vue";
+import { ref, reactive, watch, computed, inject } from "vue";
 import { storeToRefs } from "pinia";
 import { getLinkStatus } from "@/utils/operationUtil.js";
 import { toast } from "bulma-toast";
 import { getAgentTooltipText } from "@/utils/agentUtil.js";
 import { getSystemName } from "@/utils/abilityUtil";
 import { usePacedLoad } from "@/utils/liveUpdates";
-import { findLabelMargin, findRing, findSize, findSpan, placeHosts, placeNote, ringsOf, shortenName } from "@/utils/hostPlaces";
+import { findBounds, findBox, findLabelMargin, findRing, findZoom, placeHosts, placeNote, ringsOf, shortenName } from "@/utils/hostPlaces";
 
 import * as vNG from "v-network-graph";
 import configData from "@/utils/graphConfig";
@@ -30,8 +30,12 @@ const graphBox = ref();
 const tooltip = ref();
 const hasError = ref(false);
 const selectedNodeId = ref();
+// What the library draws with. It knows at once how large and where everything is drawn, and the page only in the next frame.
+let drawing;
 const graphConfig = reactive(vNG.defineConfigs({
   ...configData,
+  // The library would move the hosts by itself when it begins, also after the page has done it
+  view: { ...configData.view, autoPanAndZoomOnLoad: false, onSvgPanZoomInitialized: (instance) => { drawing = instance; } },
   node: { ...configData.node, label: { ...configData.node.label, text: "label", margin: findLabelMargin } },
 }));
 let isSidebarOpen = ref(false);
@@ -58,26 +62,51 @@ const targetNodePos = computed(() => {
 
 // The operation whose hosts have a place
 let placedID;
-// Brings every host into sight, smaller when there are too many
-async function showAll() {
-  await nextTick();
+const { minZoomLevel, maxZoomLevel } = configData.view;
+// Stays free at each side of the graph, in pixels
+const EDGE = 8;
+function findFree() {
   const { clientWidth, clientHeight } = graphBox.value ?? {};
-  if (!graph.value || !clientWidth || !clientHeight) return;
-  const { width, height } = findSize(nodes, layouts.value.nodes);
-  if (width > clientWidth || height > clientHeight) return graph.value.fitToContents();
-  // There is room again: letters of the usual size
-  graph.value.setViewBox({ left: 0, top: 0, right: clientWidth, bottom: clientHeight });
-  await graph.value.panToCenter();
+  const free = { width: clientWidth - 2 * EDGE, height: clientHeight - 2 * EDGE };
+  return free.width > 0 && free.height > 0 ? free : undefined;
 }
 
-// The library draws nothing smaller than its smallest zoom, and leaves this part of the graph free at each side of the hosts. So
-// hosts that have their places from a much wider graph get new ones.
-const SIDE = 0.08;
+// How large the page itself has drawn the hosts. Any other size was made by hand, and stays when the graph gets another size.
+let shownZoom;
+const isZoomedByHand = () => Math.abs(drawing?.getRealZoom() - shownZoom) > 0.01;
+// Brings every host into sight, smaller when there are too many. If they do not all fit, at least the chosen one is whole.
+function showAll() {
+  const free = findFree();
+  if (!drawing || !free || !Object.keys(nodes).length) return;
+  const { left, right, top, bottom } = findBounds(nodes, layouts.value.nodes);
+  shownZoom = Math.max(findZoom(nodes, layouts.value.nodes, free), minZoomLevel);
+  drawing.applyAbsoluteZoomLevel(shownZoom, minZoomLevel, maxZoomLevel);
+  drawing.pan({ x: EDGE + (free.width - shownZoom * (left + right)) / 2, y: EDGE + (free.height - shownZoom * (top + bottom)) / 2 });
+  keepChosen();
+}
+// From a place in the graph to pixels
+function toPixels({ x, y }) {
+  const [pan, zoom] = [drawing.getPan(), drawing.getRealZoom()];
+  return { x: pan.x + x * zoom, y: pan.y + y * zoom };
+}
+// How far a part has to move so that it lies between 0 and `room`
+const findShift = (from, to, room) => (from < 0 ? -from : Math.min(0, room - to));
+// The panel about a host takes room from the graph. The host itself stays in sight.
+function keepChosen() {
+  const place = layouts.value.nodes[selectedNodeId.value];
+  if (!isSidebarOpen.value || !drawing || !findFree() || !nodes[selectedNodeId.value] || !place) return;
+  const { left, right, top, bottom } = findBox(nodes[selectedNodeId.value], place);
+  const [start, end] = [toPixels({ x: left, y: top }), toPixels({ x: right, y: bottom })];
+  const { clientWidth, clientHeight } = graphBox.value;
+  drawing.panBy({ x: findShift(start.x, end.x, clientWidth), y: findShift(start.y, end.y, clientHeight) });
+}
+
+// The library draws nothing smaller than its smallest zoom. So hosts that have their places from a much wider graph get new ones.
 function placeAgain() {
-  const { clientWidth } = graphBox.value;
-  const least = findSize(nodes, layouts.value.nodes).width * configData.view.minZoomLevel;
-  if (isSidebarOpen.value || !clientWidth || least <= clientWidth * (1 - 2 * SIDE)) return;
-  layouts.value.nodes = placeHosts(nodes, {}, clientWidth);
+  const free = findFree();
+  if (isSidebarOpen.value || !free || !Object.keys(nodes).length || isZoomedByHand()) return;
+  if (findZoom(nodes, layouts.value.nodes, free) >= minZoomLevel) return;
+  layouts.value.nodes = placeHosts(nodes, {}, free.width);
   showAll();
 }
 
@@ -142,7 +171,7 @@ const buildGraph = async (options) => {
     // The places come first, else the library chooses its own
     const before = placedID === operationID ? layouts.value.nodes : {};
     const hasNew = Object.keys(newNodes).some((name) => !before[name]);
-    layouts.value.nodes = placeHosts(newNodes, before, graphBox.value?.clientWidth || undefined);
+    layouts.value.nodes = placeHosts(newNodes, before, findFree()?.width);
     placedID = operationID;
     Object.assign(nodes, newNodes);
     for (const edge in edges) {
@@ -154,12 +183,12 @@ const buildGraph = async (options) => {
       delete paths[path];
     }
     Object.assign(paths, newPaths);
-    if (hasNew) showAll();
     if (!nodes[targetNodeId.value]) targetNodeId.value = "";
     if (!nodes[selectedNodeId.value]) {
       selectedNodeId.value = undefined;
       isSidebarOpen.value = false;
     }
+    if (hasNew) showAll();
   }
 };
 
@@ -206,37 +235,24 @@ const buildAgain = usePacedLoad(buildGraph);
 watch(graphParts, () => operationStore.currentOperation && buildAgain(operationStore.currentOperation.id), { immediate: true });
 
 function placeTooltip() {
-  if (!graph.value || !tooltip.value || !targetNodeId.value) return;
+  if (!drawing || !tooltip.value || !targetNodeId.value) return;
 
-  // translate coordinates: SVG -> DOM
-  const domPoint = graph.value.translateFromSvgToDomCoordinates(
-    targetNodePos.value
-  );
-  const { left, top } = placeNote(domPoint, tooltip.value, graphBox.value);
+  const { left, top } = placeNote(toPixels(targetNodePos.value), tooltip.value, graphBox.value);
   tooltipPos.value = { left: `${left}px`, top: `${top}px` };
 }
 // Its size is known only when its text is on the page
 watch(() => [targetNodePos.value, tooltipOpacity.value], placeTooltip, { deep: true, flush: "post" });
-// The panel about a host takes room from the graph. The host itself stays in sight.
-function keepChosen() {
-  const place = layouts.value.nodes[selectedNodeId.value];
-  if (!graph.value || !nodes[selectedNodeId.value] || !place) return;
-  const [left, right] = findSpan(nodes[selectedNodeId.value], place).map((x) => graph.value.translateFromSvgToDomCoordinates({ x, y: place.y }).x);
-  const { clientWidth } = graphBox.value;
-  if (right > clientWidth) graph.value.panBy({ x: clientWidth - right, y: 0 });
-  else if (left < 0) graph.value.panBy({ x: -left, y: 0 });
-}
 // There is no graph before an operation is open
 watch(graphBox, (box, before, onCleanup) => {
   if (!box) return;
   let timer;
-  const watcher = new ResizeObserver(async () => {
+  const watcher = new ResizeObserver(() => {
     // The panel opens and closes in many small steps. New places are for the last one.
     clearTimeout(timer);
     timer = setTimeout(placeAgain, 200);
-    // The window, the menu or the panel took or gave room: every host is in sight again
-    if (isSidebarOpen.value) keepChosen();
-    else await showAll();
+    // The window, the menu or the panel took or gave room
+    if (isZoomedByHand()) keepChosen();
+    else showAll();
     placeTooltip();
   });
   watcher.observe(box);
@@ -278,6 +294,7 @@ function openAgent({ paw, ...agent }) {
 }
 
 const eventHandlers = {
+  "view:load": showAll,
   "node:pointerover": ({ node }) => {
     targetNodeId.value = node;
     tooltipOpacity.value = 1; // show

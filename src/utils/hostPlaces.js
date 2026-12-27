@@ -31,15 +31,24 @@ function measure(host) {
     below: circle.radius + findLabelMargin(host) + label.fontSize + vertical,
   };
 }
-// From its left end to its right end
-export const findSpan = (host, { x }) => [x - measure(host).half, x + measure(host).half];
 const boxOf = ({ half, above, below }, { x, y }) => ({ left: x - half, right: x + half, top: y - above, bottom: y + below });
+export const findBox = (host, place) => boxOf(measure(host), place);
 const most = (list, name) => Math.max(...list.map((item) => item[name]));
 const least = (list, name) => Math.min(...list.map((item) => item[name]));
 
+// The box around all hosts
+export function findBounds(hosts, places) {
+  const boxes = Object.entries(hosts).map(([name, host]) => findBox(host, places[name]));
+  return { left: least(boxes, "left"), right: most(boxes, "right"), top: least(boxes, "top"), bottom: most(boxes, "bottom") };
+}
 export function findSize(hosts, places) {
-  const boxes = Object.entries(hosts).map(([name, host]) => boxOf(measure(host), places[name]));
-  return { width: most(boxes, "right") - least(boxes, "left"), height: most(boxes, "bottom") - least(boxes, "top") };
+  const { left, right, top, bottom } = findBounds(hosts, places);
+  return { width: right - left, height: bottom - top };
+}
+// How large the hosts can be drawn so that all of them are in sight in a box, but not larger than usual
+export function findZoom(hosts, places, { width, height }) {
+  const size = findSize(hosts, places);
+  return Math.min(1, width / size.width, height / size.height);
 }
 
 // All hosts in rows, one row below the other, around { x: 0, y: 0 }

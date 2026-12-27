@@ -4,7 +4,7 @@ import { vi } from "vitest";
 
 import Graph from "@/components/operations/Graph.vue";
 import config from "@/utils/graphConfig";
-import { findLabelMargin, findRing, findSize, findSpan, placeHosts, placeNote, ringsOf, shortenName } from "@/utils/hostPlaces";
+import { findBox, findLabelMargin, findRing, findSize, placeHosts, placeNote, ringsOf, shortenName } from "@/utils/hostPlaces";
 
 // In the graph of an operation nothing lies on anything else: no circle, no ring of an agent and no name of a host. The test
 // makes hosts with short and long names and with few and many agents, and works out what each of them covers. The test
@@ -13,10 +13,10 @@ const { normal: circle, label } = config.node;
 const WIDEST_LETTER = 0.6 * label.fontSize;
 
 const NAMES = ["pc", "win-dc-01", "mail01.lab.example", "a-very-long-machine-name-without-any-space.corp.internal.example.org", "UBUNTU-WEB-02", "Übung für Zoë"];
-const makeHosts = (count, first = 0) => Object.fromEntries(Array.from({ length: count }, (_, index) => {
+const makeHosts = (count, first = 0, most = 7) => Object.fromEntries(Array.from({ length: count }, (_, index) => {
   const number = first + index;
   const name = `${number}-${NAMES[number % NAMES.length]}`;
-  return [name, { name, agents: Array.from({ length: (number * 3) % 8 }, () => ({ trusted: true })) }];
+  return [name, { name, agents: Array.from({ length: (number * 3) % (most + 1) }, () => ({ trusted: true })) }];
 }));
 
 // The boxes of the circle with its rings and of the name below it
@@ -99,65 +99,72 @@ test.each([200, 400, 727, 1500])("the note about a host leaves its middle free a
   }
 });
 
-test("the span of a host holds its rings and its name", () => {
+test("the box of a host holds its rings and its name", () => {
   const hosts = makeHosts(12);
   const places = placeHosts(hosts, {}, 900);
   Object.entries(hosts).forEach(([name, host]) => {
-    const [left, right] = findSpan(host, places[name]);
+    const { left, right, top, bottom } = findBox(host, places[name]);
     findBoxes(host, places[name]).forEach((box) => {
       expect(box.left).toBeGreaterThanOrEqual(left);
       expect(box.right).toBeLessThanOrEqual(right);
+      expect(box.top).toBeGreaterThanOrEqual(top);
+      expect(box.bottom).toBeLessThanOrEqual(bottom);
     });
   });
 });
 
-// The library in the small. The test browser cannot draw, so this keeps how large the hosts are drawn and where the middle of the
-// graph lies, and changes both as the library does. `room` is the box of the graph.
+// The library in the small. The test browser cannot draw, so this keeps how large the hosts are drawn and where the graph begins,
+// and changes both as the library does. `room` is the box of the graph.
 const { minZoomLevel, maxZoomLevel } = config.view;
 const view = { zoom: 1, x: 0, y: 0 };
 let room;
 let drawn;
 const draws = new Set();
-const boxAround = (boxes) => ({ left: Math.min(...boxes.map(({ left }) => left)), right: Math.max(...boxes.map(({ right }) => right)), top: Math.min(...boxes.map(({ top }) => top)), bottom: Math.max(...boxes.map(({ bottom }) => bottom)) });
-const zoomTo = (zoom) => { view.zoom = Math.max(minZoomLevel, Math.min(zoom, maxZoomLevel)); };
-const moveTo = ({ left, right, top, bottom }) => Object.assign(view, { x: (left + right) / 2, y: (top + bottom) / 2 });
-const library = {
-  props: ["nodes", "layouts", "eventHandlers"],
-  created() { drawn = this; },
-  render: () => null,
-  methods: {
-    findAll() { return findAllBoxes(this.nodes, this.layouts.nodes); },
-    async panToCenter() { if (this.findAll().length) moveTo(boxAround(this.findAll())); },
-    async fitToContents({ margin = "8%" } = {}) {
-      const { left, right, top, bottom } = boxAround(this.findAll());
-      const part = 1 - (2 * parseInt(margin, 10)) / 100;
-      zoomTo(Math.min((part * room.width) / (right - left), (part * room.height) / (bottom - top)));
-      await this.panToCenter();
-    },
-    setViewBox(box) {
-      zoomTo(Math.min(room.width / (box.right - box.left), room.height / (box.bottom - box.top)));
-      moveTo(box);
-    },
-    panBy({ x, y }) { Object.assign(view, { x: view.x - x / view.zoom, y: view.y - y / view.zoom }); },
-    translateFromSvgToDomCoordinates: ({ x, y }) => ({ x: room.width / 2 + (x - view.x) * view.zoom, y: room.height / 2 + (y - view.y) * view.zoom }),
+const drawing = {
+  getRealZoom: () => view.zoom,
+  getPan: () => ({ x: view.x, y: view.y }),
+  applyAbsoluteZoomLevel(zoom, least, most) {
+    const middle = { x: (room.width / 2 - view.x) / view.zoom, y: (room.height / 2 - view.y) / view.zoom };
+    view.zoom = Math.max(least, Math.min(zoom, most));
+    Object.assign(view, { x: room.width / 2 - middle.x * view.zoom, y: room.height / 2 - middle.y * view.zoom });
   },
+  pan: ({ x, y }) => Object.assign(view, { x, y }),
+  panBy: ({ x, y }) => Object.assign(view, { x: view.x + x, y: view.y + y }),
+};
+const library = {
+  props: ["nodes", "layouts", "eventHandlers", "configs"],
+  created() {
+    drawn = this;
+    this.configs.view.onSvgPanZoomInitialized(drawing);
+  },
+  render: () => null,
 };
 // The hosts of which a part is out of sight
 function findCut() {
   const { x, y, zoom } = view;
-  const [half, tall] = [room.width / 2 / zoom + 1, room.height / 2 / zoom + 1];
-  const cut = drawn.findAll().filter(({ left, right, top, bottom }) => left < x - half || right > x + half || top < y - tall || bottom > y + tall);
+  const cut = findAllBoxes(drawn.nodes, drawn.layouts.nodes).filter(({ left, right, top, bottom }) => (
+    left * zoom + x < 0 || right * zoom + x > room.width || top * zoom + y < 0 || bottom * zoom + y > room.height
+  ));
   return [...new Set(cut.map(({ name }) => name.replace(/ \w+$/, "")))];
 }
 // The window, the menu and the panel do the same to the graph: its box gets another size. The library keeps the middle.
 async function resize(size) {
+  Object.assign(view, { x: view.x + (size.width - room.width) / 2, y: view.y + (size.height - room.height) / 2 });
   room = size;
   draws.forEach((draw) => draw());
   await flushPromises();
 }
+// In small steps, and then nothing more happens
+async function resizeSlowly(size) {
+  const from = room;
+  for (const part of [0.5, 1]) await resize({ width: from.width + (size.width - from.width) * part, height: from.height + (size.height - from.height) * part });
+  await vi.advanceTimersByTimeAsync(1000);
+}
 
 describe("a graph that gets more or less room", () => {
   let wrapper;
+  const operation = { id: "op-1", name: "one", state: "running", chain: [], host_group: [] };
+  let answer;
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     vi.spyOn(globalThis, "ResizeObserver").mockImplementation(function Observer(draw) {
@@ -172,24 +179,38 @@ describe("a graph that gets more or less room", () => {
     vi.restoreAllMocks();
     vi.useRealTimers();
   });
-  async function open(count, size) {
-    room = size;
-    Object.assign(view, { zoom: 1, x: 0, y: 0 });
-    const hosts = makeHosts(count);
-    const answer = {
+  function setHosts(count, most) {
+    const hosts = makeHosts(count, 0, most);
+    answer = {
       hosts: Object.fromEntries(Object.keys(hosts).map((host) => [host, { host, platform: "linux", reachable_hosts: [], host_ip_addrs: [] }])),
       agents: Object.fromEntries(Object.entries(hosts).flatMap(([host, { agents }]) => agents.map((agent, index) => [`${host} ${index}`, { ...agent, host, paw: `${index}`, privilege: "User" }]))),
     };
-    const operation = { id: "op-1", name: "one", state: "running", chain: [], host_group: [] };
+  }
+  async function open(count, size, most) {
+    room = size;
+    Object.assign(view, { zoom: 1, x: 0, y: 0 });
+    setHosts(count, most);
     wrapper = mount(Graph, {
       global: {
-        plugins: [createTestingPinia({ createSpy: vi.fn, initialState: { operationStore: { operations: { "op-1": operation }, selectedOperationID: "op-1" } } })],
+        plugins: [createTestingPinia({ createSpy: vi.fn, initialState: { operationStore: { operations: { "op-1": structuredClone(operation) }, selectedOperationID: "op-1" } } })],
         provide: { $api: { get: async () => ({ data: answer }) } },
         stubs: { "v-network-graph": library },
       },
     });
     await flushPromises();
   }
+  const PANEL = 288 - 64;
+  async function choose(node) {
+    drawn.eventHandlers["node:click"]({ node });
+    await flushPromises();
+    await resizeSlowly({ ...room, width: room.width - PANEL });
+  }
+  async function closePanel() {
+    await wrapper.find(".sidebar-header button").trigger("click");
+    await resizeSlowly({ ...room, width: room.width + PANEL });
+  }
+  const places = () => JSON.parse(JSON.stringify(drawn.layouts.nodes));
+  const names = () => Object.keys(drawn.nodes);
 
   // The graph beside the menu, in the smallest window, in one of an ordinary size and in the largest
   const SIZES = [{ width: 649, height: 399 }, { width: 1030, height: 399 }, { width: 1516, height: 639 }];
@@ -198,34 +219,59 @@ describe("a graph that gets more or less room", () => {
     await open(count, from);
     expect(findCut()).toEqual([]);
     for (const size of [to, from]) {
-      await resize(size);
-      await vi.advanceTimersByTimeAsync(1000);
+      await resizeSlowly(size);
       expect(findCut()).toEqual([]);
       // Smaller letters only when there is no room for the usual ones
       const { width, height } = findSize(drawn.nodes, drawn.layouts.nodes);
-      if (width <= size.width && height <= size.height) expect(view.zoom).toBe(1);
+      if (width <= size.width - 16 && height <= size.height - 16) expect(view.zoom).toBe(1);
     }
   });
 
-  test.each(SIZES)("keeps the chosen host in sight beside the panel, and shows all again without it: $width pixels", async (size) => {
+  test.each(SIZES)("shows all hosts beside the panel too, and does not move them: $width pixels", async (size) => {
     await open(12, SIZES.at(-1));
-    await resize(size);
-    await vi.advanceTimersByTimeAsync(1000);
-    const places = { ...drawn.layouts.nodes };
-    for (const node of Object.keys(places)) {
-      drawn.eventHandlers["node:click"]({ node });
-      await flushPromises();
-      // The panel comes and goes in steps
-      const small = { ...size, width: size.width - 224 };
-      for (const part of [0.5, 0]) await resize({ ...size, width: small.width + 224 * part });
-      await vi.advanceTimersByTimeAsync(1000);
-      expect(findCut()).not.toContain(node);
-      await wrapper.find(".sidebar-header button").trigger("click");
-      for (const part of [0, 0.5, 1]) await resize({ ...size, width: small.width + 224 * part });
-      await vi.advanceTimersByTimeAsync(1000);
+    await resizeSlowly(size);
+    const before = places();
+    for (const node of names()) {
+      await choose(node);
       expect(findCut()).toEqual([]);
-      // They have not moved while the panel came and went
-      expect(drawn.layouts.nodes).toEqual(places);
+      await closePanel();
+      expect(findCut()).toEqual([]);
+      expect(places()).toEqual(before);
     }
+  });
+
+  test.each([1, 6, 12])("keeps the chosen one of %i hosts whole when the window gets smaller and larger while the panel is open", async (count) => {
+    await open(count, SIZES.at(-1));
+    const chosen = names().at(-1);
+    await choose(chosen);
+    for (const { width, height } of [...SIZES, ...SIZES.toReversed()]) {
+      await resizeSlowly({ width: width - PANEL, height });
+      expect(findCut()).not.toContain(chosen);
+    }
+    await closePanel();
+    expect(findCut()).toEqual([]);
+  });
+
+  test.each([1, 1.4])("keeps a size of %d that was made by hand when the panel opens and closes, and the chosen host in sight", async (zoom) => {
+    await open(12, SIZES[0]);
+    const usual = view.zoom;
+    expect(usual).toBeLessThan(1);
+    for (const node of names()) {
+      const { x, y } = drawn.layouts.nodes[node];
+      drawing.applyAbsoluteZoomLevel(zoom, minZoomLevel, maxZoomLevel);
+      // The host is at the right end, where the panel takes the room
+      drawing.pan({ x: room.width - 140 * zoom - x * zoom, y: room.height / 2 - y * zoom });
+      expect(findCut()).not.toContain(node);
+      await choose(node);
+      expect(view.zoom).toBe(zoom);
+      expect(findCut()).not.toContain(node);
+      await closePanel();
+      expect(view.zoom).toBe(zoom);
+      expect(findCut()).not.toContain(node);
+    }
+    // Back in the size of the page, it follows the graph again
+    drawing.applyAbsoluteZoomLevel(usual, minZoomLevel, maxZoomLevel);
+    await resizeSlowly(SIZES[1]);
+    expect(findCut()).toEqual([]);
   });
 });
