@@ -249,9 +249,9 @@ const eventHandlers = {
       h3 {{operationStore.currentOperation.name}}
       button.button.ml-4(type="button" @click.stop="downloadGraphAsSvg")
         span Download Graph SVG
-    span.icon(v-if="!isGraphOpen")
+    span.icon(v-pressable role="button" aria-label="Show the graph" aria-expanded="false" v-if="!isGraphOpen")
       font-awesome-icon(icon="fas fa-plus")
-    span.icon(v-if="isGraphOpen")
+    span.icon(v-pressable role="button" aria-label="Hide the graph" aria-expanded="true" v-if="isGraphOpen")
       font-awesome-icon(icon="fas fa-minus")
   .graph-container(:style="{height: isGraphOpen ? '34rem' : '0px'}")
     .tooltip-wrapper()
@@ -303,7 +303,7 @@ const eventHandlers = {
           tr
             th Status
             th Ability
-          tr.host-action(v-for="action in previousHostActions" :key="action.id" @click="scrollToLink(action)")
+          tr.host-action(v-pressable v-for="action in previousHostActions" :key="action.id" @click="scrollToLink(action)")
             td.is-whole
               .is-flex.is-align-items-center(style="border-bottom-width: 0px !important")
                 .link-status.mr-2(:style="{ color: getLinkStatus(action).color}")

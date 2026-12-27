@@ -239,7 +239,7 @@ const selectPotentialLink = async (link) => {
                 h3 Select a potential link
                 h3.m-0 {{ `${filteredAbilities.length} available links` }}
             .is-flex.is-flex-wrap-wrap.is-align-content-flex-start
-                .box.mb-2.mr-2.p-3.ability(v-for="ability in filteredAbilities" @click="selectPotentialLink(ability)")
+                .box.mb-2.mr-2.p-3.ability(v-pressable v-for="ability in filteredAbilities" @click="selectPotentialLink(ability)")
                     .is-flex.is-justify-content-space-between.is-align-items-center.mb-1
                         .is-flex
                             span.tag.is-small.mr-3 {{ ability.tactic }} 

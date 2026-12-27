@@ -358,16 +358,16 @@ Graph(@scroll="highlightLink")
         .column.is-4.pt-0.pb-0
             span.has-text-success.is-flex.is-justify-content-center {{ nameOperationState(operationStore.operations[operationStore.selectedOperationID].state) }}
             .is-flex.is-justify-content-center.is-align-items-center.pb-2
-                a.icon.is-medium.ml-3.mr-3(v-if="!isRerun()" @click="updateOperation('state', 'cleanup')" v-tooltip="'Stop'")
+                a.icon.is-medium.ml-3.mr-3(v-pressable aria-label="Stop" v-if="!isRerun()" @click="updateOperation('state', 'cleanup')" v-tooltip="'Stop'")
                     font-awesome-icon.fa-2x(icon="fas fa-stop")
-                a.icon.is-medium.ml-3.mr-3(v-if="!isRerun() && operationStore.operations[operationStore.selectedOperationID].state === 'paused' || operationStore.operations[operationStore.selectedOperationID].state === 'run_one_link'" @click="updateOperation('state', 'running')" v-tooltip="'Play'")
+                a.icon.is-medium.ml-3.mr-3(v-pressable aria-label="Play" v-if="!isRerun() && operationStore.operations[operationStore.selectedOperationID].state === 'paused' || operationStore.operations[operationStore.selectedOperationID].state === 'run_one_link'" @click="updateOperation('state', 'running')" v-tooltip="'Play'")
                     font-awesome-icon.fa-2x(icon="fas fa-play")
-                a.icon.is-medium.ml-3.mr-3(v-else v-if="!isRerun()" @click="updateOperation('state', 'paused')" v-tooltip="'Pause'")
+                a.icon.is-medium.ml-3.mr-3(v-pressable aria-label="Pause" v-else v-if="!isRerun()" @click="updateOperation('state', 'paused')" v-tooltip="'Pause'")
                     font-awesome-icon.fa-2x(icon="fas fa-pause")
-                a.icon.is-medium.ml-3.mr-3(v-if ="!isRerun()" @click="updateOperation('state', 'run_one_link')" v-tooltip="'Run one link'")
+                a.icon.is-medium.ml-3.mr-3(v-pressable aria-label="Run one link" v-if ="!isRerun()" @click="updateOperation('state', 'run_one_link')" v-tooltip="'Run one link'")
                     font-awesome-icon.fa-2x(icon="fas fa-play")
                     span.mt-5 1
-                a.icon.is-medium.ml-3.mr-3(v-if="isRerun()" @click="once(rerunOperation, operationStore.selectedOperationID)" v-tooltip="'Re-run Operation'")
+                a.icon.is-medium.ml-3.mr-3(v-pressable aria-label="Re-run Operation" v-if="isRerun()" @click="once(rerunOperation, operationStore.selectedOperationID)" v-tooltip="'Re-run Operation'")
                     font-awesome-icon.fa-2x(icon="fas fa-redo")
         .column.is-4.is-flex.is-justify-content-right.is-align-items-center.is-flex-wrap-wrap.pt-0.pb-0
             span.is-size-6 Obfuscator: 
@@ -410,7 +410,7 @@ table.table.is-dense.is-fullwidth.is-narrow.is-striped.mb-8#link-table(v-if="ope
     thead
         tr
           th
-            div.is-flex.is-flex-direction-row.is-align-items-center.gap-5(@click="handleTableSort('decide')" :style="{ cursor: 'pointer', width: 'fit-content' }")
+            div.is-flex.is-flex-direction-row.is-align-items-center.gap-5(v-pressable @click="handleTableSort('decide')" :style="{ cursor: 'pointer', width: 'fit-content' }")
               span Time Ran 
               div.is-flex.is-flex-direction-column.is-justify-content-center
                 span.icon.m-n5(:style="{ color: getSortIconColor('decide', 'up') }")
@@ -418,7 +418,7 @@ table.table.is-dense.is-fullwidth.is-narrow.is-striped.mb-8#link-table(v-if="ope
                 span.icon(:style="{ color: getSortIconColor('decide', 'down') }")
                   font-awesome-icon(icon="fas fa-angle-down")
           th
-            div.is-flex.is-flex-direction-row.is-align-items-center.gap-5(@click="handleTableSort('status')" :style="{ cursor: 'pointer', width: 'fit-content' }")
+            div.is-flex.is-flex-direction-row.is-align-items-center.gap-5(v-pressable @click="handleTableSort('status')" :style="{ cursor: 'pointer', width: 'fit-content' }")
               span Status
               div.is-flex.is-flex-direction-column.is-justify-content-center
                 span.icon.m-n5(:style="{ color: getSortIconColor('status', 'up') }")
@@ -426,7 +426,7 @@ table.table.is-dense.is-fullwidth.is-narrow.is-striped.mb-8#link-table(v-if="ope
                 span.icon(:style="{ color: getSortIconColor('status', 'down') }")
                   font-awesome-icon(icon="fas fa-angle-down")
           th.ability-name
-            div.is-flex.is-flex-direction-row.is-align-items-center.gap-5(@click="handleTableSort('abilityName')" :style="{ cursor: 'pointer', width: 'fit-content' }")
+            div.is-flex.is-flex-direction-row.is-align-items-center.gap-5(v-pressable @click="handleTableSort('abilityName')" :style="{ cursor: 'pointer', width: 'fit-content' }")
               span Ability Name
               div.is-flex.is-flex-direction-column.is-justify-content-center
                 span.icon.m-n5(:style="{ color: getSortIconColor('abilityName', 'up') }")
@@ -434,7 +434,7 @@ table.table.is-dense.is-fullwidth.is-narrow.is-striped.mb-8#link-table(v-if="ope
                 span.icon(:style="{ color: getSortIconColor('abilityName', 'down') }")
                   font-awesome-icon(icon="fas fa-angle-down")
           th
-            div.is-flex.is-flex-direction-row.is-align-items-center.gap-5(@click="handleTableSort('tactic')" :style="{ cursor: 'pointer', width: 'fit-content' }")
+            div.is-flex.is-flex-direction-row.is-align-items-center.gap-5(v-pressable @click="handleTableSort('tactic')" :style="{ cursor: 'pointer', width: 'fit-content' }")
               span Tactic
               div.is-flex.is-flex-direction-column.is-justify-content-center
                 span.icon.m-n5(:style="{ color: getSortIconColor('tactic', 'up') }")
@@ -442,7 +442,7 @@ table.table.is-dense.is-fullwidth.is-narrow.is-striped.mb-8#link-table(v-if="ope
                 span.icon(:style="{ color: getSortIconColor('tactic', 'down') }")
                   font-awesome-icon(icon="fas fa-angle-down")
           th
-            div.is-flex.is-flex-direction-row.is-align-items-center.gap-5(@click="handleTableSort('agent')" :style="{ cursor: 'pointer', width: 'fit-content' }")
+            div.is-flex.is-flex-direction-row.is-align-items-center.gap-5(v-pressable @click="handleTableSort('agent')" :style="{ cursor: 'pointer', width: 'fit-content' }")
               span Agent
               div.is-flex.is-flex-direction-column.is-justify-content-center
                 span.icon.m-n5(:style="{ color: getSortIconColor('agent', 'up') }")
@@ -450,7 +450,7 @@ table.table.is-dense.is-fullwidth.is-narrow.is-striped.mb-8#link-table(v-if="ope
                 span.icon(:style="{ color: getSortIconColor('agent', 'down') }")
                   font-awesome-icon(icon="fas fa-angle-down")
           th
-            div.is-flex.is-flex-direction-row.is-align-items-center.gap-5(@click="handleTableSort('host')" :style="{ cursor: 'pointer', width: 'fit-content' }")
+            div.is-flex.is-flex-direction-row.is-align-items-center.gap-5(v-pressable @click="handleTableSort('host')" :style="{ cursor: 'pointer', width: 'fit-content' }")
               span Host
               div.is-flex.is-flex-direction-column.is-justify-content-center
                 span.icon.m-n5(:style="{ color: getSortIconColor('host', 'up') }")
@@ -458,7 +458,7 @@ table.table.is-dense.is-fullwidth.is-narrow.is-striped.mb-8#link-table(v-if="ope
                 span.icon(:style="{ color: getSortIconColor('host', 'down') }")
                   font-awesome-icon(icon="fas fa-angle-down")
           th
-            div.is-flex.is-flex-direction-row.is-align-items-center.gap-5(@click="handleTableSort('pid')" :style="{ cursor: 'pointer', width: 'fit-content' }")
+            div.is-flex.is-flex-direction-row.is-align-items-center.gap-5(v-pressable @click="handleTableSort('pid')" :style="{ cursor: 'pointer', width: 'fit-content' }")
               span pid
               div.is-flex.is-flex-direction-column.is-justify-content-center
                 span.icon.m-n5(:style="{ color: getSortIconColor('pid', 'up') }")
@@ -505,7 +505,7 @@ table.table.is-dense.is-fullwidth.is-narrow.is-striped.mb-8#link-table(v-if="ope
                             OutputPopup(:link="link" :isShown="hoveredLinkID === link.id")
                 span(v-else) No output
             td(v-if="operationStore.currentOperation.state === 'running'")
-                a.icon(@click="once(() => rerunLink(link), link.id)" v-tooltip="'Re-run Link'")
+                a.icon(v-pressable aria-label="Re-run Link" @click="once(() => rerunLink(link), link.id)" v-tooltip="'Re-run Link'")
                     font-awesome-icon(icon="fas fa-redo")
         ManualCommand(v-if="modals.operations.showAddManualCommand")
                 

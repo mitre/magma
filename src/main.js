@@ -8,6 +8,7 @@ import "v-network-graph/lib/style.css"
 
 import App from "@/App.vue";
 import router from "@/router.js";
+import { pressable } from "./utils/pressable";
 
 // Global styles
 import "floating-vue/dist/style.css";
@@ -24,6 +25,7 @@ app.use(router);
 app.use(VueScrollTo);
 app.use(FloatingVue);
 app.use(VNetworkGraph);
+app.directive('pressable', pressable);
 app.directive('focus', {
   mounted(el) {
     el.focus();

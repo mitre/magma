@@ -4,7 +4,7 @@ import { nextTick, onUnmounted, watch } from "vue";
 const openWindows = [];
 
 const FIELD = "input:not([disabled]), select:not([disabled])";
-const FOCUSABLE = `a[href], button:not([disabled]), ${FIELD}, summary`;
+const FOCUSABLE = `a[href], button:not([disabled]), ${FIELD}, textarea:not([disabled]), summary, [tabindex="0"]`;
 
 /*
  * Keyboard use of a modal window: the focus goes to the first field of the window, or to `start`, and stays in

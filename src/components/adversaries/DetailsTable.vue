@@ -337,7 +337,7 @@ div(role="alert")
 p.is-sr-only(role="status") {{ announcement }}
 
 //- Tactic breakdown
-.tactic-breakdown.pt-4.pb-4(title="Click to expand/collapse" @click="isTacticBreakdownActive = !isTacticBreakdownActive")
+.tactic-breakdown.pt-4.pb-4(v-pressable title="Click to expand/collapse" @click="isTacticBreakdownActive = !isTacticBreakdownActive")
     span.tactic-item(v-for="tactic in getTacticBreakdown()" :class="{ 'active': isTacticBreakdownActive }" :style="`width: ${tactic[1]}%; background-color: ${hashStringToColor(tactic[0])};`" v-tooltip="tactic[0]") {{ `${tactic[0]}  ${tactic[1]}%` }}
 
 //- Ability table

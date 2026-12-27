@@ -40,8 +40,8 @@ function closeTab(index, isActive) {
 <template lang="pug">
 #tabs.is-flex.is-flex-direction-row
     .tags.has-addons.mr-2.mb-0(v-for="(tab, index) in openTabs" @click="router.push(tab.path)")
-        p.tag.is-large(:class="{ 'is-primary': tab.name === activeTab }") {{ tab.name }}
-        p.tag.is-large.is-delete(@click.stop="closeTab(index, tab.name === activeTab)" :class="{ 'is-primary': tab.name === activeTab }")
+        p.tag.is-large(v-pressable :class="{ 'is-primary': tab.name === activeTab }") {{ tab.name }}
+        p.tag.is-large.is-delete(v-pressable :aria-label="`Close ${tab.name}`" @click.stop="closeTab(index, tab.name === activeTab)" :class="{ 'is-primary': tab.name === activeTab }")
 </template>
 
 <style scoped>

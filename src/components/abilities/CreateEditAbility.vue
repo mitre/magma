@@ -218,7 +218,7 @@ async function deleteAbility() {
                         .control(v-for="(payload, idx) in executor.payloads" class="ml-4")
                           .tags.has-addons
                             span.tag.is-value.is-primary {{ payload }}
-                            a.tag.is-delete(@click="executor.payloads.splice(idx, 1)")
+                            a.tag.is-delete(v-pressable aria-label="Remove" @click="executor.payloads.splice(idx, 1)")
                     .field
                         .control.mt-3
                             div.select.is-small.is-multiple.is-fullwidth
@@ -239,7 +239,7 @@ async function deleteAbility() {
                           .control.is-expanded
                               CodeEditor(v-model="executor.cleanup[index]" :key="index" language="bash" line-numbers)
                           .control
-                              a.button(@click="executor.cleanup.splice(index, 1)")
+                              a.button(v-pressable aria-label="Remove" @click="executor.cleanup.splice(index, 1)")
                                   span.icon
                                       font-awesome-icon(icon="fas fa-times")
                       button.button(type="button" @click="executor.cleanup.push('')")
@@ -267,7 +267,7 @@ async function deleteAbility() {
                                   .control
                                     input.input(type="text" v-model="abilityToEdit.requirements[index].relationship_match[r_index].target" placeholder="Target [optional]")
                           .control
-                              a.button(@click="abilityToEdit.requirements.splice(index, 1)")
+                              a.button(v-pressable aria-label="Remove" @click="abilityToEdit.requirements.splice(index, 1)")
                                   span.icon
                                       font-awesome-icon(icon="fas fa-times")
                       button.button(type="button" @click="abilityToEdit.requirements.push({module: '',relationship_match:[{source:'', edge:'',target:''}]})")
@@ -295,7 +295,7 @@ async function deleteAbility() {
                                       .control
                                         input.input(type="text" v-model="executor.parsers[index].parserconfigs[pc_index].target" placeholder="Output Target [optional]")
                           .control
-                              a.button(@click="executor.parsers.splice(index, 1)")
+                              a.button(v-pressable aria-label="Remove" @click="executor.parsers.splice(index, 1)")
                                   span.icon
                                       font-awesome-icon(icon="fas fa-times")
                       button.button(type="button" @click="executor.parsers.push({module: '', parserconfigs: [{source:'', edge:'', target:''}]})")

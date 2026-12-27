@@ -89,9 +89,9 @@ div(role="status")
                         font-awesome-icon(icon="fas fa-angle-down" aria-hidden="true")
             .dropdown-menu(role="menu")
                 .dropdown-content 
-                    a.dropdown-item(@click="removeDeadAgents()") Remove dead agents
-                    a.dropdown-item(@click="removeAllAgents()") Remove all agents 
-                    a.dropdown-item(@click="killAllAgents()") Kill all agents
+                    a.dropdown-item(v-pressable @click="removeDeadAgents()") Remove dead agents
+                    a.dropdown-item(v-pressable @click="removeAllAgents()") Remove all agents 
+                    a.dropdown-item(v-pressable @click="killAllAgents()") Kill all agents
 
 //- Agents table
 table.table.is-striped.is-hoverable.is-fullwidth(v-if="agents.length" @mouseenter="isPointing = true" @mouseleave="isPointing = false")
@@ -108,7 +108,7 @@ table.table.is-striped.is-hoverable.is-fullwidth(v-if="agents.length" @mouseente
             th last seen
             th
     tbody
-        tr(v-for="agent in agents" :key="agent.paw" @click="selectedAgent = { ...agent }; modals.agents.showDetails = true")
+        tr(v-pressable v-for="agent in agents" :key="agent.paw" @click="selectedAgent = { ...agent }; modals.agents.showDetails = true")
             td.name {{ agent.paw }}
             td.host {{ agent.host }}
             td.name {{ agent.group }}

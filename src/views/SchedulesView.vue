@@ -52,7 +52,7 @@ table.table.is-striped.is-fullwidth.is-narrow
       th.is-one-third Task Name
       th Schedule
   tbody
-    tr.pointer(v-for="(schedule, id) in schedules" @click="handleClick(id)")
+    tr.pointer(v-pressable v-for="(schedule, id) in schedules" @click="handleClick(id)")
       td {{ schedule.task.name }}
       td {{ schedule.schedule }}
 

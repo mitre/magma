@@ -92,15 +92,8 @@ const older = {
     "RelationshipTable: button", "RuleTable: button", "SettingsView: button", "SettingsView: input",
     "agents/DetailsModal: input", "agents/DetailsModal: select",
   ],
-  // In the menu, a plugin that is off can also be turned on with the button "Manage plugins". The graph is the one of explore.js
-  mouseOnly: [
-    "AbilitiesView: div.box.ability", "AbilitySelection: a", "AbilitySelection: div.card.pointer",
-    "AddPotentialLinkModal: div.box.ability", "AgentsView: a.dropdown-item", "AutoSuggest: a.dropdown-item", "CommandPopup: a",
-    "ConfigModal: a", "ConfigModal: a.tag", "CreateEditAbility: a", "DeployModal: a.has-tooltip-arrow",
-    "DeployModal: div.has-text-centered.platform", "DeployModal: div.has-text-centered.platform.selected", "DetailsTable: div.tactic-breakdown",
-    "Graph: i", "Navigation: a", "Navigation: div.menu-item", "Navigation: img", "Navigation: p.dropdown-item", "Navigation: p.menu-item",
-    "OperationsView: a", "OperationsView: div.gap-5", "SchedulesView: tr.pointer",
-  ],
+  // The graph is the one of explore.js
+  mouseOnly: ["Graph: i"],
 };
 
 test("everything that takes a click has a name and can be reached with the keyboard", async () => {

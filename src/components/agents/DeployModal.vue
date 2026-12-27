@@ -141,22 +141,22 @@ function copyCommandToClipboard(command) {
                 .field(v-if="selectedAbilityId")
                     label.label Platform 
                     .control.is-flex.is-justify-content-center
-                        .has-text-centered.platform(v-if="selectedPlatform" :class="{ 'selected': selectedPlatform === 'all' }" @click="changePlatform('all')")
+                        .has-text-centered.platform(v-pressable v-if="selectedPlatform" :class="{ 'selected': selectedPlatform === 'all' }" @click="changePlatform('all')")
                             span.icon.is-large
                                 font-awesome-icon(icon="far fa-circle").fa-2x
                             br
                             span all
-                        .has-text-centered.platform(v-if="platforms.includes('linux')" :class="{ 'selected': selectedPlatform === 'linux' }" @click="changePlatform('linux')")
+                        .has-text-centered.platform(v-pressable v-if="platforms.includes('linux')" :class="{ 'selected': selectedPlatform === 'linux' }" @click="changePlatform('linux')")
                             span.icon.is-large
                                 font-awesome-icon(icon="fab fa-linux").fa-2x
                             br
                             span {{ getSystemName('linux') }}
-                        .has-text-centered.platform(v-if="platforms.includes('windows')" :class="{ 'selected': selectedPlatform === 'windows' }" @click="changePlatform('windows')")
+                        .has-text-centered.platform(v-pressable v-if="platforms.includes('windows')" :class="{ 'selected': selectedPlatform === 'windows' }" @click="changePlatform('windows')")
                             span.icon.is-large
                                 font-awesome-icon(icon="fab fa-windows").fa-2x
                             br
                             span {{ getSystemName('windows') }}
-                        .has-text-centered.platform(v-if="platforms.includes('darwin')" :class="{ 'selected': selectedPlatform === 'darwin' }" @click="changePlatform('darwin')")
+                        .has-text-centered.platform(v-pressable v-if="platforms.includes('darwin')" :class="{ 'selected': selectedPlatform === 'darwin' }" @click="changePlatform('darwin')")
                             span.icon.is-large
                                 font-awesome-icon(icon="fab fa-apple").fa-2x
                             br
@@ -171,7 +171,7 @@ function copyCommandToClipboard(command) {
                                 .control.is-expanded
                                     input.input(type="text" v-model="field.value" v-tooltip="field.name === 'agents.architecture' ? architectureHint : ''")
                                 .control 
-                                    a.button.has-tooltip-arrow(title="Reset to default" @click="field.value = agentFieldConfig[field.name]")
+                                    a.button.has-tooltip-arrow(v-pressable title="Reset to default" @click="field.value = agentFieldConfig[field.name]")
                                         span.icon
                                             font-awesome-icon(icon="fas fa-undo")
             hr(v-if="filteredCommands.length")
@@ -187,7 +187,7 @@ function copyCommandToClipboard(command) {
                 p.mb-3 {{ command.description }}
                 .box.p-0
                     pre.m-0.pt-2.pb-0 {{ getCommandField(command.command) }}
-                    a.button.is-outlined.is-fullwidth.cmd-copy-button(v-if="isSecureContext()" @click="copyCommandToClipboard(getCommandField(command.command))")
+                    a.button.is-outlined.is-fullwidth.cmd-copy-button(v-pressable v-if="isSecureContext()" @click="copyCommandToClipboard(getCommandField(command.command))")
                         span.icon 
                             font-awesome-icon(icon="far fa-copy").fa-lg
                         span Copy
@@ -205,7 +205,7 @@ function copyCommandToClipboard(command) {
                     p {{ variation.description }}
                     .box.p-0
                         pre.m-0.pt-2.pb-0 {{ getCommandField(variation.command) }}
-                        a.button.is-outlined.is-fullwidth.cmd-copy-button(v-if="isSecureContext()" @click="copyCommandToClipboard(getCommandField(variation.command))")
+                        a.button.is-outlined.is-fullwidth.cmd-copy-button(v-pressable v-if="isSecureContext()" @click="copyCommandToClipboard(getCommandField(variation.command))")
                             span.icon 
                                 font-awesome-icon(icon="far fa-copy").fa-lg
                             span Copy

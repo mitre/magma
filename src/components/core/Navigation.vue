@@ -49,12 +49,12 @@ function openPluginWindow(pluginName = "") {
 <template lang="pug">
 #navigation(:class="{ 'collapsed': userSettings.collapseNavigation }")
     #expandCollapse
-        a.icon(@click="coreStore.modifyUserSettings('collapseNavigation', !userSettings.collapseNavigation)")
+        a.icon(v-pressable aria-label="Menu" :aria-expanded="!userSettings.collapseNavigation" @click="coreStore.modifyUserSettings('collapseNavigation', !userSettings.collapseNavigation)")
             font-awesome-icon(:icon="userSettings.collapseNavigation ? 'fas fa-angles-right' : 'fas fa-angles-left'")
     #logo(v-if="!userSettings.collapseNavigation")
-        img(src="/src/assets/img/caldera-logo.png" alt="Caldera Logo" @click="router.push('/')")
+        img(v-pressable src="/src/assets/img/caldera-logo.png" alt="Caldera Logo" @click="router.push('/')")
     #logo-collapsed(v-if="userSettings.collapseNavigation")
-        img(src="/src/assets/img/caldera-logo-mtn.png" alt="Caldera Logo" @click="router.push('/')")
+        img(v-pressable src="/src/assets/img/caldera-logo-mtn.png" alt="Caldera Logo" @click="router.push('/')")
     #user-info(v-if="!userSettings.collapseNavigation")
       div.team-container
         span.icon(:class="{ 'is-red': group === 'RED', 'is-blue': group === 'BLUE'}")
@@ -85,7 +85,7 @@ function openPluginWindow(pluginName = "") {
             li(v-for="plugin in menuPlugins")
                 a.menu-item(v-if="plugin.name === 'fieldmanual' && enabledPlugins.includes(plugin.name)" target="_blank" :href="'/docs/index.html'") {{ plugin.name }}
                 router-link.menu-item(v-else-if="enabledPlugins.includes(plugin.name)" :to="pluginPath(plugin.name)") {{ plugin.name }}
-                p.menu-item(v-else-if="!hideDisabledPlugins" :class="{ 'is-clickable': isRed }" @click="openPluginWindow(plugin.name)") {{ plugin.name }}
+                p.menu-item(v-pressable="isRed" v-else-if="!hideDisabledPlugins" :class="{ 'is-clickable': isRed }" @click="openPluginWindow(plugin.name)") {{ plugin.name }}
         p.menu-label
             font-awesome-icon(icon="fas fa-cog").pr-2
             | Configuration
@@ -116,7 +116,7 @@ function openPluginWindow(pluginName = "") {
                     font-awesome-icon(icon="fas fa-external-link-alt").pl-1.is-size-7
         ul.menu-list.has-text-centered.mt-2
             li
-                .menu-item.is-clickable(@click="handleLogout()")
+                .menu-item.is-clickable(v-pressable @click="handleLogout()")
                     span.icon
                         font-awesome-icon(icon="fas fa-sign-out-alt")
                     span Log out
@@ -147,7 +147,7 @@ function openPluginWindow(pluginName = "") {
                     div(v-for="plugin in menuPlugins")
                         a.dropdown-item(v-if="plugin.name === 'fieldmanual' && enabledPlugins.includes(plugin.name)" target="_blank" :href="'/docs/index.html'") {{ plugin.name }}
                         router-link.dropdown-item(v-else-if="enabledPlugins.includes(plugin.name)" :to="pluginPath(plugin.name)") {{ plugin.name }}
-                        p.dropdown-item(v-else :class="{ 'is-clickable': isRed }" @click="openPluginWindow(plugin.name)") {{ plugin.name }}
+                        p.dropdown-item(v-pressable="isRed" v-else :class="{ 'is-clickable': isRed }" @click="openPluginWindow(plugin.name)") {{ plugin.name }}
                     button.button.is-small.is-ghost(v-if="isRed" @click="openPluginWindow()")
                         font-awesome-icon(icon="fas fa-cog").pr-2
                         | Manage plugins

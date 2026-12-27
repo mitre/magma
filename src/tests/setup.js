@@ -3,6 +3,8 @@ import { createTestingPinia } from "@pinia/testing";
 import { routeLocationKey, routerKey } from "vue-router";
 import { vi } from "vitest";
 
+import { pressable } from "../utils/pressable";
+
 // The charts draw on a canvas, which the test browser does not have.
 vi.mock("echarts", () => ({
   init: () => ({
@@ -21,4 +23,4 @@ config.global.provide = {
   [routeLocationKey]: { query: {} },
 };
 config.global.stubs = { "font-awesome-icon": true, "router-link": true };
-config.global.directives = { tooltip: {} };
+config.global.directives = { tooltip: {}, pressable };

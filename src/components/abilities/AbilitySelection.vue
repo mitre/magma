@@ -89,10 +89,10 @@ function createAbility() {
                     .control
                         AutoSuggest(v-model="filters.techniqueName" :items="techniqueNames" placeholder="Technique Name")
             .is-flex.is-justify-content-space-between.mt-2
-                a(@click="filters.isShown = !filters.isShown") {{ filters.isShown ? "Hide" : "Show" }} filters
-                a(v-if="hasFiltersApplied" @click="clearFilters()") Clear filters
+                a(v-pressable @click="filters.isShown = !filters.isShown") {{ filters.isShown ? "Hide" : "Show" }} filters
+                a(v-pressable v-if="hasFiltersApplied" @click="clearFilters()") Clear filters
             hr.mt-3
-            .card.p-3.mb-2.pointer(v-for="ability in filteredAbilities" @click="emit('select', ability)")
+            .card.p-3.mb-2.pointer(v-pressable v-for="ability in filteredAbilities" @click="emit('select', ability)")
                 .is-flex.is-justify-content-space-between.is-align-items-center
                     span.tag.is-small {{ ability.tactic }} 
                     p.help.mt-0 {{ ability.technique_id }} - {{ ability.technique_name }}

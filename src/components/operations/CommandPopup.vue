@@ -63,7 +63,7 @@ section(v-if="isLinkEditable(props.link)")
         label.label.mt-2 Plaintext
         pre.m-0.pt-2.pb-2 {{ plaintextCommand }}
     pre.m-0.pt-2.pb-2(v-else) {{ plaintextCommand }}
-    a.button.is-outlined.is-fullwidth(v-if="!isLinkEditable(props.link)" @click="copyCommand()")
+    a.button.is-outlined.is-fullwidth(v-pressable v-if="!isLinkEditable(props.link)" @click="copyCommand()")
         span.icon
             font-awesome-icon(icon="far fa-copy").fa-lg
         span Copy
