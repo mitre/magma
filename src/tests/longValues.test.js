@@ -1,6 +1,7 @@
+import { readFileSync } from "node:fs";
 import { vi } from "vitest";
 
-import { toPixels } from "./cssLengths";
+import { readNames, toPixels } from "./cssLengths";
 import { explore, fileOf, prepare, views } from "./explore";
 import { findRule, readRules } from "./styleRules";
 
@@ -13,8 +14,9 @@ import { findRule, readRules } from "./styleRules";
 
 const LONG = "~long";
 const CONTROLS = "button, a, input, select, textarea, [role=button]";
-// From here on the long texts of a row have room beside each other. In a narrower window the table scrolls: scrollingParts.test.js
-const SCREEN = 1280;
+// What the smallest screen leaves for the page: sizes.css. Already there the long texts of a row have room beside each other.
+const sizes = readNames(readFileSync("src/assets/css/sizes.css", "utf8"));
+const SCREEN = Number(sizes["--window-left-width"]);
 const isForScreen = (media) => !/print/.test(media)
   && [...media.matchAll(/(min|max)-width:\s*([\d.]+)px/g)].every(([, side, width]) => (side === "min" ? width <= SCREEN : width >= SCREEN));
 const PROPERTIES = ["overflow-wrap", "white-space", "display", "flex-direction", "flex-shrink", "flex", "min-width", "max-width", "font-size", "position", "overflow", "overflow-x"];
@@ -22,7 +24,7 @@ const { rules, names } = readRules(PROPERTIES, isForScreen);
 const read = (element, name) => element.style.getPropertyValue(name) || findRule(rules, element, name)?.value || "";
 const readInherited = (element, name) => (element ? read(element, name).replace("inherit", "") || readInherited(element.parentElement, name) : "");
 
-const WINDOW = { width: SCREEN, height: (SCREEN * 3) / 4, names };
+const WINDOW = { width: SCREEN, height: Number(sizes["--window-left-height"]), names };
 const root = toPixels(names["--size-letter"], WINDOW);
 // The size of the letters of an element
 function readLetter(element) {
@@ -115,8 +117,8 @@ const hasLongText = (element) => [...element.childNodes].some((node) => node.nod
 // A window or a list that opens above the page needs no room in the cell that it belongs to
 const needsRoom = (element, cell) => element === cell || (!/absolute|fixed/.test(read(element, "position")) && needsRoom(element.parentElement, cell));
 
-// The page beside the menu. The cells with a long text need room there, each as much as its limit.
-const PAGE = readWidth(document.body, names["--page"]);
+// The page beside the menu and between its margins. The cells with a long text need room there, each as much as its limit.
+const PAGE = readWidth(document.body, "calc(var(--size-least) - var(--size-menu) - 2rem)");
 const getNeed = (row) => [...row.cells]
   .filter((cell) => cell.localName === "td" && [cell, ...cell.querySelectorAll("*")].some((part) => hasLongText(part) && needsRoom(part, cell)))
   .reduce((sum, cell) => sum + readWidth(cell, read(cell, "max-width") || "none"), 0);

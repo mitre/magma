@@ -64,12 +64,6 @@ main {
 @import "/src/assets/css/custom-bulma.css";
 @import "/src/assets/css/sizes.css";
 
-main {
-    /* What the menu, the margins and the scroll bar leave of the page. The columns get no narrower than in a window of 1280
-       pixels, and no wider than in the largest. */
-    --page: calc(clamp(1280px, 100vw, var(--size-page)) - 260px);
-}
-
 /* What scrolls by itself, such as a wide table, holds the words for a screen reader in it. Else the whole page would scroll, too. */
 .modal-card-body,
 .table-container {
