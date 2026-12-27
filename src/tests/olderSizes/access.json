@@ -1,6 +1,0 @@
-{
-  "access/gui/views/access.vue": [
-    "#select-agent max-width: 800px",
-    ".search-results max-height: 200px"
-  ]
-}

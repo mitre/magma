@@ -1,7 +1,0 @@
-{
-  "manx/gui/views/manx.vue": [
-    ".ability-filter tr td width: 22%",
-    ".terminal pre height: 400px",
-    ".terminal pre width: 95%"
-  ]
-}
