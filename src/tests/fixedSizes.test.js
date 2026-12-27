@@ -164,6 +164,8 @@ const config = {
 element.style.width = "95%"; // wrong
 element.setAttribute("width", "400"); // wrong
 const rows = list.length;
+const side = { width: place.clientWidth - 40, height: given || 300 }; // wrong
+const column = { width: place.clientWidth / 12, height: given || side.height };
 `,
   "sheet.css": `
 h1 { font-size: 48px; } /* wrong */

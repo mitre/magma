@@ -52,11 +52,12 @@ function judge(property, value, hasLetters) {
 const KEBAB = /(?<=[a-z])[A-Z]/g;
 const toKebab = (name) => name.replace(KEBAB, (letter) => `-${letter}`).toLowerCase();
 const nameOf = (node) => String(node?.name ?? node?.value ?? "");
-// The values that a piece of code can have: both for `isOpen ? "34rem" : "0px"`. What is worked out stands as a question mark.
+// The values that a piece of code can have: both for `isOpen ? "34rem" : "0px"`, and the last for `given || 300`. What a text
+// takes from elsewhere stands as a question mark. A size that is worked out from another one follows that.
 function readValues(node) {
   if (/^(String|Numeric)Literal$/.test(node?.type)) return [String(node.value)];
   if (node?.type === "TemplateLiteral") return [node.quasis.map(({ value }) => value.raw).join("?")];
-  return [node?.consequent, node?.alternate, node?.type === "LogicalExpression" && node.left, node?.right].filter(Boolean).flatMap(readValues);
+  return [node?.consequent, node?.alternate, node?.type === "LogicalExpression" && node.right].filter(Boolean).flatMap(readValues);
 }
 
 function findInStyles(source, filename, hasLetters) {
