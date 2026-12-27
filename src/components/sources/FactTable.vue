@@ -168,9 +168,3 @@ AbilitySelection(:active="showAbilitySelection" @select="addFromAbility" @close=
 AddAbilitiesFromAdversaryModal(:active="showAddFromAdversary" @select="addFromAdversary" @close="showAddFromAdversary = false")
 
 </template>
-
-<style scoped>
-#fact-source-icon {
-  font-size: 0.95em;
-}
-</style>

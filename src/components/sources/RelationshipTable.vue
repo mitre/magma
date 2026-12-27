@@ -56,15 +56,15 @@ async function saveRelationships() {
                 th
         tbody
             tr(v-for="(relationship, index) of selectedSource.relationships")
-                td
+                td(:class="{ 'has-field': relationshipIndexToEdit === index }")
                     input.input(v-if="relationshipIndexToEdit === index" v-model="relationship.source.trait" placeholder="Relationship source")
                     span(v-else) {{ relationship.source.trait }}
                 td
                     span {{ relationship.source.value }}
-                td.edge
+                td.edge(:class="{ 'has-field': relationshipIndexToEdit === index }")
                     input.input(v-if="relationshipIndexToEdit === index" v-model="relationship.edge" placeholder="Relationship edge")
                     span(v-else) {{ relationship.edge }}
-                td
+                td(:class="{ 'has-field': relationshipIndexToEdit === index }")
                     input.input(v-if="relationshipIndexToEdit === index" v-model="relationship.target.trait" placeholder="Relationship target")
                     span(v-else) {{ relationship.target.trait }}
                 td
@@ -101,15 +101,19 @@ td {
 .edge {
     max-width: var(--size-col-dense);
 }
+/* The field says what belongs into it */
+.has-field {
+    min-width: 10rem;
+}
 /* What is left goes to the values, most of it to the target: a password, a hash */
 .source-value {
     max-width: var(--size-col);
-    min-width: var(--size-col-dense);
+    min-width: 5.5em;
     width: 22%;
 }
 .target-value {
     max-width: var(--size-read);
-    min-width: var(--size-col-dense);
+    min-width: 5.5em;
     width: 40%;
 }
 </style>
