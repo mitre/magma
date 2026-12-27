@@ -68,7 +68,7 @@ function describeEmpty(row, system, trait) {
 <template lang="pug">
 .modal.is-active
     .modal-background
-    .modal-card(ref="card" role="dialog" aria-modal="true" aria-labelledby="step-form-title")
+    .modal-card.is-large(ref="card" role="dialog" aria-modal="true" aria-labelledby="step-form-title")
         form(@submit.prevent="leave('done')")
             .modal-card-head
                 p#step-form-title.modal-card-title(ref="title" tabindex="-1") Step: {{ props.step.ability?.name ?? props.step.ability_id }}
@@ -83,28 +83,29 @@ function describeEmpty(row, system, trait) {
                         .is-flex.is-justify-content-space-between(v-if="rows.length > 1")
                             strong(aria-hidden="true") Use {{ index + 1 }}
                             button.button.is-small(type="button" @click="changeUses(removeUse(rows, row.row_id), index)" :aria-label="`Remove use ${index + 1}`") Remove
-                        table.table.is-fullwidth.is-narrow
-                            thead
-                                tr
-                                    th Variable
-                                    th(v-for="system in systems" :key="system")
-                                        font-awesome-icon.mr-2(:icon="getSystemIcon(system)")
-                                        | {{ getSystemName(system) }}
-                            tbody
-                                tr(v-for="trait in traits" :key="trait")
-                                    th {{ trait }}
-                                    td(v-for="system in systems" :key="system")
-                                        template(v-if="variables[system].includes(trait)")
-                                            input.input.is-small(
-                                                type="text"
-                                                autocomplete="off"
-                                                spellcheck="false"
-                                                :value="row.values[system]?.[trait]"
-                                                :aria-label="`${trait} on ${getSystemName(system)}, use ${index + 1}`"
-                                                :placeholder="describeEmpty(row, system, trait)"
-                                                @input="changeValue(index, system, trait, $event.target.value)")
-                                            p.help.has-text-warning(v-if="isSkipped(row, system, trait)" role="status") No value: this step is skipped on {{ getSystemName(system) }}
-                                        span(v-else) not used
+                        .table-container
+                            table.table.is-fullwidth.is-narrow
+                                thead
+                                    tr
+                                        th Variable
+                                        th(v-for="system in systems" :key="system")
+                                            font-awesome-icon.mr-2(:icon="getSystemIcon(system)")
+                                            | {{ getSystemName(system) }}
+                                tbody
+                                    tr(v-for="trait in traits" :key="trait")
+                                        th {{ trait }}
+                                        td(v-for="system in systems" :key="system")
+                                            template(v-if="variables[system].includes(trait)")
+                                                input.input.is-small(
+                                                    type="text"
+                                                    autocomplete="off"
+                                                    spellcheck="false"
+                                                    :value="row.values[system]?.[trait]"
+                                                    :aria-label="`${trait} on ${getSystemName(system)}, use ${index + 1}`"
+                                                    :placeholder="describeEmpty(row, system, trait)"
+                                                    @input="changeValue(index, system, trait, $event.target.value)")
+                                                p.help.has-text-warning(v-if="isSkipped(row, system, trait)" role="status") No value: this step is skipped on {{ getSystemName(system) }}
+                                            span(v-else) not used
                     button.button.mb-4(type="button" @click="changeUses(addUse(rows), rows.length)")
                         span.icon
                             font-awesome-icon(icon="fas fa-plus")
@@ -124,10 +125,6 @@ function describeEmpty(row, system, trait) {
 </template>
 
 <style scoped>
-.modal-card {
-    width: 900px;
-    max-width: 100%;
-}
 /* Lets the card lay out its head, body and foot */
 form {
     display: contents;
@@ -135,7 +132,16 @@ form {
 .modal-card-foot {
     padding: 10px;
 }
+/* The name of an ability can be long */
+.modal-card-title {
+    flex-shrink: 1;
+    line-height: 1.2;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
 fieldset.box {
+    /* A browser makes it as wide as its contents, unless this says otherwise */
+    min-width: 0;
     border: 1px solid hsl(0, 0%, 30%);
 }
 .table {

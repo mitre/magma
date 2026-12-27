@@ -137,7 +137,7 @@ function leavePage(name) {
 <template lang="pug">
 .modal(:class="{ 'is-active': modals.core.showPluginPopup }")
     .modal-background(@click="close()")
-    .modal-card(ref="card" role="dialog" aria-modal="true" aria-labelledby="plugin-window-title")
+    .modal-card.is-medium(ref="card" role="dialog" aria-modal="true" aria-labelledby="plugin-window-title")
         header.modal-card-head
             p.modal-card-title#plugin-window-title(ref="title" tabindex="-1") Manage plugins
         .modal-card-body(:aria-busy="isBusy")
@@ -192,10 +192,6 @@ function leavePage(name) {
 </template>
 
 <style scoped>
-.modal-card {
-  width: min(800px, calc(100vw - 40px));
-}
-
 .reasons {
   list-style: disc;
   margin: 0.5em 0 0 1.5em;

@@ -86,7 +86,7 @@ function close() {
                         span.file-icon 
                             font-awesome-icon(icon="fas fa-upload")
                         span.file-label Choose a file...
-                    span.file-name {{ fileName }}
+                    span.file-name(:title="fileName") {{ fileName }}
             p.mt-3(role="status")
                 template(v-if="profile") {{ profile.name }}: {{ profile.atomic_ordering.length }} entries.
                 template(v-if="existingAdversary") &#32;This server already has this profile, as "{{ existingAdversary.name }}". The import adds a copy.

@@ -141,11 +141,11 @@ watch([() => props.operation?.id, news], ([operationId, now], [lastId, before]) 
 .state {
     flex: none;
     font-weight: 600;
-    min-width: 5rem;
+    min-width: var(--size-field-small);
 }
 .value {
     display: inline-block;
-    max-width: 20rem;
+    max-width: var(--size-field);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;

@@ -70,6 +70,12 @@ input.input(ref="field" type="text" :placeholder="placeholder" :value="modelValu
     z-index: 20;
     width: 100%;
     overflow-y: scroll;
-    max-height: 200px;
+    max-height: var(--size-list);
+}
+/* A long entry goes on in the next line */
+.results .dropdown-item {
+    overflow-wrap: anywhere;
+    padding-right: 1rem;
+    white-space: normal;
 }
 </style>

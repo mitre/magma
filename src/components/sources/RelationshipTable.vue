@@ -56,15 +56,15 @@ async function saveRelationships() {
                 th
         tbody
             tr(v-for="(relationship, index) of selectedSource.relationships")
-                td
+                td(:class="{ 'has-field': relationshipIndexToEdit === index }")
                     input.input(v-if="relationshipIndexToEdit === index" v-model="relationship.source.trait" placeholder="Relationship source")
                     span(v-else) {{ relationship.source.trait }}
                 td
                     span {{ relationship.source.value }}
-                td.edge
+                td.edge(:class="{ 'has-field': relationshipIndexToEdit === index }")
                     input.input(v-if="relationshipIndexToEdit === index" v-model="relationship.edge" placeholder="Relationship edge")
                     span(v-else) {{ relationship.edge }}
-                td
+                td(:class="{ 'has-field': relationshipIndexToEdit === index }")
                     input.input(v-if="relationshipIndexToEdit === index" v-model="relationship.target.trait" placeholder="Relationship target")
                     span(v-else) {{ relationship.target.trait }}
                 td
@@ -87,22 +87,36 @@ async function saveRelationships() {
 </template>
 
 <style scoped>
-/* Six columns. The names and the values share what the edge, the two buttons and the box around the table leave. */
+/* Six columns. In the smallest window they just fit into the box around the table, with names of an ordinary length. */
+.table-container > .table.is-dense {
+    min-width: var(--size-table);
+}
 .table th,
 .table td {
-    padding: 0.5em;
+    padding: 0.5em 0.3em;
 }
 td {
-    max-width: calc((var(--page) - 112px - 9em) / 4);
+    max-width: calc(var(--size-col-dense) + 2.5em);
 }
 .edge {
-    max-width: 8em;
+    max-width: var(--size-col-dense);
+}
+/* The field says what belongs into it */
+.has-field {
+    min-width: 10.4rem;
+}
+.edge.has-field {
+    min-width: 9.7rem;
 }
 /* What is left goes to the values, most of it to the target: a password, a hash */
 .source-value {
+    max-width: var(--size-col);
+    min-width: 5.5em;
     width: 22%;
 }
 .target-value {
+    max-width: var(--size-read);
+    min-width: 5.5em;
     width: 40%;
 }
 </style>

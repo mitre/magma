@@ -201,7 +201,7 @@ async function callApi() {
 <template lang="pug">
 .modal(:class="{ 'is-active': modals.schedules.showCreate }")
   .modal-background(@click="closeModal()")
-  .modal-card(ref="card" role="dialog" aria-modal="true" aria-labelledby="edit-schedule-title")
+  .modal-card.is-medium(ref="card" role="dialog" aria-modal="true" aria-labelledby="edit-schedule-title")
     header.modal-card-head
       p#edit-schedule-title.modal-card-title {{ scheduleStore.currentSchedule ? "Update" : "Create New" }} Schedule
     .modal-card-body
@@ -209,14 +209,16 @@ async function callApi() {
         .field-label.is-normal
           label.label Schedule
         .field-body
-          input.input(placeholder="* * * * *    <minute> <hour> <day-of-month> <month> <day-of-week>" v-model="schedule")
-          label.label.ml-3.mt-1.has-text-danger {{ `${validation.schedule}` }}
+          .control.is-flex-grow-1
+            input.input(placeholder="* * * * *    <minute> <hour> <day-of-month> <month> <day-of-week>" v-model="schedule")
+            p.help.has-text-danger(v-if="validation.schedule") {{ validation.schedule }}
       .field.is-horizontal
         .field-label.is-normal
           label.label Task Name
         .field-body
-          input.input(placeholder="Operation Name" v-model="taskName" :disabled="scheduleStore.currentSchedule")
-          label.label.ml-3.mt-1.has-text-danger {{ `${validation.name}` }}
+          .control.is-flex-grow-1
+            input.input(placeholder="Operation Name" v-model="taskName" :disabled="scheduleStore.currentSchedule")
+            p.help.has-text-danger(v-if="validation.name") {{ validation.name }}
       .field.is-horizontal
         .field-label.is-normal
           label.label Adversary
@@ -243,9 +245,9 @@ async function callApi() {
       .field.is-horizontal
         .field-label.is-normal
           label.label Group
-        .field-body
+        .field-body.choices
           button.button(:class="{ 'is-primary': selectedGroup === '' }" @click="selectedGroup = ''") All groups
-          button.button.is-value.mx-2(v-for="group in groups" :key="group" :class="{ 'is-primary': selectedGroup === group }", @click="selectedGroup = group") {{`${group}`}}
+          button.button.is-value(v-for="group in groups" :key="group" :class="{ 'is-primary': selectedGroup === group }", @click="selectedGroup = group") {{`${group}`}}
       .field.is-horizontal
         .field-label.is-normal
           label.label Planner
@@ -258,8 +260,8 @@ async function callApi() {
         .field-label
           label.label Obfuscators
         .field-body
-          .field.is-grouped-multiline
-            button.button.my-1.mr-2(v-for="obf in coreStore.obfuscators" :key="obf.id" :value="obf" :class="{ 'is-primary': selectedObfuscator.name === obf.name }" @click="selectedObfuscator = obf") {{ `${obf.name}` }}
+          .field.choices
+            button.button.is-value(v-for="obf in coreStore.obfuscators" :key="obf.id" :value="obf" :class="{ 'is-primary': selectedObfuscator.name === obf.name }" @click="selectedObfuscator = obf") {{ `${obf.name}` }}
       .field.is-horizontal
         .field-label
           label.label Autonomous
@@ -313,11 +315,13 @@ async function callApi() {
 </template>
 
 <style scoped>
-.modal-card {
-  width: 800px;
+/* Beside each other, and on the next line when there is no more room */
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
 }
-
 .field-label label {
-  font-size: 0.9rem;
+  font-size: var(--size-letter-table);
 }
 </style>

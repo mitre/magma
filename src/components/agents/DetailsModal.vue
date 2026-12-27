@@ -81,8 +81,6 @@ async function killAgent() {
         .modal-card-body 
             p.has-text-weight-bold.has-text-centered.mb-3 Settings 
             table
-                col(width="30%")
-                col(width="70%")
                 tbody
                     tr
                         th.has-text-right Contact
@@ -113,8 +111,6 @@ async function killAgent() {
             hr
             p.has-text-weight-bold.has-text-centered.mb-3 Agent Details
             table
-                col(width="30%")
-                col(width="70%")
                 tbody
                     tr
                         th.has-text-right Status
@@ -182,11 +178,20 @@ async function killAgent() {
 </template>
 
 <style scoped>
-th {
-    padding-right: 15px;
-}
 table {
     border-collapse: separate;
-    border-spacing: 10px;
+    border-spacing: 0.6em;
+    width: 100%;
+}
+/* The names beside their values, which get the rest */
+th {
+    padding-right: 1em;
+    vertical-align: top;
+    width: var(--size-col);
+}
+td {
+    max-width: none;
+    min-width: var(--size-field);
+    overflow-wrap: anywhere;
 }
 </style>

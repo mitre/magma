@@ -141,7 +141,7 @@ async function deleteAbility() {
 <template lang="pug">
 .modal(:class="{ 'is-active': props.active }")
     .modal-background(@click="emit('close')")
-    .modal-card(ref="card" role="dialog" aria-modal="true" aria-labelledby="edit-ability-title")
+    .modal-card.is-large(ref="card" role="dialog" aria-modal="true" aria-labelledby="edit-ability-title")
         header.modal-card-head 
             p#edit-ability-title.modal-card-title {{ props.creating ? 'Create' : 'Edit' }} Ability
         //- What is changed while the server saves would be neither sent nor kept
@@ -220,7 +220,7 @@ async function deleteAbility() {
                         .control(v-if="executor.payloads.length === 0" class="ml-4")
                             span.tag.is-light No payloads
                         .control(v-for="(payload, idx) in executor.payloads" class="ml-4")
-                          .tags.has-addons
+                          .tags.has-addons.is-flex-wrap-nowrap.is-align-items-stretch
                             span.tag.is-value.is-primary {{ payload }}
                             a.tag.is-delete(v-pressable aria-label="Remove" @click="executor.payloads.splice(idx, 1)")
                     .field
@@ -261,13 +261,13 @@ async function deleteAbility() {
                             .field
                               span Source
                               .field.has-addons(v-for="(relationship, r_index) of abilityToEdit.requirements[index].relationship_match")
-                                .field
+                                .field.is-flex-grow-1
                                   .control
                                     input.input(type="text" v-model="abilityToEdit.requirements[index].relationship_match[r_index].source" placeholder="Source")
-                                .field
+                                .field.is-flex-grow-1
                                   .control
                                     input.input(type="text" v-model="abilityToEdit.requirements[index].relationship_match[r_index].edge" placeholder="Edge [optional]")
-                                .field 
+                                .field.is-flex-grow-1
                                   .control
                                     input.input(type="text" v-model="abilityToEdit.requirements[index].relationship_match[r_index].target" placeholder="Target [optional]")
                           .control
@@ -289,13 +289,13 @@ async function deleteAbility() {
                             .field
                               span Output Source(s)
                                 .field.has-addons(v-for="(parserconfig, pc_index) of executor.parsers[index].parserconfigs")
-                                    .field
+                                    .field.is-flex-grow-1
                                       .control
                                         input.input(type="text" v-model="executor.parsers[index].parserconfigs[pc_index].source" placeholder="Output Source")
-                                    .field
+                                    .field.is-flex-grow-1
                                       .control
                                         input.input(type="text" v-model="executor.parsers[index].parserconfigs[pc_index].edge" placeholder="Output Edge [optional]")
-                                    .field
+                                    .field.is-flex-grow-1
                                       .control
                                         input.input(type="text" v-model="executor.parsers[index].parserconfigs[pc_index].target" placeholder="Output Target [optional]")
                           .control
@@ -336,20 +336,15 @@ async function deleteAbility() {
 .box {
   position: relative;
 }
+/* The cross stays beside a long name */
+.tag.is-delete {
+  flex: none;
+  height: auto;
+}
 
 .delete-btn {
   position: absolute;
   top: 18px;
   right: 20px;
-}
-
-.modal-card {
-  width: 1000px;
-}
-
-@media screen and (max-width: 1050px) {
-  .modal-card {
-    width: 600px;
-  }
 }
 </style>

@@ -125,7 +125,7 @@ function copyCommandToClipboard(command) {
 <template lang="pug">
 .modal(:class="{ 'is-active': modals.agents.showDeploy }")
     .modal-background(@click="modals.agents.showDeploy = false")
-    .modal-card(ref="card" role="dialog" aria-modal="true" aria-labelledby="deploy-agent-title")
+    .modal-card.is-medium(ref="card" role="dialog" aria-modal="true" aria-labelledby="deploy-agent-title")
         header.modal-card-head 
             p#deploy-agent-title.modal-card-title Deploy an agent 
         .modal-card-body 
@@ -238,12 +238,8 @@ pre {
     border-top-right-radius: 0;
 }
 
-.modal-card {
-    width: 800px;
-}
-
 .platform {
-    width: 80px;
+    min-width: var(--size-field-small);
     border-radius: 4px;
     padding: 5px;
     margin: 5px;

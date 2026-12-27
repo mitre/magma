@@ -281,7 +281,7 @@ function addStepsFromAdversary(rows) {
         button.button.is-small.ml-2(type="button" aria-label="Edit name and description")
             span.icon
                 font-awesome-icon(icon="fas fa-pencil-alt")
-    p.pointer {{ selectedAdversary.description }}
+    p.pointer.description {{ selectedAdversary.description }}
 form.mb-4(v-else @submit.prevent)
     .field
         .control
@@ -337,12 +337,13 @@ div(role="alert")
 p.is-sr-only(role="status") {{ announcement }}
 
 //- Tactic breakdown
-.tactic-breakdown.pt-4.pb-4(v-pressable title="Click to expand/collapse" @click="isTacticBreakdownActive = !isTacticBreakdownActive")
-    span.tactic-item(v-for="tactic in getTacticBreakdown()" :class="{ 'active': isTacticBreakdownActive }" :style="`width: ${tactic[1]}%; background-color: ${hashStringToColor(tactic[0])};`" v-tooltip="tactic[0]") {{ `${tactic[0]}  ${tactic[1]}%` }}
+.tactic-breakdown.pt-4.pb-4(v-pressable title="Click to expand/collapse" :class="{ 'active': isTacticBreakdownActive }" @click="isTacticBreakdownActive = !isTacticBreakdownActive")
+    span.tactic-item(v-for="tactic in getTacticBreakdown()" :class="{ 'active': isTacticBreakdownActive }" :style="`width: ${tactic[1]}%; background-color: ${hashStringToColor(tactic[0])};`" v-tooltip="tactic[0]")
+        span(:class="{ 'is-sr-only': !isTacticBreakdownActive }") {{ `${tactic[0]}  ${tactic[1]}%` }}
 
 //- Ability table
 .table-container.mb-5
-    table.table.is-striped.is-fullwidth.is-narrow
+    table.table.is-dense.is-striped.is-fullwidth.is-narrow
         thead
             tr
                 th
@@ -441,6 +442,10 @@ DeleteAdversaryConfirmationModal
 </template>
 
 <style scoped>
+.description {
+    overflow-wrap: anywhere;
+}
+
 .button-row {
     row-gap: 0.5rem;
 }
@@ -454,18 +459,18 @@ DeleteAdversaryConfirmationModal
     cursor: grab;
 }
 
-/* Eleven columns. The technique gets what the others leave, and in a wide window it shares the rest with the name. */
+/* Eleven columns. What the others leave goes to the name, and then to the technique. An ordinary word stays whole. */
 .step {
-    min-width: 11.25rem;
-    max-width: 11.25rem;
-    width: 35%;
+    max-width: var(--size-col);
+    min-width: 7.5em;
 }
 .tactic {
-    max-width: 8rem;
+    max-width: 8.5em;
+    overflow-wrap: break-word;
 }
 .technique {
-    max-width: calc(var(--page) - 55.5rem);
-    width: 25%;
+    max-width: var(--size-col);
+    overflow-wrap: break-word;
 }
 
 .step-name {
@@ -481,7 +486,10 @@ DeleteAdversaryConfirmationModal
 
 .table.is-narrow th,
 .table.is-narrow td {
-    padding: 0.25em 0.4em;
+    padding: 0.25em 0.3em;
+}
+.table.is-narrow th {
+    font-size: var(--size-letter-small);
 }
 
 .red-row {
@@ -511,25 +519,29 @@ DeleteAdversaryConfirmationModal
   border-bottom: 3px solid green;
 }
 
+/* As wide as its part of the profile. When the names are shown, a name that has no room goes to the next line. */
 .tactic-breakdown {
-    display: table;
-    width: 100%;
-    overflow: hidden;
-    white-space: nowrap;
+    display: flex;
+    position: relative;
     cursor: pointer;
     user-select: none;
     transform-style: preserve-3d;
 }
+.tactic-breakdown.active {
+    flex-wrap: wrap;
+}
 
 .tactic-item {
-    display: table-cell;
-    line-height: 8px;
-    text-indent: -9999px;
     border-bottom: none !important;
+    height: 0.5rem;
 }
 .tactic-item.active {
-    line-height: 30px;
-    text-indent: 6px;
-    font-size: .7em;
+    flex-grow: 1;
+    font-size: var(--size-letter-small);
+    height: auto;
+    line-height: 2.5;
+    max-width: 100%;
+    min-width: max-content;
+    padding: 0 0.5em;
 }
 </style>

@@ -172,7 +172,7 @@ form.box(ref="element" @submit.prevent="save()" aria-label="Objective")
   margin-left: 0.5rem;
 }
 .count {
-  width: 5rem;
+  width: var(--size-field-small);
 }
 .fact {
   width: 18rem;
@@ -183,6 +183,7 @@ form.box(ref="element" @submit.prevent="save()" aria-label="Objective")
 /* The red of the theme cannot be read on a dark page */
 code {
   color: inherit;
+  font-size: inherit;
 }
 .preview {
   border-left: 3px solid var(--dim, #555);
