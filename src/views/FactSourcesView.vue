@@ -168,4 +168,8 @@ hr.mt-2
 .tile .tile {
   max-width: 100%;
 }
+/* The facts and the rules have few columns, so they stand beside each other as soon as both have room */
+.tile :deep(.table-container > .table:not(.is-dense)) {
+  min-width: calc(0.7 * var(--size-table));
+}
 </style>
