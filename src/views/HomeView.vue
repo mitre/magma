@@ -48,8 +48,8 @@ useFreshLists(() => coreStore.getMainConfig($api));
   .column.wide
     .box.server
       p.has-text-centered.has-text-weight-bold Server
-      span Your Caldera instance is running at <b> {{coreStore.mainConfig["app.contact.http"]}} </b>
-      
+      p.sentence Your Caldera instance is running at
+      b {{ coreStore.mainConfig["app.contact.http"] }}
 
 
 </template>
@@ -72,6 +72,11 @@ useFreshLists(() => coreStore.getMainConfig($api));
 }
 .server b {
   display: block;
+}
+/* Takes the width that is there and asks for none */
+.sentence {
+  min-width: 100%;
+  width: 0;
 }
 /* The address of a server can be long */
 .box.server {

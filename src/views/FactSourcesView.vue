@@ -96,7 +96,7 @@ function downloadSource() {
 <template lang="pug">
 //- Header
 //- In a narrow window the buttons of the chosen source get a line of their own
-.columns.is-multiline.mb-0
+.columns.is-multiline.mb-0.sources-header
     .column.is-narrow.m-0.content
         h2.m-0 Fact Sources
     .column.m-0
@@ -159,6 +159,11 @@ hr.mt-2
 </template>
 
 <style scoped>
+/* The button for a new source stays beside the list */
+.sources-header > .column:nth-child(2) {
+  min-width: max-content;
+}
+
 /* Each part takes a line of its own when it needs it, but never more: a wider table scrolls inside its part */
 .tile .tile {
   max-width: 100%;
