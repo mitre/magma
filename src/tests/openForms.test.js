@@ -78,28 +78,24 @@ const change = (path, data) => JSON.parse(JSON.stringify(data), (key, value) => 
 const typed = new Set();
 test.each(Object.keys(views))("%s leaves a field alone while somebody writes in it", async (file) => {
   const lost = new Set();
-  let before = null;
+  let before = [];
   let buttons = [];
   const findTyped = () => [...document.body.querySelectorAll("input[type=text], input:not([type]), textarea")].filter(({ value }) => value === "text");
   // explore() writes "text" into each empty field before the page reads its data again
-  const later = (path, data) => {
-    if (!before) {
-      before = findTyped();
-      // An editor can still show what the page has dropped. Then the button beside it is off.
-      buttons = before.flatMap((field) => [...field.closest(".modal, form, tr")?.querySelectorAll("button:not(:disabled)") ?? []].map((button) => [button, field]));
-    }
-    return change(path, data);
+  const beforeReadAgain = () => {
+    before = findTyped();
+    // An editor can still show what the page has dropped. Then the button beside it is off.
+    buttons = before.flatMap((field) => [...field.closest(".modal, form, tr")?.querySelectorAll("button:not(:disabled)") ?? []].map((button) => [button, field]));
   };
   const describe = (field) => `${nameOf(fileOf(field) ?? file)}: ${field.id || field.getAttribute("aria-label") || field.placeholder || field.localName}`;
   const onReadAgain = () => {
-    (before ?? []).forEach((field) => {
+    before.forEach((field) => {
       typed.add(describe(field));
       if (!field.isConnected || field.value !== "text") lost.add(describe(field));
     });
     buttons.filter(([button]) => button.isConnected && button.disabled).forEach(([, field]) => lost.add(describe(field)));
-    before = null;
   };
-  await explore(views[file], () => {}, undefined, { later, onReadAgain });
+  await explore(views[file], () => {}, undefined, { later: change, beforeReadAgain, onReadAgain });
   expect([...lost]).toEqual([]);
 }, 300000);
 

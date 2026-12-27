@@ -27,6 +27,7 @@ watch(() => props.modelValue, (value) => {
 });
 
 let focused = ref(false);
+const editor = ref(null);
 
 function highlighter(code) { 
     let lang = languages[props.language];
@@ -51,11 +52,13 @@ function highlighter(code) {
 function updateValue(value) {
     typed = value;
     emit('update:modelValue', value);
+    // The browser says nothing when such a key changes the text, and a window that asks before it closes has to know
+    editor.value.$el.dispatchEvent(new Event("input", { bubbles: true }));
 }
 </script>
 
 <template lang="pug">
-prism-editor.my-editor(:key="editorNumber" :model-value="modelValue" @update:model-value="updateValue" @focus="focused = true" @blur="focused = false" :highlight="highlighter" :line-numbers="lineNumbers" :class="{ focused }")
+prism-editor.my-editor(ref="editor" :key="editorNumber" :model-value="modelValue" @update:model-value="updateValue" @focus="focused = true" @blur="focused = false" :highlight="highlighter" :line-numbers="lineNumbers" :class="{ focused }")
 </template>
 
 <style scoped>

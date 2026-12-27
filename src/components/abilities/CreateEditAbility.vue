@@ -109,6 +109,10 @@ async function validateAndSave() {
     const ability = abilityToEdit.value;
     // The window may have been closed or show another ability in the meantime
     const isStillShown = () => abilityToEdit.value === ability;
+    // The target is optional. Some requirements compare it as soon as the key is there, so an empty one is left out.
+    const requirements = ability.requirements.flatMap(({ relationship_match }) => relationship_match ?? []);
+    const parsers = ability.executors.flatMap((executor) => executor.parsers ?? []).flatMap(({ parserconfigs }) => parserconfigs ?? []);
+    [...requirements, ...parsers].filter(({ target }) => !target).forEach((row) => delete row.target);
     isSaving.value = true;
     saveError.value = "";
     try {

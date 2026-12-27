@@ -118,7 +118,7 @@ hr
         .box.mb-2.mr-2.p-3.ability(v-pressable v-for="ability in filteredAbilities" @click="selectAbility(ability, false)" :key="ability.ability_id")
             .is-flex.is-justify-content-space-between.is-align-items-center.mb-1
                 .is-flex
-                    span.tag.is-small.mr-3 {{ ability.tactic }} 
+                    span.tag.is-value.is-small.mr-3 {{ ability.tactic }} 
                 p.help.mt-0 {{ ability.technique_id }} - {{ ability.technique_name }}
             strong {{ ability.name }}
             p.help.mb-0 {{ ability.description }}   
@@ -140,6 +140,7 @@ ImportAbilityModal
     }
 }
 .box.ability {
+    overflow-wrap: anywhere;
     position: relative;
     cursor: pointer;
     border: 1px solid transparent;

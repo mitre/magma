@@ -8,7 +8,7 @@ const FOCUSABLE = `a[href], button:not([disabled]), ${FIELD}, textarea:not([disa
 
 /*
  * Keyboard use of a modal window: the focus goes to the first field of the window, or to `start`, and stays in
- * the window, Escape closes it, and the focus goes back to where it was.
+ * the window, Escape closes it, and the focus goes back to where it was, or to the menu that held it.
  *   element  ref of the window
  *   isOpen   function that tells if the window is open
  *   start    ref of an element before the first field, with tabindex="-1"
@@ -34,6 +34,8 @@ export function useDialog(element, isOpen, close, start) {
     document.removeEventListener("keydown", onKeydown);
     if (openWindows.includes(element)) openWindows.splice(openWindows.indexOf(element), 1);
     opener?.focus();
+    // An item of a menu is hidden by now, so the button that opens the menu gets the focus
+    if (opener && document.activeElement !== opener) opener.closest(".dropdown")?.querySelector(".dropdown-trigger button")?.focus();
     opener = null;
   }
 

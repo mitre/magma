@@ -384,12 +384,17 @@ describe.each(servers)("the window for a new operation, %s,", (where, isLive) =>
   });
 });
 
-test.each(servers)("a command that is written for an agent goes to this agent, also when the list no longer has it, %s", async (where, isLive) => {
+test.each(servers)("a command that is written for an agent waits while the list does not have this agent, and goes to no other one, %s", async (where, isLive) => {
   await open(OperationsView, () => { useOperationStore().selectedOperationID = operationAnswer.id; }, isLive);
   await click(find("Potential Link"));
   await click(shown().querySelector(".ability"));
-  server.agents = [];
+  server.agents = [agent("two")];
   server.abilities = [];
+  await comeBack();
+  await click(find("Add 1 Potential Link", shown()));
+  expect(sent).toEqual([]);
+  expect(shown().textContent).toContain("The chosen agent is gone");
+  server.agents.push(agent("one"));
   await comeBack();
   await click(find("Add 1 Potential Link", shown()));
   expect(sent[0].body).toMatchObject({ paw: "one", executor: { name: "sh", platform: "linux", command: "ls" } });

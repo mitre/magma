@@ -10,6 +10,7 @@ import { useFilters } from "@/utils/keptFilters";
 import { readAll, useFreshLists } from "@/utils/freshLists";
 import { cartesian } from "@/utils/utils";
 import { useDialog } from "@/utils/dialog";
+import { useCloseQuestion } from "@/utils/question";
 
 const props = defineProps({ 
     active: Boolean,
@@ -21,7 +22,6 @@ const props = defineProps({
 });
 const emit = defineEmits(['select', 'close']);
 const card = ref(null);
-useDialog(card, () => props.active, () => emit("close"));
 
 const $api = inject("$api");
 
@@ -30,6 +30,8 @@ const agentStore = useAgentStore();
 const abilityStore = useAbilityStore();
 
 let selectedPotentialLink = ref({});
+// The list keeps its search, but the command of a chosen link would be lost
+useDialog(card, () => props.active, useCloseQuestion(card, () => Boolean(selectedPotentialLink.value.name), () => emit("close")));
 // The agent and the executor of this link, also when the list of agents changes in the meantime
 let selectedTarget = ref({});
 let selectedPotentialLinkFacts = ref({});
@@ -242,7 +244,7 @@ const selectPotentialLink = async (link) => {
                 .box.mb-2.mr-2.p-3.ability(v-pressable v-for="ability in filteredAbilities" @click="selectPotentialLink(ability)")
                     .is-flex.is-justify-content-space-between.is-align-items-center.mb-1
                         .is-flex
-                            span.tag.is-small.mr-3 {{ ability.tactic }} 
+                            span.tag.is-value.is-small.mr-3 {{ ability.tactic }} 
                         p.help.mt-0 {{ ability.technique_id }} - {{ ability.technique_name }}
                     strong {{ ability.name }}
                     p.help.mb-0 {{ ability.description }}
@@ -305,6 +307,7 @@ textarea{
     min-height: 10vh;
 }
 .box.ability {
+    overflow-wrap: anywhere;
     position: relative;
     cursor: pointer;
     border: 1px solid transparent;
