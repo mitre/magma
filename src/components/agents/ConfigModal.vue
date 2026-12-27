@@ -6,6 +6,7 @@ import { useCoreDisplayStore } from "../../stores/coreDisplayStore";
 import { storeToRefs } from "pinia";
 import { describeError, showError } from "@/utils/errorUtil";
 import { keepTyped, readAll, useFreshLists } from "@/utils/freshLists";
+import { useDialog } from "@/utils/dialog";
 
 const $api = inject("$api");
 
@@ -15,6 +16,8 @@ const abilityStore = useAbilityStore();
 const { abilities } = storeToRefs(abilityStore);
 const coreDisplayStore = useCoreDisplayStore();
 const { modals } = storeToRefs(coreDisplayStore);
+const card = ref(null);
+useDialog(card, () => modals.value.agents.showConfig, () => { modals.value.agents.showConfig = false; });
 
 // A copy, so that "Close" leaves everything as it was
 const config = ref({});
@@ -137,9 +140,9 @@ function addDeadmanAbility(id) {
 <template lang="pug">
 .modal(:class="{ 'is-active': modals.agents.showConfig }")
     .modal-background(@click="modals.agents.showConfig = false")
-    .modal-card 
+    .modal-card(ref="card" role="dialog" aria-modal="true" aria-labelledby="agent-configuration-title")
         header.modal-card-head 
-            p.modal-card-title Agent Configuration
+            p#agent-configuration-title.modal-card-title Agent Configuration
         .modal-card-body 
             table
                 col(width="35%")

@@ -3,17 +3,20 @@ import { ref, inject, onMounted } from "vue";
 import { storeToRefs } from "pinia";
 import { useCoreDisplayStore } from "../../stores/coreDisplayStore";
 import { useOperationStore } from '../../stores/operationStore';
+import { useDialog } from "@/utils/dialog";
 const coreDisplayStore = useCoreDisplayStore();
 const { modals } = storeToRefs(coreDisplayStore);
+const card = ref(null);
+useDialog(card, () => modals.value.operations.showDetails, () => { modals.value.operations.showDetails = false; });
 const operationStore = useOperationStore();
 </script>
 
 <template lang="pug">
 .modal(:class="{ 'is-active': modals.operations.showDetails }")
     .modal-background(@click="modals.operations.showDetails = false")
-    .modal-card
+    .modal-card(ref="card" role="dialog" aria-modal="true" aria-labelledby="operation-details-title")
         header.modal-card-head 
-            p.modal-card-title Operation Details
+            p#operation-details-title.modal-card-title Operation Details
         .modal-card-body(v-if="operationStore.currentOperation")
             table.table.is-fullwidth.is-striped
                 tbody

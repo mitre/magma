@@ -15,12 +15,15 @@ import { useObjectiveStore } from "@/stores/objectiveStore";
 import ObjectiveSummary from "@/components/objectives/ObjectiveSummary.vue";
 
 import cron from "cron-validate";
+import { useDialog } from "@/utils/dialog";
 
 const $api = inject("$api");
 const { once, isSending } = useOnce();
 
 const coreDisplayStore = useCoreDisplayStore();
 const { modals } = storeToRefs(coreDisplayStore);
+const card = ref(null);
+useDialog(card, () => modals.value.schedules.showCreate, () => closeModal());
 const adversaryStore = useAdversaryStore();
 const scheduleStore = useScheduleStore();
 const coreStore = useCoreStore();
@@ -195,9 +198,9 @@ async function callApi() {
 <template lang="pug">
 .modal(:class="{ 'is-active': modals.schedules.showCreate }")
   .modal-background(@click="closeModal()")
-  .modal-card
+  .modal-card(ref="card" role="dialog" aria-modal="true" aria-labelledby="edit-schedule-title")
     header.modal-card-head
-      p.modal-card-title {{ scheduleStore.currentSchedule ? "Update" : "Create New" }} Schedule
+      p#edit-schedule-title.modal-card-title {{ scheduleStore.currentSchedule ? "Update" : "Create New" }} Schedule
     .modal-card-body
       .field.is-horizontal
         .field-label.is-normal

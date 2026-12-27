@@ -29,12 +29,6 @@ const NO_NAME = "has no name";
 const NO_FOCUS = "does not take the keyboard";
 const NO_ESCAPE = "stays open on Escape";
 const NO_RETURN = "does not give the keyboard back";
-// These windows are older than this test. An entry has to go when its window is repaired: useDialog() in dialog.js does most of it.
-const olderWindows = [
-  "AbilitySelection", "AddPotentialLinkModal", "ConfigModal", "CreateEditAbility", "CreateModal", "CreateScheduleModal", "DeployModal",
-  "operations/DetailsModal",
-];
-const known = Object.fromEntries(olderWindows.map((name) => [name, [NO_WINDOW, NO_NAME, NO_FOCUS, NO_ESCAPE]]));
 
 // What is wrong with each window
 const windows = new Map();
@@ -70,7 +64,8 @@ test.each(Object.keys(views))("the windows of %s are opened", async (file) => {
 
 test("every window can be used with the keyboard and a screen reader", () => {
   const faulty = Object.fromEntries([...windows].filter(([, faults]) => faults.size).map(([part, faults]) => [part, [...faults]]));
-  expect(faulty).toEqual(known);
+  // useDialog() in dialog.js does most of what a new window needs
+  expect(faulty).toEqual({});
   // As many as today. Lower it only with a reason.
   expect(windows.size).toBeGreaterThanOrEqual(20);
 });

@@ -14,12 +14,15 @@ import { describeFailure } from "@/utils/errorUtil";
 import { useFreshLists } from "@/utils/freshLists";
 import { NO_ADVERSARY, useOperationChoices } from "@/utils/operationChoices";
 import { useOnce } from "@/utils/saving";
+import { useDialog } from "@/utils/dialog";
 
 const $api = inject("$api");
 const { once, isSending } = useOnce();
 
 const coreDisplayStore = useCoreDisplayStore();
 const { modals } = storeToRefs(coreDisplayStore);
+const card = ref(null);
+useDialog(card, () => modals.value.operations.showCreate, () => { modals.value.operations.showCreate = false; });
 const adversaryStore = useAdversaryStore();
 const operationStore = useOperationStore();
 const coreStore = useCoreStore();
@@ -96,9 +99,9 @@ async function createOperation() {
 <template lang="pug">
 .modal(:class="{ 'is-active': modals.operations.showCreate }")
     .modal-background(@click="modals.operations.showCreate = false")
-    .modal-card
+    .modal-card(ref="card" role="dialog" aria-modal="true" aria-labelledby="new-operation-title")
         header.modal-card-head 
-            p.modal-card-title Start New Operation
+            p#new-operation-title.modal-card-title Start New Operation
         .modal-card-body
             .field.is-horizontal
                 .field-label.is-normal 

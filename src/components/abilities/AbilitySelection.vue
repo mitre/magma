@@ -8,12 +8,15 @@ import CreateEditAbility from "@/components/abilities/CreateEditAbility.vue";
 import AutoSuggest from "@/components/core/AutoSuggest.vue";
 import { useFilters } from "@/utils/keptFilters";
 import { useFreshLists } from "@/utils/freshLists";
+import { useDialog } from "@/utils/dialog";
 
 const props = defineProps({ 
     active: Boolean,
     canCreate: Boolean
 });
 const emit = defineEmits(['select', 'close']);
+const card = ref(null);
+useDialog(card, () => props.active, () => emit("close"));
 
 const $api = inject("$api");
 
@@ -63,9 +66,9 @@ function createAbility() {
 <template lang="pug">
 .modal(:class="{ 'is-active': props.active }")
     .modal-background(@click="emit('close')")
-    .modal-card
+    .modal-card(ref="card" role="dialog" aria-modal="true" aria-labelledby="select-ability-title")
         header.modal-card-head
-            p.modal-card-title Select Ability
+            p#select-ability-title.modal-card-title Select Ability
         .modal-card-body
             form(@submit.prevent)
                 .field

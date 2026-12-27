@@ -9,6 +9,7 @@ import { useAbilityStore } from "@/stores/abilityStore";
 import { useFilters } from "@/utils/keptFilters";
 import { readAll, useFreshLists } from "@/utils/freshLists";
 import { cartesian } from "@/utils/utils";
+import { useDialog } from "@/utils/dialog";
 
 const props = defineProps({ 
     active: Boolean,
@@ -19,6 +20,8 @@ const props = defineProps({
     isSending: { type: Boolean, default: false }
 });
 const emit = defineEmits(['select', 'close']);
+const card = ref(null);
+useDialog(card, () => props.active, () => emit("close"));
 
 const $api = inject("$api");
 
@@ -178,9 +181,9 @@ const selectPotentialLink = async (link) => {
 <template lang="pug">
 .modal(:class="{ 'is-active': props.active }")
     .modal-background(@click="emit('close')")
-    .modal-card
+    .modal-card(ref="card" role="dialog" aria-modal="true" aria-labelledby="potential-links-title")
         header.modal-card-head 
-            p.modal-card-title Add Potential Links
+            p#potential-links-title.modal-card-title Add Potential Links
         .modal-card-body(v-if="!selectedPotentialLink.name")
             .field.is-horizontal
                 .field-label.is-normal 

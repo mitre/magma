@@ -9,6 +9,7 @@ import CodeEditor from "@/components/core/CodeEditor.vue";
 import AutoSuggest from "@/components/core/AutoSuggest.vue";
 import { readAll, useFreshLists } from "@/utils/freshLists";
 import { useOnce } from "@/utils/saving";
+import { useDialog } from "@/utils/dialog";
 
 const props = defineProps({
   ability: Object,
@@ -16,6 +17,8 @@ const props = defineProps({
   creating: Boolean,
 });
 const emit = defineEmits(["close"]);
+const card = ref(null);
+useDialog(card, () => props.active, () => emit("close"));
 
 const $api = inject("$api");
 const { changeOnce } = useOnce();
@@ -131,9 +134,9 @@ async function deleteAbility() {
 <template lang="pug">
 .modal(:class="{ 'is-active': props.active }")
     .modal-background(@click="emit('close')")
-    .modal-card 
+    .modal-card(ref="card" role="dialog" aria-modal="true" aria-labelledby="edit-ability-title")
         header.modal-card-head 
-            p.modal-card-title {{ props.creating ? 'Create' : 'Edit' }} Ability
+            p#edit-ability-title.modal-card-title {{ props.creating ? 'Create' : 'Edit' }} Ability
         //- What is changed while the server saves would be neither sent nor kept
         .modal-card-body.content.m-0(:inert="isSaving || null")
             form(@submit.prevent)

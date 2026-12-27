@@ -10,6 +10,7 @@ import { readAll, useFreshLists } from "@/utils/freshLists";
 import { getSystemName } from "@/utils/abilityUtil";
 import { storeToRefs } from "pinia";
 import { toast } from "bulma-toast";
+import { useDialog } from "@/utils/dialog";
 
 const $api = inject("$api");
 
@@ -19,6 +20,8 @@ const abilityStore = useAbilityStore();
 const { abilities } = storeToRefs(abilityStore);
 const coreDisplayStore = useCoreDisplayStore();
 const { modals } = storeToRefs(coreDisplayStore);
+const card = ref(null);
+useDialog(card, () => modals.value.agents.showDeploy, () => { modals.value.agents.showDeploy = false; });
 
 const authStore = useAuthStore();
 
@@ -122,9 +125,9 @@ function copyCommandToClipboard(command) {
 <template lang="pug">
 .modal(:class="{ 'is-active': modals.agents.showDeploy }")
     .modal-background(@click="modals.agents.showDeploy = false")
-    .modal-card 
+    .modal-card(ref="card" role="dialog" aria-modal="true" aria-labelledby="deploy-agent-title")
         header.modal-card-head 
-            p.modal-card-title Deploy an agent 
+            p#deploy-agent-title.modal-card-title Deploy an agent 
         .modal-card-body 
             p.mb-4(v-if="explainTeam(authStore.group)") {{ explainTeam(authStore.group) }}
             form.has-text-centered(@submit.prevent)
