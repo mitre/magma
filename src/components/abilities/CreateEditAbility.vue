@@ -10,6 +10,7 @@ import AutoSuggest from "@/components/core/AutoSuggest.vue";
 import { readAll, useFreshLists } from "@/utils/freshLists";
 import { useOnce } from "@/utils/saving";
 import { useDialog } from "@/utils/dialog";
+import { useCloseQuestion } from "@/utils/question";
 
 const props = defineProps({
   ability: Object,
@@ -18,7 +19,9 @@ const props = defineProps({
 });
 const emit = defineEmits(["close"]);
 const card = ref(null);
-useDialog(card, () => props.active, () => emit("close"));
+const isOpen = () => props.active;
+const closeOrAsk = useCloseQuestion(card, isOpen, () => emit("close"));
+useDialog(card, isOpen, closeOrAsk);
 
 const $api = inject("$api");
 const { changeOnce } = useOnce();

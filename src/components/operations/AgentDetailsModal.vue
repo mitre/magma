@@ -7,6 +7,7 @@ import { tryChange, useOnce } from "@/utils/saving";
 import { getAgentStatus } from "@/utils/agentUtil.js";
 import { getSystemName } from "@/utils/abilityUtil";
 import { useDialog } from "@/utils/dialog";
+import { useCloseQuestion } from "@/utils/question";
 
 const $api = inject("$api");
 const { changeOnce } = useOnce();
@@ -25,9 +26,11 @@ let showDetails = ref(false);
 let showActions = ref(false);
 
 const card = ref(null);
-useDialog(card, () => modals.value.operations.showAgentDetails, () => { modals.value.operations.showAgentDetails = false; });
+const isOpen = () => modals.value.operations.showAgentDetails;
+const closeOrAsk = useCloseQuestion(card, isOpen, () => { modals.value.operations.showAgentDetails = false; });
+useDialog(card, isOpen, closeOrAsk);
 
-function saveAgent() {
+async function saveAgent() {
   // Validate group
   if (!selectedAgent.value.group) {
     validation.group = "Group cannot be empty";
@@ -68,7 +71,7 @@ function saveAgent() {
     !validation.beaconTimer &&
     !validation.watchdogTimer
   ) {
-    tryChange("agent", "saved", () => agentStore.saveSelectedAgent($api));
+    if (await tryChange("agent", "saved", () => agentStore.saveSelectedAgent($api))) closeOrAsk.noteSaved();
   }
 }
 

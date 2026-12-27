@@ -2,6 +2,7 @@
 import { computed, nextTick, ref } from "vue";
 
 import { useDialog } from "@/utils/dialog";
+import { useCloseQuestion } from "@/utils/question";
 import { getSystemIcon, getSystemName, sortSystems } from "@/utils/abilityUtil";
 import { addUse, findVariables, removeUse, setValue, skippedSystems } from "@/utils/profileSteps";
 import { isFoundOnly } from "@/utils/knownValues";
@@ -18,7 +19,7 @@ const card = ref(null);
 const title = ref(null);
 const knownValues = ref(null);
 // Starts at the title: the known values come before the first field, but they are loaded after the window opens
-useDialog(card, () => true, () => emit("close"), title);
+useDialog(card, () => true, useCloseQuestion(card, () => true, () => emit("close")), title);
 
 // The variables of the commands, and any other value that the step came with: { linux: ["dir.path"] }
 const variables = computed(() => {

@@ -16,6 +16,7 @@ import ObjectiveSummary from "@/components/objectives/ObjectiveSummary.vue";
 
 import cron from "cron-validate";
 import { useDialog } from "@/utils/dialog";
+import { useCloseQuestion } from "@/utils/question";
 
 const $api = inject("$api");
 const { once, isSending } = useOnce();
@@ -23,7 +24,9 @@ const { once, isSending } = useOnce();
 const coreDisplayStore = useCoreDisplayStore();
 const { modals } = storeToRefs(coreDisplayStore);
 const card = ref(null);
-useDialog(card, () => modals.value.schedules.showCreate, () => closeModal());
+const isOpen = () => modals.value.schedules.showCreate;
+const closeOrAsk = useCloseQuestion(card, isOpen, () => closeModal());
+useDialog(card, isOpen, closeOrAsk);
 const adversaryStore = useAdversaryStore();
 const scheduleStore = useScheduleStore();
 const coreStore = useCoreStore();

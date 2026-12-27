@@ -7,6 +7,7 @@ import { storeToRefs } from "pinia";
 import { describeError, showError } from "@/utils/errorUtil";
 import { keepTyped, readAll, useFreshLists } from "@/utils/freshLists";
 import { useDialog } from "@/utils/dialog";
+import { useCloseQuestion } from "@/utils/question";
 
 const $api = inject("$api");
 
@@ -17,7 +18,9 @@ const { abilities } = storeToRefs(abilityStore);
 const coreDisplayStore = useCoreDisplayStore();
 const { modals } = storeToRefs(coreDisplayStore);
 const card = ref(null);
-useDialog(card, () => modals.value.agents.showConfig, () => { modals.value.agents.showConfig = false; });
+const isOpen = () => modals.value.agents.showConfig;
+const closeOrAsk = useCloseQuestion(card, isOpen, () => { modals.value.agents.showConfig = false; });
+useDialog(card, isOpen, closeOrAsk);
 
 // A copy, so that "Close" leaves everything as it was
 const config = ref({});

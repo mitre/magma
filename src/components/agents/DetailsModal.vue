@@ -7,6 +7,7 @@ import { tryChange, useOnce } from "@/utils/saving";
 import { getAgentStatus } from "@/utils/agentUtil.js";
 import { getSystemName } from "@/utils/abilityUtil";
 import { useDialog } from "@/utils/dialog";
+import { useCloseQuestion } from "@/utils/question";
 
 const $api = inject("$api");
 const { changeOnce } = useOnce();
@@ -17,7 +18,9 @@ const coreDisplayStore = useCoreDisplayStore();
 const { modals } = storeToRefs(coreDisplayStore);
 
 const card = ref(null);
-useDialog(card, () => modals.value.agents.showDetails, () => { modals.value.agents.showDetails = false; });
+const isOpen = () => modals.value.agents.showDetails;
+const closeOrAsk = useCloseQuestion(card, isOpen, () => { modals.value.agents.showDetails = false; });
+useDialog(card, isOpen, closeOrAsk);
 
 let validation = reactive({
     group: "",
@@ -25,7 +28,7 @@ let validation = reactive({
     watchdogTimer: ""
 });
 
-function saveAgent() {
+async function saveAgent() {
     // Validate group
     if (!selectedAgent.value.group) {
         validation.group = "Group cannot be empty";
@@ -57,7 +60,7 @@ function saveAgent() {
 
     // If all inputs pass validation, save
     if (!validation.group && !validation.beaconTimer && !validation.watchdogTimer) {
-        tryChange("agent", "saved", () => agentStore.saveSelectedAgent($api));
+        if (await tryChange("agent", "saved", () => agentStore.saveSelectedAgent($api))) closeOrAsk.noteSaved();
     }
 }
 
