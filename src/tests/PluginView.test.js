@@ -4,6 +4,7 @@ import { vi } from "vitest";
 import { useCoreStore } from "../stores/coreStore";
 import { PLUGIN_STATES } from "../utils/pluginUtil";
 import PluginView from "../views/PluginView.vue";
+import { findRule, readRules } from "./styleRules";
 
 // What is on the pages of the plugins is not the subject here
 vi.mock("vue", async (importOriginal) => ({ ...(await importOriginal()), defineAsyncComponent: () => ({ template: "<h2>Newer plugin</h2>" }) }));
@@ -62,4 +63,15 @@ test.each(plugins)("the page of the plugin %s says when the plugin is off", asyn
       wrapper.unmount();
     }
   }
+});
+
+// The plugin decides how wide its page is. A wide one scrolls in its frame, and so does what is placed freely in it, such as the
+// words for a screen reader. The menu and the tabs stay where they are.
+const { rules } = readRules(["overflow-x", "position"]);
+test.each(found)("the page of the plugin %s scrolls by itself", async (name) => {
+  const { wrapper } = open(name, [{ name, enabled: true, state: "on" }]);
+  await flushPromises();
+  const frame = wrapper.find("h2").element.parentElement;
+  expect(["overflow-x", "position"].map((property) => findRule(rules, frame, property)?.value)).toEqual(["auto", "relative"]);
+  wrapper.unmount();
 });

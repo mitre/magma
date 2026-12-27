@@ -131,13 +131,22 @@ loadComp();
 
 <template lang="pug">
 p(v-if="isOff") This plugin is off.
-component(v-else-if="pluginComponent && !isUsingLegacy" :is="pluginComponent")
+.plugin-page(v-else-if="pluginComponent && !isUsingLegacy")
+  component(:is="pluginComponent")
 .warning(v-if="isUsingLegacy && !isOff")
   h2 Warning: You're currently using the legacy plugin interface for {{props.pluginName}}. While it might function, we cannot guarantee its full compatibility or stability. For the best experience, we recommend updating to the latest UI version.
 .container(id="legacyContainer")
 </template>
 
 <style>
+/* A page that is wider than the window scrolls by itself. The menu and the tabs stay where they are. */
+.plugin-page {
+  /* Room for the columns of a page, which begin and end a little outside of it */
+  margin: -0.75rem;
+  padding: 0.75rem;
+  overflow-x: auto;
+  position: relative;
+}
 iframe {
   width: 100%;
   height: 100%;
