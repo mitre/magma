@@ -29,7 +29,11 @@ let filteredAdversaries = computed(() => {
     return adversaries.value.filter((adversary) => adversary.name.toLowerCase().includes(filters.searchQuery.toLowerCase()));
 });
 
-const readAgain = useFreshLists(() => readAll(abilityStore.getAbilities($api), adversaryStore.getAdversaries($api), objectiveStore.getObjectives($api)));
+// The abilities first, or a step would look for a moment as if its ability were not on this server
+const readAgain = useFreshLists(async () => {
+    await readAll(abilityStore.getAbilities($api));
+    await readAll(adversaryStore.getAdversaries($api), objectiveStore.getObjectives($api));
+});
 
 function openDropdown() {
     if (isAdversaryDropdownOpen.value) return;

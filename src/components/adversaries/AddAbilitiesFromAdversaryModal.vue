@@ -23,7 +23,11 @@ const { abilities } = storeToRefs(abilityStore);
 
 const card = ref(null);
 useDialog(card, () => props.active, () => emit('close'));
-useFreshLists(() => readAll(abilityStore.getAbilities($api), adversaryStore.getAdversaries($api)), () => props.active);
+// The abilities first, or a step would look for a moment as if its ability were not on this server
+useFreshLists(async () => {
+    await readAll(abilityStore.getAbilities($api));
+    await readAll(adversaryStore.getAdversaries($api));
+}, () => props.active);
 
 const adversaryId = ref("");
 const steps = ref([]);
