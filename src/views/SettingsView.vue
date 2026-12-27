@@ -22,8 +22,9 @@ watch(mainConfig, () => {
 
 useFreshLists(() => coreStore.getMainConfig($api));
 
-function isSettingChanged(setting) {
-    return settings.value[setting] === mainConfig.value[setting];
+// A list is another object each time, so its text is compared
+function isAsSaved(setting) {
+    return JSON.stringify(settings.value[setting]) === JSON.stringify(mainConfig.value[setting]);
 }
 
 async function updateSetting(setting) {
@@ -32,7 +33,7 @@ async function updateSetting(setting) {
         await coreStore.updateMainConfigSetting($api, setting, value);
         received[setting] = value;
     } catch(error) {
-        settings.value[setting] = mainConfig.value[setting];
+        // What was typed stays, so that it can be put right. "Reset" brings the old value back
         const reason = error.response?.data?.error || error.message;
         toast({
             message: document.createTextNode(`Could not update ${setting}: ${reason}`),
@@ -63,11 +64,11 @@ hr
                         .control
                             input.input(v-model="settings[setting]")
                         .control
-                            button.button(@click="settings[setting] = mainConfig[setting]" v-tooltip="'Reset'" :disabled="isSettingChanged(setting)")
+                            button.button(@click="settings[setting] = mainConfig[setting]" v-tooltip="'Reset'" :disabled="isAsSaved(setting)")
                                 span.icon 
                                     font-awesome-icon(icon="fas fa-undo")
                         .control
-                            button.button.is-primary(@click="updateSetting(setting)" :disabled="isSettingChanged(setting)") Update
+                            button.button.is-primary(@click="updateSetting(setting)" :disabled="isAsSaved(setting)") Update
 </template>
 
 <style scoped>
