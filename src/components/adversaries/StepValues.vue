@@ -28,6 +28,11 @@ function openTexts(row) {
     const [found, any] = [true, false].map((isFound) => open.filter((trait) => isFoundOnly(row.ability, trait) === isFound).join(", "));
     return [any && `Every known value of ${any}`, found && `Every value of ${found} found by the agent`].filter(Boolean);
 }
+
+// The name of a fact goes on in the next line after a dot, not inside a word
+function atDots(text) {
+    return text.split(/(?<=\.)/);
+}
 </script>
 
 <template lang="pug">
@@ -36,11 +41,17 @@ function openTexts(row) {
     span.value(v-for="{ system, trait, value } in givenValues(row)" :key="`${system} ${trait}`")
         font-awesome-icon.mr-1(:icon="getSystemIcon(system)")
         span.is-sr-only {{ getSystemName(system) }}
-        | {{ trait }} = #[code {{ value }}]
+        template(v-for="part in atDots(trait)")
+            | {{ part }}
+            wbr
+        | &#32;= #[code {{ value }}]
     span.has-text-warning(v-if="skippedText(row)") {{ skippedText(row) }}
     template(v-for="text in openTexts(row)" :key="text")
         | {{ " " }}
-        span.open {{ text }}
+        span.open
+            template(v-for="part in atDots(text)")
+                | {{ part }}
+                wbr
 </template>
 
 <style scoped>
@@ -55,7 +66,7 @@ function openTexts(row) {
     color: inherit;
     font-size: inherit;
     white-space: pre-wrap;
-    padding: 0 0.25em;
+    padding: 0;
 }
 .open {
     color: #b5b5b5;
