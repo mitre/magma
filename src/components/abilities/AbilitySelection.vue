@@ -93,8 +93,8 @@ function createAbility() {
                 a(v-pressable v-if="hasFiltersApplied" @click="clearFilters()") Clear filters
             hr.mt-3
             .card.p-3.mb-2.pointer(v-pressable v-for="ability in filteredAbilities" @click="emit('select', ability)")
-                .is-flex.is-justify-content-space-between.is-align-items-center
-                    span.tag.is-small {{ ability.tactic }} 
+                .is-flex.is-flex-wrap-wrap.is-justify-content-space-between.is-align-items-center
+                    span.tag.is-small.is-value {{ ability.tactic }} 
                     p.help.mt-0 {{ ability.technique_id }} - {{ ability.technique_name }}
                 p.mt-1 {{ ability.name }}
                 p.help {{ ability.description }}
@@ -112,6 +112,7 @@ CreateEditAbility(v-if="props.canCreate" :ability="newAbility" :active="showCrea
 <style scoped>
 .card {
     border: 1px solid transparent;
+    overflow-wrap: anywhere;
     user-select: none;
 }
 .card:hover {

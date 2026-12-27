@@ -281,7 +281,7 @@ function addStepsFromAdversary(rows) {
         button.button.is-small.ml-2(type="button" aria-label="Edit name and description")
             span.icon
                 font-awesome-icon(icon="fas fa-pencil-alt")
-    p.pointer {{ selectedAdversary.description }}
+    p.pointer.description {{ selectedAdversary.description }}
 form.mb-4(v-else @submit.prevent)
     .field
         .control
@@ -441,6 +441,10 @@ DeleteAdversaryConfirmationModal
 </template>
 
 <style scoped>
+.description {
+    overflow-wrap: anywhere;
+}
+
 .button-row {
     row-gap: 0.5rem;
 }

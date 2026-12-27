@@ -132,6 +132,13 @@ form {
 .modal-card-foot {
     padding: 10px;
 }
+/* The name of an ability can be long */
+.modal-card-title {
+    flex-shrink: 1;
+    line-height: 1.2;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
 fieldset.box {
     /* A browser makes it as wide as its contents, unless this says otherwise */
     min-width: 0;
