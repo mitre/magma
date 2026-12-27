@@ -4,6 +4,7 @@ import { vi } from "vitest";
 
 import App from "../App.vue";
 import router from "../router.js";
+import { CHANGES, WAIT, tellEverything } from "./changesServer";
 import objects from "./fixtures/serverObjects.json";
 
 // For tests about going from page to page, and about what somebody else changes in the meantime. Opens the whole web interface
@@ -34,6 +35,8 @@ const makers = {
 export const OLD = ["first", "second"];
 export const NEW = "third";
 const copy = (value) => structuredClone(value);
+// How often the server looks if there is something new, in ms
+const LOOK = 500;
 
 export function makeServer() {
   const lists = Object.fromEntries(Object.entries(makers).map(([name, make]) => [name, OLD.map((word, index) => make(word, ["linux", "windows"][index]))]));
@@ -50,7 +53,7 @@ export function makeServer() {
   };
   const server = {
     lists,
-    // "GET agents", one for each request
+    // "GET agents", one for each request. A question for changes is "ASK changes", because it changes nothing.
     requests: [],
     // A request waits for this
     gate: null,
@@ -81,7 +84,27 @@ export function makeServer() {
     if (!lists[name]) return { status: 200, data: [] };
     return { status: 200, data: copy(id ? lists[name].find((item) => Object.values(item).includes(id)) ?? {} : method === "GET" ? lists[name] : lists[name][0]) };
   };
-  const ask = (method) => async (url) => {
+  // Without a marker the page loads everything. With one it gets its answer when something is new, or after a while: what is
+  // new, and the open operation. The marker is what the page knows.
+  async function answerChanges({ since, operation }, signal) {
+    const look = () => JSON.stringify([...lists.operations, ...lists.agents].map((item) => JSON.stringify(item)));
+    for (let time = 0; since === look() && time < WAIT && !signal.aborted; time += LOOK) await new Promise((resolve) => { setTimeout(resolve, LOOK); });
+    const known = new Set(JSON.parse(since ?? "[]"));
+    const { operations, agents, ...all } = tellEverything(lists, operation);
+    const isNew = (kind, index) => !known.has(JSON.stringify(lists[kind][index]));
+    return { status: 200, data: copy({
+      ...all, access: ["RED", "APP"], cursor: look(), reset: !since,
+      operations: operations.filter(({ id }, index) => id === operation || isNew("operations", index)),
+      agents: agents.filter((_, index) => isNew("agents", index)),
+    }) };
+  }
+  const askChanges = (question, { signal }) => {
+    server.requests.push("ASK changes");
+    const canceled = new Promise((_, reject) => { signal.addEventListener("abort", () => reject(new Error("canceled"))); });
+    return Promise.race([canceled, Promise.resolve(server.gate).then(() => answerChanges(question, signal))]);
+  };
+  const ask = (method) => async (url, ...given) => {
+    if (url === CHANGES) return askChanges(...given);
     const path = url.replace(/^\/api\/v2\/|^\//, "");
     const request = `${method} ${path}`;
     server.requests.push(request);

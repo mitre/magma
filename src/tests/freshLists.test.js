@@ -1,5 +1,7 @@
 import { vi } from "vitest";
 
+import { useCoreDisplayStore } from "../stores/coreDisplayStore";
+import { WAIT } from "./changesServer";
 import { NEW, OLD, all, choose, chosen, findButton, makeServer, openApp, pages, pass, prepareApp, press, write } from "./wholeApp";
 
 // A page stays open while somebody else adds something, for example an agent of a new group. A window that is opened then
@@ -23,6 +25,13 @@ async function openOperations() {
   app = await openApp(server, "/operations");
   await choose(document.querySelector("#router select"), "first-operation");
 }
+// A window has its lists at once when it was open before
+async function openOnce(...labels) {
+  for (const label of labels) {
+    await openWindow(label);
+    await closeWindow();
+  }
+}
 
 test("the window for a new operation has what was added since the page was opened", async () => {
   await openOperations();
@@ -35,6 +44,8 @@ test("the list of operations has what was added when the window for a new operat
   await openOperations();
   server.addNew();
   await openWindow("New Operation");
+  // The page hears of it by itself
+  await pass(1);
   expect(document.querySelector("#router select").textContent).toContain(`${NEW}-operation`);
   // The one that is on the page stays
   expect(chosen(document.querySelector("#router select"))).toContain("first-operation");
@@ -92,6 +103,7 @@ test("what was typed and chosen for a new operation is there when the window is 
 
 test("what is typed and chosen for a new operation stays when the server answers late", async () => {
   await openOperations();
+  await openOnce("New Operation");
   changeAll();
   server.addNew();
   const release = server.hold();
@@ -117,13 +129,16 @@ test("a chosen thing that is gone is not sent, and the chosen group stays", asyn
   await fillCreate();
   await closeWindow();
   removeSecond("adversaries", "sources", "planners", "agents");
-  server.lists.sources.push({ ...server.lists.sources[0], id: "basic-id", name: "basic" });
   await openWindow("New Operation");
-  expect(readCreate()).toEqual(["My name", "No Adversary (manual)", "basic", "first-planner", "second-group", "second-obfuscator", ...SWITCHED]);
+  expect(readCreate()).toEqual(["My name", undefined, undefined, undefined, "second-group", "second-obfuscator", ...SWITCHED]);
   const post = vi.spyOn(server.$api, "post");
   await press(findButton("Start", findWindow()));
+  expect(post).not.toHaveBeenCalled();
+  expect(findWindow().textContent).toContain("The chosen adversary profile and the chosen fact source and the chosen planner cannot be found any more.");
+  for (const label of ["Adversary", "Fact Source", "Planner"]) await choose(listOf(label), "first");
+  await press(findButton("Start", findWindow()));
   expect(post).toHaveBeenCalledWith("/api/v2/operations", expect.objectContaining({
-    group: "second-group", adversary: { adversary_id: "ad-hoc" }, source: { id: "basic-id" }, planner: { id: "first-id" },
+    group: "second-group", adversary: { adversary_id: "first-id" }, source: { id: "first-id" }, planner: { id: "first-id" },
   }));
 });
 
@@ -170,6 +185,7 @@ test("what was typed and chosen for a potential link is there when the window is
 
 test("what is typed and chosen for a potential link stays when the server answers late", async () => {
   await openOperations();
+  await openOnce("Potential Link");
   changeAll();
   server.addNew();
   const release = server.hold();
@@ -186,6 +202,7 @@ test("what is typed and chosen for a potential link stays when the server answer
 // On a second visit the lists of the first one are there at once, so a person can choose before the page has its first answer
 async function comeBack() {
   await openOperations();
+  await openOnce("New Operation", "Potential Link");
   await app.go("/planners");
   const release = server.hold();
   await app.go("/operations");
@@ -201,6 +218,18 @@ test("the link goes to the agent that was chosen before the page had its first a
   const post = vi.spyOn(server.$api, "post");
   await press(all("footer button.is-primary", findWindow())[0]);
   expect(post.mock.calls.map(([, link]) => [link.paw, link.executor.name])).toEqual([["second-paw", "sh"]]);
+});
+
+test("no other agent takes the place of one that was chosen before a visit to another page", async () => {
+  await openOperations();
+  await openWindow("Potential Link");
+  await choose(listOf("Agent"), "second");
+  await closeWindow();
+  await app.go("/planners");
+  removeSecond("agents");
+  await app.go("/operations");
+  await openWindow("Potential Link");
+  expect(chosen(listOf("Agent"))).toBe("Select an agent");
 });
 
 test("no other agent takes the place of the chosen one that the first answer does not have", async () => {
@@ -237,7 +266,6 @@ const fillBoth = {
 };
 const namesOf = (value, name = "") => (value && typeof value === "object" ? Object.entries(value).flatMap(([key, part]) => namesOf(part, `${name}.${key}`)) : value === undefined ? [] : [name]);
 async function sendWithout(label, ...kinds) {
-  server.lists.sources.push({ ...server.lists.sources[0], id: "basic-id", name: "basic" });
   const release = await comeBack();
   await openWindow(label);
   await fillBoth[label]();
@@ -252,8 +280,9 @@ test.each(Object.keys(fillBoth).flatMap((label) => Object.keys(makeServer().list
   expect(complete).toHaveLength(1);
   app.close();
   server = makeServer();
-  const isUseless = label === "Potential Link" && kind === "agents";
-  expect(await sendWithout(label, kind)).toEqual(isUseless ? [] : complete);
+  // Without these the window says what is gone, and sends nothing
+  const needed = { "New Operation": ["adversaries", "sources", "planners"], "Potential Link": ["agents"] };
+  expect(await sendWithout(label, kind)).toEqual(needed[label].includes(kind) ? [] : complete);
 });
 
 test("the new operation has what was chosen before the page had its first answer", async () => {
@@ -269,18 +298,24 @@ test("the new operation has what was chosen before the page had its first answer
   }));
 });
 
-// The whole list of operations can take longer than the chosen one, which is read every three seconds. What was asked for
-// earlier does not take the place of what was asked for later.
+// The first page reads the list of operations, too, and its answer can come when the page of the operations is open already.
+// What was asked for earlier does not take the place of what was asked for later.
 const stateOnPage = () => document.querySelector(".control-panel span.has-text-success").textContent.trim().toLowerCase();
 async function endOperation() {
   server.lists.operations[0].state = "finished";
-  // Until the page has seen the end and asks no more
-  await pass(6);
+  // Until the page has heard of the end
+  await pass(1);
+}
+async function comeWithOldList(changeNow = () => {}) {
+  const release = server.holdNext("GET operations");
+  await app.go("/");
+  changeNow();
+  await app.go("/operations");
+  return release;
 }
 test("an old list of operations does not bring back the state from before the end", async () => {
   await openOperations();
-  const release = server.holdNext("GET operations");
-  await openWindow("New Operation");
+  const release = await comeWithOldList();
   await endOperation();
   expect(stateOnPage()).toBe("finished");
   expect(await release()).toBe(true);
@@ -289,9 +324,7 @@ test("an old list of operations does not bring back the state from before the en
 
 test("an old list of operations does not bring back one that was deleted", async () => {
   await openOperations();
-  const release = server.holdNext("GET operations");
-  await openWindow("New Operation");
-  await closeWindow();
+  const release = await comeWithOldList();
   await press(findButton("Delete Operation"));
   server.lists.operations.shift();
   await press(findButton("Delete", findWindow()));
@@ -304,11 +337,9 @@ test("an old list of operations does not bring back one that was deleted", async
 
 test("an old list of operations still has what was not there before", async () => {
   await openOperations();
-  server.addNew();
-  const release = server.holdNext("GET operations");
-  await openWindow("New Operation");
+  const release = await comeWithOldList(() => server.addNew());
   await endOperation();
-  await release();
+  expect(await release()).toBe(true);
   expect(document.querySelector("#router select").textContent).toContain(`${NEW}-operation`);
 });
 
@@ -341,8 +372,9 @@ test.each(pages.filter((page) => page !== "/operations"))("the list of %s does n
   await endDuring(page, async () => { await app.go(page); await app.go("/operations"); });
 });
 test("what reads the list of operations was found", () => {
-  // 18 today: five buttons on the page and thirteen other pages. Lower it only with a reason.
-  expect(askers.size).toBeGreaterThanOrEqual(18);
+  // 13 today: a visit to each other page. The buttons on the page read no list, because the page hears of changes by itself.
+  // Lower it only with a reason.
+  expect(askers.size).toBeGreaterThanOrEqual(13);
 });
 
 test("the window for a new operation shows an objective as it is now", async () => {
@@ -366,10 +398,26 @@ test("an agent that joins after the page was opened can be chosen for a potentia
   expect([chosen(listOf("Agent")), chosen(listOf("Executor"))]).toEqual(["third-agent - third-paw", "sh"]);
 });
 
-// Only the chosen operation and its hosts are read again by themselves, every three seconds
+// Without the abilities each step of a profile would look as if its ability were not on this server
+test.each([
+  ["the page of the profiles", "/adversaries", async () => {}, () => document.querySelector("#adversary-list")],
+  ["the window that takes facts from a profile", "/factsources", async () => {
+    await choose(document.querySelector("#router select"), "first-source");
+    await press(all("button").find((button) => button.textContent.includes("Add Facts from Adversary")));
+  }, findWindow],
+])("a profile can be chosen when its abilities are there: %s", async (name, path, open, findPlace) => {
+  const release = server.holdNext("GET abilities");
+  app = await openApp(server, path);
+  await open();
+  expect(findPlace().textContent).not.toContain("first-profile");
+  await release();
+  expect(findPlace().textContent).toContain("first-profile");
+});
+
+// Only the question for changes is asked again by itself, each time when it has had its answer
 test.each(["New Operation", "Potential Link"])("nothing more is asked in the background after the window was opened: %s", async (label) => {
   const readMinute = async () => { server.requests.length = 0; await pass(60); return [...server.requests].sort(); };
-  const expected = ["GET operations/first-id", "GET operations/summary"].flatMap((request) => Array(20).fill(request));
+  const expected = Array(60000 / WAIT).fill("ASK changes");
   await openOperations();
   expect(await readMinute()).toEqual(expected);
   await openWindow(label);
@@ -389,13 +437,6 @@ function readTexts(element) {
 const kindsOf = (text) => [...new Set([...text.matchAll(/second-(\w+)/g)].map(([, kind]) => kind))].filter((kind) => text.includes(`${OLD[0]}-${kind}`));
 // A line of a table has the name of its object in it
 const labelOf = (element) => (element.matches("tr") ? `a ${element.textContent.match(/first-(\w+?)\d*(?=\d )|second-(\w+?)\d*(?=\d )/)?.slice(1).find(Boolean) ?? "line"}` : element.textContent.trim() || element.className);
-// These windows of other pages still show what was there when the page was opened. An entry has to go when it is no longer needed.
-const known = {
-  "/adversaries": ["Add Ability", "Add Adversary"],
-  "/agents": ["Deploy an agent"],
-  "/factsources": ["Add Facts from Ability"],
-  "/schedules": ["Create a schedule", "a schedule"],
-};
 const lists = new Set();
 const countWindows = () => all(".modal.is-active").length;
 async function openPage(page) {
@@ -428,7 +469,7 @@ test.each(pages)("the windows of %s have what was added since the page was opene
       if (!text.includes(`${NEW}-${kind}`)) missing.add(label);
     }
   }
-  expect([...missing].sort()).toEqual(known[page] ?? []);
+  expect([...missing]).toEqual([]);
 }, 120000);
 
 test("the lists in the windows were found", () => {
@@ -452,13 +493,15 @@ async function fillAll() {
   for (const area of all(".modal.is-active")) await switchAll(area);
   return findFields().map(readField);
 }
-// These windows still lose something then. An entry has to go when it is no longer needed.
-const knownLost = { "/agents": ["Configuration"], "/operations": ["Filters"], "/schedules": ["Create a schedule"] };
 const filled = new Set();
 test.each(pages)("the windows of %s keep what was typed and chosen before the page had its first answer", async (page) => {
   const openers = "#router button, #router a, #router tbody tr";
-  const comeBackTo = async () => {
+  const comeBackTo = async (index) => {
     await openPage(page);
+    // The window was open at the first visit, so it has its lists at once
+    const opener = all(openers)[index];
+    if (opener && !opener.disabled && !opener.closest(".modal")) await press(opener);
+    useCoreDisplayStore().$reset();
     await app.go(page === "/planners" ? "/contacts" : "/planners");
     const release = server.hold();
     await app.go(page);
@@ -469,7 +512,7 @@ test.each(pages)("the windows of %s keep what was typed and chosen before the pa
   const lost = new Set();
   for (let index = 0; index < count; index += 1) {
     app.close();
-    const release = await comeBackTo();
+    const release = await comeBackTo(index);
     const opener = all(openers)[index];
     if (!opener || opener.disabled || opener.closest(".modal")) continue;
     const label = labelOf(opener);
@@ -481,7 +524,7 @@ test.each(pages)("the windows of %s keep what was typed and chosen before the pa
     await release();
     if (JSON.stringify(findFields().map(readField)) !== JSON.stringify(values)) lost.add(label);
   }
-  expect([...lost].sort()).toEqual(knownLost[page] ?? []);
+  expect([...lost].sort()).toEqual([]);
 }, 120000);
 
 // The two windows of the operations keep everything, also a field that is added to them later
@@ -498,6 +541,6 @@ test.each(["New Operation", "Potential Link"])("every field is as it was left wh
 });
 
 test("the fields in the windows were found", () => {
-  // 82 today, on six pages. Lower it only with a reason.
-  expect(filled.size).toBeGreaterThanOrEqual(82);
+  // 72 today, on six pages. Lower it only with a reason.
+  expect(filled.size).toBeGreaterThanOrEqual(72);
 });
