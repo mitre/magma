@@ -108,6 +108,8 @@ tr(id="manual-input-command")
 /* In the smallest window the table has no room to spare: the words of a button go on two lines, as in the rows above */
 .button {
     height: auto;
+    padding-left: 0.5em;
+    padding-right: 0.5em;
     white-space: normal;
 }
 .select select:not([multiple]) {

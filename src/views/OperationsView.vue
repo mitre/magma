@@ -507,7 +507,7 @@ FilterBar(v-if="operationStore.currentOperation && !showResults" v-model:choices
                   .is-flex.is-align-items-center(style="border-bottom-width: 0px !important")
                       .link-status.mr-1(:style="{ color: getLinkStatus(link).color}") 
                       span(:style="{ color: getLinkStatus(link).color}") {{ getLinkStatus(link).text }}
-              td {{ link.ability.name }}
+              td.ability {{ link.ability.name }}
               td {{ link.ability.tactic }}
               td.paw {{ link.paw }}
               td.host {{ link.host }}
@@ -592,9 +592,12 @@ OutputModal(v-if="selectedOutputLink" :link="selectedOutputLink")
 #link-table .paw {
   max-width: var(--size-col-dense);
 }
-/* A long name leaves room for the buttons */
+/* A long name leaves room for the buttons, also for those of a new command */
 #link-table .host {
-  max-width: calc(var(--size-col) - 36px);
+  max-width: calc(var(--size-col) - 44px);
+}
+#link-table .ability {
+  max-width: calc(var(--size-col) - 4.4rem);
 }
 #link-table .command {
   width: 10em;

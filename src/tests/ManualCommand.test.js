@@ -7,6 +7,7 @@ import OperationsView from "@/views/OperationsView.vue";
 import ManualCommand from "@/components/operations/ManualCommand.vue";
 import { useCoreDisplayStore } from "@/stores/coreDisplayStore";
 import { useOperationStore } from "@/stores/operationStore";
+import { toPixels } from "./cssLengths";
 import { explore, prepare } from "./explore";
 import { findRule, readRules } from "./styleRules";
 
@@ -93,10 +94,14 @@ test("without an answer it is not known whether the command was added", async ()
 
 // The table of the steps has ten columns, and in the smallest window no room to spare. So nothing in its rows asks for more than
 // it needs, also in the row for a new command. The test finds the rows and what stands in them itself.
+// What the other seven columns take at least, and the frame of the table beside the menu: measured in a browser, in pixels.
+const OTHERS = 426;
+const FRAME = "calc(var(--size-least) - var(--size-menu) - 20px)";
 test("the rows of the steps give way in a small window", async () => {
   prepare();
-  const { rules } = readRules(["white-space", "height", "min-width"]);
+  const { rules, names } = readRules(["white-space", "height", "min-width", "max-width", "padding-left", "padding-right"]);
   const read = (element, name) => findRule(rules, element, name)?.value;
+  const small = { width: 944, height: 616, names, root: 15, letter: 13 };
   const wrong = new Set();
   const buttons = new Set();
   let isSeen = false;
@@ -109,7 +114,17 @@ test("the rows of the steps give way in a small window", async () => {
       const name = button.textContent.trim();
       buttons.add(name);
       if (read(button, "white-space") !== "normal" || read(button, "height") !== "auto") wrong.add(name);
+      // and there is less space at its sides than in other buttons
+      if (["padding-left", "padding-right"].some((side) => !(toPixels(read(button, side), small) <= small.letter / 2))) wrong.add(`${name}, the space at its sides`);
     });
+    // Names that agents and users give. What they may take leaves room for the other columns.
+    const [step] = table.querySelectorAll("tbody tr[id^=link-]");
+    if (step) {
+      const given = [...step.cells].filter((cell) => cell.matches(".ability, .paw, .host"));
+      expect(given).toHaveLength(3);
+      const need = given.reduce((sum, cell) => sum + toPixels(read(cell, "max-width"), small), 0);
+      if (need + OTHERS > toPixels(FRAME, small)) wrong.add(`${need} pixels for names`);
+    }
     const row = table.querySelector("#manual-input-command");
     if (!row) return;
     isSeen = true;
