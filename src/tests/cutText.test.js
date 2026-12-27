@@ -1,5 +1,9 @@
 import pug from "pug";
+import { vi } from "vitest";
 import { parse } from "vue/compiler-sfc";
+
+import { explore, fileOf, prepare, views } from "./explore";
+import { findRule, readRules } from "./styleRules";
 
 // A text that ends in "…" where its room ends must keep some room. In a row that does not wrap, the parts beside it can take all
 // of it, and then nothing of the text is left. The test browser cannot measure that, so this reads the styles. It finds the
@@ -48,3 +52,24 @@ test.each([
 ])("%s", (_, style, text, expected) => {
   expect(findCut(row(style, text))).toEqual([{ name: "text", keepsRoom: expected }]);
 });
+
+// A closed list shows its entry up to the end of its box. In a row with buttons it leaves room for them. With a line of a window to
+// itself it may take all of it, because an entry can hold a name and a description. The test finds the windows and their lists.
+const { rules } = readRules(["max-width"]);
+// These are older than this test: names of an ordinary length are whole. An entry has to go when its list is repaired.
+const olderLists = ["AddAbilitiesFromAdversaryModal", "CreateEditAbility", "CreateModal", "CreateScheduleModal"];
+test("a list that has a line of its window to itself may be as wide as the line", async () => {
+  prepare();
+  const lists = new Map();
+  for (const view of Object.values(views)) {
+    await explore(view, () => document.querySelectorAll(".modal .field .select").forEach((list) => {
+      if (list.closest(".field").querySelectorAll("a, button, input, select, textarea").length > 1) return;
+      const [, name] = fileOf(list).match(/(\w+)\.vue$/);
+      lists.set(name, [...(lists.get(name) ?? []), findRule(rules, list, "max-width")?.value]);
+    }));
+  }
+  vi.useRealTimers();
+  expect([...lists].filter(([, limits]) => limits.some((limit) => limit !== "100%")).map(([name]) => name).sort()).toEqual(olderLists);
+  // As many as today. Lower it only with a reason.
+  expect(lists.size).toBeGreaterThanOrEqual(6);
+}, 300000);

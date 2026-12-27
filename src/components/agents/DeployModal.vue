@@ -214,6 +214,10 @@ function copyCommandToClipboard(command) {
     </template>
 
 <style scoped>
+/* The chosen agent stands there with its description */
+.field .control .select {
+    max-width: 100%;
+}
 pre {
     scrollbar-color: #3f3f3f #0000;
     scrollbar-width: thin;
