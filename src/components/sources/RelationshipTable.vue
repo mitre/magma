@@ -11,7 +11,7 @@ const sourceStore = useSourceStore();
 const { selectedSource } = storeToRefs(sourceStore);
 
 // The open row, for the page too
-const relationshipIndexToEdit = defineModel("row", { default: -1 });
+const relationshipIndexToEdit = defineModel("row", { type: Number, default: -1 });
 
 function addRelationship() {
     selectedSource.value.relationships.push({

@@ -11,7 +11,7 @@ const sourceStore = useSourceStore();
 const { selectedSource } = storeToRefs(sourceStore);
 
 // The open row, for the page too
-const ruleIndexToEdit = defineModel("row", { default: -1 });
+const ruleIndexToEdit = defineModel("row", { type: Number, default: -1 });
 
 function addRule() {
     // Without a match: the server has its own for a rule that has none

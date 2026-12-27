@@ -15,7 +15,7 @@ const sourceStore = useSourceStore();
 const { selectedSource } = storeToRefs(sourceStore);
 
 // The open row, for the page too
-const factIndexToEdit = defineModel("row", { default: -1 });
+const factIndexToEdit = defineModel("row", { type: Number, default: -1 });
 // Whether nobody has written a score into the open row: with a value it gets the one of the server
 let isWaiting = false;
 let showAbilitySelection = ref(false);
