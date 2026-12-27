@@ -24,13 +24,14 @@ export function useQuestion() {
 
 /*
  * The `close` for useDialog() in a window that forgets its fields when it closes: it asks first when somebody has written or
- * chosen something there. The other arguments are those of useDialog().
+ * chosen something there. The other arguments are those of useDialog(). `isOpen` can also tell if the window shows the step that
+ * is worth a question.
  * A window that stays open after it was saved calls noteSaved() of the result.
  */
 export function useCloseQuestion(element, isOpen, close) {
   const ask = useQuestion();
   let isChanged = false;
-  const note = ({ target }) => { isChanged ||= Boolean(element.value?.contains(target)); };
+  const note = ({ target }) => { isChanged ||= Boolean(isOpen() && element.value?.contains(target)); };
   onMounted(() => document.addEventListener("input", note, true));
   onUnmounted(() => document.removeEventListener("input", note, true));
   watch(isOpen, () => { isChanged = false; });
