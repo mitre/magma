@@ -247,7 +247,7 @@ const eventHandlers = {
   .graph-header.is-fullwidth.is-flex.is-flex-direction-row.is-align-items-center.is-justify-content-space-between(@click="isGraphOpen = !isGraphOpen")
     .left-graph-header.is-flex.is-flex-direction-row.is-align-items-center.is-3
       h3 {{operationStore.currentOperation.name}}
-      button.button.ml-4(type="button" @click="downloadGraphAsSvg")
+      button.button.ml-4(type="button" @click.stop="downloadGraphAsSvg")
         span Download Graph SVG
     span.icon(v-if="!isGraphOpen")
       font-awesome-icon(icon="fas fa-plus")
