@@ -157,3 +157,10 @@ hr.mt-2
                     RelationshipTable(v-model:row="openRows.relationships")
 
 </template>
+
+<style scoped>
+/* Each part takes a line of its own when it needs it, but never more: a wider table scrolls inside its part */
+.tile .tile {
+  max-width: 100%;
+}
+</style>

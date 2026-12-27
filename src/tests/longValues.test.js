@@ -12,7 +12,7 @@ import { findRule, readRules } from "./styleRules";
 
 const LONG = "~long";
 const CONTROLS = "button, a, input, select, textarea, [role=button]";
-// The narrowest screen for these pages
+// From here on the long texts of a row have room beside each other. In a narrower window the table scrolls: scrollingParts.test.js
 const SCREEN = 1280;
 const isForScreen = (media) => !/print/.test(media)
   && [...media.matchAll(/(min|max)-width:\s*([\d.]+)px/g)].every(([, side, width]) => (side === "min" ? width <= SCREEN : width >= SCREEN));

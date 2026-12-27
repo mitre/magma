@@ -28,19 +28,20 @@ async function downloadReport(contact) {
 
 hr
 
-table.table.is-striped.is-fullwidth
-    tbody
-        template(v-for="(contact) of contacts" :key="contact.name")
-            tr
-                td.has-text-weight-bold {{ contact.name }}
-                td {{ contact.description }}
-                td
-                    template(v-if="!availableContacts.includes(contact.name.toUpperCase())")
-                        button.button.is-small(disabled) No report available
-                    template(v-else)
-                        button.button.is-small.is-primary(@click="downloadReport(contact.name)")
-                            span.icon
-                              font-awesome-icon(icon="fas fa-download")
-                            span Download Report
+.table-container
+    table.table.is-striped.is-fullwidth
+        tbody
+            template(v-for="(contact) of contacts" :key="contact.name")
+                tr
+                    td.has-text-weight-bold {{ contact.name }}
+                    td {{ contact.description }}
+                    td
+                        template(v-if="!availableContacts.includes(contact.name.toUpperCase())")
+                            button.button.is-small(disabled) No report available
+                        template(v-else)
+                            button.button.is-small.is-primary(@click="downloadReport(contact.name)")
+                                span.icon
+                                  font-awesome-icon(icon="fas fa-download")
+                                span Download Report
 
 </template>

@@ -54,21 +54,22 @@ async function updateSetting(setting) {
 hr
 
 .is-flex.is-justify-content-center
-    table
-        tbody
-            tr(v-for="setting in Object.keys(settings)")
-                td.has-text-right.pt-3
-                    span {{ setting }}
-                td
-                    .field.has-addons
-                        .control
-                            input.input(v-model="settings[setting]")
-                        .control
-                            button.button(@click="settings[setting] = mainConfig[setting]" v-tooltip="'Reset'" :disabled="isAsSaved(setting)")
-                                span.icon 
-                                    font-awesome-icon(icon="fas fa-undo")
-                        .control
-                            button.button.is-primary(@click="updateSetting(setting)" :disabled="isAsSaved(setting)") Update
+    .table-container
+        table
+            tbody
+                tr(v-for="setting in Object.keys(settings)")
+                    td.has-text-right.pt-3
+                        span {{ setting }}
+                    td
+                        .field.has-addons
+                            .control
+                                input.input(v-model="settings[setting]")
+                            .control
+                                button.button(@click="settings[setting] = mainConfig[setting]" v-tooltip="'Reset'" :disabled="isAsSaved(setting)")
+                                    span.icon 
+                                        font-awesome-icon(icon="fas fa-undo")
+                            .control
+                                button.button.is-primary(@click="updateSetting(setting)" :disabled="isAsSaved(setting)") Update
 </template>
 
 <style scoped>

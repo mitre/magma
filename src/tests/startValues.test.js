@@ -309,7 +309,7 @@ describe("the page of the fact sources", () => {
     let count = 0;
     const fields = (index) => table(index).findAll("input:not([type=checkbox])");
     const add = async (index) => {
-      table(index).element.previousElementSibling.querySelector("button").click();
+      (table(index).element.closest(".table-container") ?? table(index).element).previousElementSibling.querySelector("button").click();
       await flushPromises();
     };
     for (let index = 0, tables = 1; index < tables; index += 1) {

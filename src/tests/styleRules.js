@@ -22,6 +22,9 @@ function readSheet(isRead = () => true) {
   sheet.remove();
   return list;
 }
+// Whether a rule with these words after @media holds in a window of this width. A list of them holds when one of its parts does.
+export const fitsScreen = (media, width) => media.split(",").some((part) => !/print/.test(part)
+  && [...part.matchAll(/(min|max)-width:\s*([\d.]+)px/g)].every(([, side, limit]) => (side === "min" ? limit <= width : limit >= width)));
 const split = (selectorText) => selectorText.split(/,(?![^(]*\))/);
 
 // How much a selector counts: names of elements, then classes and states, then ids. What is in :where() counts nothing.
