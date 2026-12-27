@@ -103,6 +103,9 @@ td {
 }
 /* The field says what belongs into it */
 .has-field {
+    min-width: 10.4rem;
+}
+.edge.has-field {
     min-width: 9.7rem;
 }
 /* What is left goes to the values, most of it to the target: a password, a hash */
