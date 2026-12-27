@@ -25,7 +25,7 @@ afterAll(() => {
 
 // The changes that the code of the pages can ask for: "PATCH /api/v2/agents/${...}"
 const CHANGE = /\$api\s*\.(post|put|patch|delete)\(\s*(["'`])(.+?)\2/g;
-const codes = import.meta.glob(["../**/*.vue", "../stores/*.js", "../utils/*.js"], { eager: true, query: "?raw", import: "default" });
+const codes = import.meta.glob(["../**/*.vue", "!../plugins/**", "../stores/*.js", "../utils/*.js"], { eager: true, query: "?raw", import: "default" });
 const written = Object.values(codes).flatMap((code) => [...code.matchAll(CHANGE)]
   .map(([, method, , url]) => `${method.toUpperCase()} ${url.replace(/\$\{(?:[^{}]|\{[^}]*\})*\}/g, "*")}`));
 

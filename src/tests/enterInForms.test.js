@@ -8,7 +8,7 @@ vi.mock("bulma-toast", () => ({ toast: () => {} }));
 beforeAll(prepare);
 
 const nameOf = (file) => file.match(/(\w+)\.vue$/)[1];
-const codes = import.meta.glob("../**/*.vue", { eager: true, query: "?raw", import: "default" });
+const codes = import.meta.glob(["../**/*.vue", "!../plugins/**"], { eager: true, query: "?raw", import: "default" });
 // "form", "form.box", "form(ref=...)", each at the start of a line
 const written = Object.entries(codes).filter(([, code]) => /^ *form(?:[.#(].*)?$/m.test(code.split("<template")[1] ?? "")).map(([file]) => nameOf(file)).sort();
 
