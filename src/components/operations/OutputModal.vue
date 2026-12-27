@@ -24,7 +24,7 @@ const { facts, stdout, stderr, emptyText } = useLinkOutput(
 <template lang="pug">
 .modal(:class="{ 'is-active': modals.operations.showOutput }")
     .modal-background(@click="modals.operations.showOutput = false")
-    .modal-card(ref="card" role="dialog" aria-modal="true" aria-labelledby="link-output-title")
+    .modal-card.is-large(ref="card" role="dialog" aria-modal="true" aria-labelledby="link-output-title")
         header.modal-card-head
             p#link-output-title.modal-card-title Link Output
         .modal-card-body
@@ -58,9 +58,6 @@ const { facts, stdout, stderr, emptyText } = useLinkOutput(
 </template>
 
 <style scoped>
-.modal-card {
-  width: auto;
-}
 .modal-card-foot {
   display: block;
 }

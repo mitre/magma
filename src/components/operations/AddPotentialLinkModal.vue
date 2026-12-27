@@ -189,7 +189,7 @@ const selectPotentialLink = async (link) => {
 <template lang="pug">
 .modal(:class="{ 'is-active': props.active }")
     .modal-background(@click="emit('close')")
-    .modal-card(ref="card" role="dialog" aria-modal="true" aria-labelledby="potential-links-title")
+    .modal-card.is-large(ref="card" role="dialog" aria-modal="true" aria-labelledby="potential-links-title")
         header.modal-card-head 
             p#potential-links-title.modal-card-title(ref="title" tabindex="-1") Add Potential Links
         .modal-card-body(v-if="!selectedPotentialLink.name")
@@ -246,9 +246,9 @@ const selectPotentialLink = async (link) => {
             .is-flex.is-justify-content-space-between.content
                 h3 Select a potential link
                 h3.m-0 {{ `${filteredAbilities.length} available links` }}
-            .is-flex.is-flex-wrap-wrap.is-align-content-flex-start
-                .box.mb-2.mr-2.p-3.ability(v-pressable v-for="ability in filteredAbilities" @click="selectPotentialLink(ability)")
-                    .is-flex.is-justify-content-space-between.is-align-items-center.mb-1
+            .abilities
+                .box.m-0.p-3.ability(v-pressable v-for="ability in filteredAbilities" @click="selectPotentialLink(ability)")
+                    .is-flex.is-flex-wrap-wrap.is-justify-content-space-between.is-align-items-center.mb-1
                         .is-flex
                             span.tag.is-value.is-small.mr-3 {{ ability.tactic }} 
                         p.help.mt-0 {{ ability.technique_id }} - {{ ability.technique_name }}
@@ -296,21 +296,19 @@ const selectPotentialLink = async (link) => {
 </template>
 
 <style scoped>
-.modal-card {
-    width: 60%;
+.content h1 {
+  font-size: var(--size-letter-title);
 }
-@media(max-width: 1500px) {
-    .box.ability {
-        width: 98%;
-    }
+/* As large as the words around it */
+.help code {
+  font-size: 1em;
 }
-@media(min-width: 1500px) {
-    .box.ability {
-        width: 49%;
-    }
-}
-textarea{
-    min-height: 10vh;
+/* As many beside each other as have room for a name */
+.abilities {
+    align-content: start;
+    display: grid;
+    gap: 0.5rem;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--size-beside)), 1fr));
 }
 .box.ability {
     overflow-wrap: anywhere;
@@ -321,8 +319,5 @@ textarea{
 }
 .box.ability:hover {
     border: 1px solid #474747;
-}
-.abilities {
-    overflow-x: hidden;
 }
 </style>

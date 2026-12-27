@@ -104,6 +104,8 @@ function getAction(element) {
   const handlers = getHandlers(element);
   // A box that does something at once is a button. The boxes of a form wait for its button.
   if (element.type === "checkbox" && handlers?.onChange) return "click";
+  // A part that opens a menu beside it for the mouse and for the keyboard
+  if (handlers?.onFocusin && handlers.onMouseenter && !handlers.onClick) return "mouseenter";
   return handlers?.onFocus ? "focus" : handlers?.onClick && "click";
 }
 
@@ -300,14 +302,19 @@ export async function explore(view, look, order = SYSTEMS, options = {}) {
     // Vue ignores an event on its way up that is not newer than the part
     if (isFilledIn) vi.setSystemTime(Date.now() + 1);
     if (isFocused) element.focus();
-    const act = () => (["submit", "checkbox"].includes(element.type) ? element.click() : element.dispatchEvent(new Event(action, { bubbles: true, cancelable: true })));
-    act();
-    await flushPromises();
+    const act = async () => {
+      if (["submit", "checkbox"].includes(element.type)) element.click();
+      else element.dispatchEvent(new Event(action, { bubbles: true, cancelable: true }));
+      // A menu comes a moment later, also for a test that has stopped the clock
+      const isThere = action === "mouseenter" && new Promise((resolve) => { setTimeout(resolve, 20); });
+      if (isThere && vi.isFakeTimers()) await vi.advanceTimersByTimeAsync(20);
+      await isThere;
+      await flushPromises();
+    };
+    await act();
     if (onAction) {
       await onAction(async () => {
-        if (!element.isConnected || getAction(element) !== action) return;
-        act();
-        await flushPromises();
+        if (element.isConnected && getAction(element) === action) await act();
       }, element);
       await flushPromises();
     }

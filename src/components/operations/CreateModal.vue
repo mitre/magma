@@ -99,7 +99,7 @@ async function createOperation() {
 <template lang="pug">
 .modal(:class="{ 'is-active': modals.operations.showCreate }")
     .modal-background(@click="modals.operations.showCreate = false")
-    .modal-card(ref="card" role="dialog" aria-modal="true" aria-labelledby="new-operation-title")
+    .modal-card.is-medium(ref="card" role="dialog" aria-modal="true" aria-labelledby="new-operation-title")
         header.modal-card-head 
             p#new-operation-title.modal-card-title Start New Operation
         .modal-card-body
@@ -107,8 +107,9 @@ async function createOperation() {
                 .field-label.is-normal 
                     label.label Operation Name
                 .field-body 
-                    input.input(placeholder="Operation Name" v-model="operationName")
-                    label.label.ml-3.mt-1.has-text-danger {{ `${validation.name}` }}
+                    .control.is-flex-grow-1
+                        input.input(placeholder="Operation Name" v-model="operationName")
+                        p.help.has-text-danger(v-if="validation.name") {{ validation.name }}
             .field.is-horizontal
                 .field-label.is-normal 
                     label.label Adversary
@@ -135,9 +136,9 @@ async function createOperation() {
             .field.is-horizontal 
                 .field-label.is-normal 
                     label.label Group
-                .field-body
+                .field-body.choices
                     button.button(:class="{ 'is-primary': selectedGroup === '' }" @click="selectedGroup = ''") All groups
-                    button.button.is-value.mx-2(v-for="group in groups" :key="group" :class="{ 'is-primary': selectedGroup === group }", @click="selectedGroup = group") {{`${group}`}}
+                    button.button.is-value(v-for="group in groups" :key="group" :class="{ 'is-primary': selectedGroup === group }", @click="selectedGroup = group") {{`${group}`}}
             .field.is-horizontal
                 .field-label.is-normal 
                     label.label Planner 
@@ -150,8 +151,8 @@ async function createOperation() {
                 .field-label
                     label.label Obfuscators 
                 .field-body
-                    .field.is-grouped-multiline
-                        button.button.my-1.mr-2(v-for="obf in coreStore.obfuscators" :key="obf.id" :value="obf" :class="{ 'is-primary': selectedObfuscator.name === obf.name }" @click="selectedObfuscator = obf") {{ `${obf.name}` }}
+                    .field.choices
+                        button.button.is-value(v-for="obf in coreStore.obfuscators" :key="obf.id" :value="obf" :class="{ 'is-primary': selectedObfuscator.name === obf.name }" @click="selectedObfuscator = obf") {{ `${obf.name}` }}
             .field.is-horizontal
                 .field-label
                     label.label Autonomous
@@ -201,11 +202,13 @@ async function createOperation() {
 </template>
 
 <style scoped>
-.modal-card {
-    width: 800px;
+/* Beside each other, and on the next line when there is no more room */
+.choices {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
 }
-
-.field-label label{
-    font-size: 0.9rem;
+.field-label label {
+    font-size: var(--size-letter-table);
 }
 </style>

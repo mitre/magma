@@ -67,7 +67,7 @@ function selectAbility(ability, creating) {
 hr
 
 .columns
-    .column.is-2.m-0
+    .column.filters.m-0
         button.button.is-primary.is-fullwidth.mb-4(@click="selectAbility({}, true)")
             span.icon
                 font-awesome-icon(icon="fas fa-plus")
@@ -114,9 +114,9 @@ hr
         p.mt-2.has-text-centered
             strong {{ filteredAbilities.length }}&nbsp;
             | / {{ abilities.length }} abilities
-    .column.is-10.m-0.is-flex.is-flex-wrap-wrap.is-align-content-flex-start
-        .box.mb-2.mr-2.p-3.ability(v-pressable v-for="ability in filteredAbilities" @click="selectAbility(ability, false)" :key="ability.ability_id")
-            .is-flex.is-justify-content-space-between.is-align-items-center.mb-1
+    .column.m-0.abilities
+        .box.m-0.p-3.ability(v-pressable v-for="ability in filteredAbilities" @click="selectAbility(ability, false)" :key="ability.ability_id")
+            .is-flex.is-flex-wrap-wrap.is-justify-content-space-between.is-align-items-center.mb-1
                 .is-flex
                     span.tag.is-value.is-small.mr-3 {{ ability.tactic }} 
                 p.help.mt-0 {{ ability.technique_id }} - {{ ability.technique_name }}
@@ -129,15 +129,17 @@ ImportAbilityModal
 </template>
 
 <style scoped>
-@media(max-width: 1200px) {
-    .box.ability {
-        width: 98%;
-    }
+/* Beside the abilities, which get the rest */
+.filters {
+    flex: none;
+    width: var(--size-col);
 }
-@media(min-width: 1200px) {
-    .box.ability {
-        width: 48%;
-    }
+/* As many beside each other as have room for a name */
+.abilities {
+    align-content: start;
+    display: grid;
+    gap: 0.5rem;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, calc(var(--size-beside) + 48px)), 1fr));
 }
 .box.ability {
     overflow-wrap: anywhere;
@@ -148,9 +150,5 @@ ImportAbilityModal
 }
 .box.ability:hover {
     border: 1px solid #474747;
-}
-
-.abilities {
-    overflow-x: hidden;
 }
 </style>

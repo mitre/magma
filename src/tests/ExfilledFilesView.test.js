@@ -2,6 +2,7 @@ import { flushPromises, mount } from "@vue/test-utils";
 import { createTestingPinia } from "@pinia/testing";
 import { axe, toHaveNoViolations } from "jest-axe";
 import { vi } from "vitest";
+import { useCoreStore } from "../stores/coreStore";
 import ExfilledFilesView from "../views/ExfilledFilesView.vue";
 
 expect.extend(toHaveNoViolations);
@@ -56,6 +57,21 @@ test("each chosen file is asked for by its own name", async () => {
   await button("All Files").trigger("click");
   const folder = [...names[1][2], ...Buffer.from("/op/a b/")];
   expect(await download()).toEqual(names.map(([, name, bytes]) => [[...folder, ...bytes], name]));
+});
+
+test("the folder of the files is shown, also when the menu asks for the settings after the page", async () => {
+  const answers = [];
+  server = { get: vi.fn((url) => (url === "/api/v2/config/main" ? new Promise((resolve) => answers.push(() => resolve({ data: { exfil_dir: "/x/files" } }))) : Promise.resolve({ data: [] }))) };
+  page = mount(ExfilledFilesView, { global: { plugins: [createTestingPinia({ createSpy: vi.fn, stubActions: false })], provide: { $api: server }, stubs: { "font-awesome-icon": true } } });
+  await flushPromises();
+  useCoreStore().getMainConfig(server);
+  expect(answers.length).toBe(2);
+  for (const answer of answers) {
+    answer();
+    await flushPromises();
+  }
+  expect(page.text()).toContain("stored on the server at /x/files");
+  expect(page.text()).toContain("(/x/files) is empty");
 });
 
 // FTP, DNS, Gist and Slack put the files of an agent beside the folders of its operations. "stray" was put there by somebody.

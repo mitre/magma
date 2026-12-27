@@ -15,7 +15,6 @@ function sortIntoFolders(entries) {
 
 export const useExfilledStore = defineStore("exfilledStore", {
   state: () => ({
-    exfilDir: "",
     files: {},
   }),
   getters: {
@@ -25,9 +24,6 @@ export const useExfilledStore = defineStore("exfilledStore", {
     ))),
   },
   actions: {
-    setExfilDir(dir) {
-      this.exfilDir = dir;
-    },
     // Returns true if these are the files that the server has said now
     async loadFiles($api, operationID) {
       const isLast = takeTurn();

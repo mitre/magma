@@ -10,7 +10,9 @@ vi.mock("bulma-toast", () => ({ toast: () => {} }));
 beforeAll(prepare);
 
 const { rules } = readRules(["position", "overflow", "overflow-x"]);
-const read = (element, name) => findRule(rules, element, name)?.value ?? "";
+// What is written on the element itself comes first: the library places its pop-ups that way
+const getStyle = (list, element, name) => element.style?.getPropertyValue(name) || (findRule(list, element, name)?.value ?? "");
+const read = (element, name) => getStyle(rules, element, name);
 const scrolls = (element) => ["overflow", "overflow-x"].some((name) => /auto|scroll/.test(read(element, name)));
 const isHolding = (element) => !["", "static"].includes(read(element, "position"));
 
@@ -22,7 +24,7 @@ const kinds = new Map();
 const PROPERTIES = ["display", "flex-direction", "min-width", "max-width", "overflow", "overflow-x", "overflow-y", "position"];
 const SCREENS = [944, 1024, 1920].map((width) => [width, readRules(PROPERTIES, (media) => fitsScreen(media, width)).rules]);
 function findTableFault(table, list) {
-  const get = (element, name) => findRule(list, element, name)?.value ?? "";
+  const get = (element, name) => getStyle(list, element, name);
   // When one direction does not show what is too long, the other one scrolls
   const overflowOf = (element) => get(element, "overflow-x") || get(element, "overflow") || (/auto|scroll|hidden/.test(get(element, "overflow-y")) ? "auto" : "visible");
   const isInRow = (element) => /flex|grid/.test(get(element.parentElement, "display")) && !/column/.test(get(element.parentElement, "flex-direction"));
@@ -72,8 +74,8 @@ test.each(Object.keys(views))("what lies in a scrolling part of %s scrolls with 
 
 const found = new Set();
 test("such parts were found", () => {
-  // As many as today. Lower it only with a reason.
-  expect(found.size).toBeGreaterThanOrEqual(3);
+  // As many as today. Lower it only with a reason. The menus of the steps lie above the window now, not in the frame of the table.
+  expect(found.size).toBeGreaterThanOrEqual(2);
   expect(withTable.filter((file) => ![...seen].some((part) => part?.endsWith(file)))).toEqual([]);
   expect(tables.size).toBeGreaterThanOrEqual(12);
 });

@@ -19,6 +19,7 @@ import DeleteModal from "@/components/operations/DeleteModal.vue";
 import DetailsModal from "@/components/operations/DetailsModal.vue";
 import DownloadModal from "@/components/operations/DownloadModal.vue";
 import AgentDetailsModal from "@/components/operations/AgentDetailsModal.vue";
+import { Dropdown } from "floating-vue";
 import CommandPopup from "@/components/operations/CommandPopup.vue";
 import OutputPopup from "@/components/operations/OutputPopup.vue";
 import AddPotentialLinkModal from "@/components/operations/AddPotentialLinkModal.vue";
@@ -69,8 +70,32 @@ let showPotentialLinkModal = ref(false);
 const potentialLinkError = ref("");
 const isAddingPotentialLinks = ref(false);
 let selectedOutputLink = ref(null);
-// The step whose output is shown beside the table while the mouse is there
-const hoveredLinkID = ref("");
+// The menu that is open beside the table, "command" or "output" with the id of its step
+const openMenu = ref("");
+// Beside its button and above the frame of the table, always inside the window. It stays in the row, so that the keyboard goes
+// from the button into it, and it keeps what somebody typed there.
+const BESIDE_THE_ROW = {
+    autoHide: false, container: false, disposeTimeout: null, distance: 0, noAutoFocus: true, overflowPadding: 8,
+    placement: "left-start", popperClass: "command-popup", strategy: "fixed", triggers: [],
+};
+// Rows can come under a mouse that rests while somebody types a command
+const isTyping = () => document.activeElement.matches(".link-menu textarea");
+// It opens with the mouse or the keyboard, and stays open while the keyboard is in it, also when the mouse leaves. After Escape,
+// and after a window that its button has opened, the keyboard is on the button again and the menu stays closed. A button that
+// was pressed with the mouse has the focus, too, also when somebody comes back from another program.
+const openWith = (name) => ({
+    mouseenter: () => { if (!isTyping()) openMenu.value = name; },
+    focusin: ({ currentTarget, relatedTarget, target }) => {
+        if (target.matches(":focus-visible") && !currentTarget.contains(relatedTarget) && !currentTarget.matches("[data-closed]")) openMenu.value = name;
+    },
+    mouseleave: ({ currentTarget }) => { if (openMenu.value === name && !currentTarget.querySelector(":focus-visible")) openMenu.value = ""; },
+    focusout: ({ currentTarget, relatedTarget }) => { if (openMenu.value === name && !currentTarget.contains(relatedTarget)) openMenu.value = ""; },
+    keydown: ({ key, currentTarget }) => {
+        if (key !== "Escape" || openMenu.value !== name) return;
+        if (currentTarget.contains(document.activeElement)) currentTarget.querySelector("button").focus();
+        openMenu.value = "";
+    },
+});
 let showResults = ref(false);
 
 // START SORTING AND FILTERING
@@ -296,6 +321,8 @@ async function highlightLink(linkElement) {
 }
 
 function handleViewOutput(link) {
+  // The menu would lie on the window
+  openMenu.value = "";
   selectedOutputLink.value = link;
   modals.value.operations.showOutput = true;
 }
@@ -406,8 +433,8 @@ OperationResults(v-if="showResults && operationStore.currentOperation" :operatio
 FilterBar(v-if="operationStore.currentOperation && !showResults" v-model:choices="tableFilter.filters" :links="operationStore.currentOperation.chain" :count="filteredChain.length")
 
 //- Table
-.table-container.mb-0(v-if="operationStore.currentOperation" v-show="!showResults")
-  table.table.is-dense.is-fullwidth.is-narrow.is-striped.mb-8#link-table
+.table-container(v-if="operationStore.currentOperation" v-show="!showResults")
+  table.table.is-dense.is-fullwidth.is-narrow.is-striped#link-table
       thead
           tr
             th
@@ -426,7 +453,7 @@ FilterBar(v-if="operationStore.currentOperation && !showResults" v-model:choices
                     font-awesome-icon(icon="fas fa-angle-up")
                   span.icon(:style="{ color: getSortIconColor('status', 'down') }")
                     font-awesome-icon(icon="fas fa-angle-down")
-            th.ability-name
+            th
               div.is-flex.is-flex-direction-row.is-align-items-center.gap-5(v-pressable @click="handleTableSort('abilityName')" :style="{ cursor: 'pointer', width: 'fit-content' }")
                 span Ability Name
                 div.is-flex.is-flex-direction-column.is-justify-content-center
@@ -478,32 +505,30 @@ FilterBar(v-if="operationStore.currentOperation && !showResults" v-model:choices
               td.is-whole {{ getReadableTime(link.decide) }}
               td.is-whole
                   .is-flex.is-align-items-center(style="border-bottom-width: 0px !important")
-                      .link-status.mr-2(:style="{ color: getLinkStatus(link).color}") 
+                      .link-status.mr-1(:style="{ color: getLinkStatus(link).color}") 
                       span(:style="{ color: getLinkStatus(link).color}") {{ getLinkStatus(link).text }}
-              td.ability-name {{ link.ability.name }}
-              td.tactic {{ link.ability.tactic }}
+              td {{ link.ability.name }}
+              td {{ link.ability.tactic }}
               td.paw {{ link.paw }}
               td.host {{ link.host }}
               td.is-whole {{ link.pid ? link.pid : "N/A" }}
-              td
+              td.command
                   //- button.button(v-tooltip="b64DecodeUnicode(link.command)" @click="handleViewCommand(link)") View Command
-                  .dropdown.is-hoverable
-                      .dropdown-trigger
-                          button.button(aria-haspopup="true" aria-controls="dropdown-menu")
-                            span View Command
-                            span.icon.is-small(v-if="link.cleanup != 0")
-                              font-awesome-icon(icon="fas fa-broom")
-                      .dropdown-menu.command-popup(role="menu")
-                          .dropdown-content
+                  .dropdown.link-menu(v-on="openWith(`command ${link.id}`)")
+                      Dropdown(v-bind="BESIDE_THE_ROW" :shown="openMenu === `command ${link.id}`")
+                          button.button(aria-haspopup="true")
+                              span View Command
+                              span.icon.is-small(v-if="link.cleanup != 0")
+                                  font-awesome-icon(icon="fas fa-broom")
+                          template(#popper)
                               CommandPopup(:link="link")
-              td
+              td.output
                   //- button.button(v-if="link.output === 'True'" @click="handleViewOutput(link)") View Output
-                  .dropdown.is-hoverable(v-if="link.output === 'True'" @mouseenter="hoveredLinkID = link.id" @focusin="hoveredLinkID = link.id" @mouseleave="hoveredLinkID = ''" @focusout="hoveredLinkID = ''")
-                      .dropdown-trigger
-                          button.button(aria-haspopup="true" aria-controls="dropdown-menu" @click="handleViewOutput(link)") View Output
-                      .dropdown-menu.command-popup(role="menu")
-                          .dropdown-content
-                              OutputPopup(:link="link" :isShown="hoveredLinkID === link.id")
+                  .dropdown.link-menu(v-if="link.output === 'True'" v-on="openWith(`output ${link.id}`)")
+                      Dropdown(v-bind="BESIDE_THE_ROW" :shown="openMenu === `output ${link.id}`")
+                          button.button(aria-haspopup="true" @click="handleViewOutput(link)") View Output
+                          template(#popper)
+                              OutputPopup(:link="link" :isShown="openMenu === `output ${link.id}`")
                   span(v-else) No output
               td(v-if="operationStore.currentOperation.state === 'running'")
                   a.icon(v-pressable aria-label="Re-run Link" @click="once(() => rerunLink(link), link.id)" v-tooltip="'Re-run Link'")
@@ -527,14 +552,9 @@ OutputModal(v-if="selectedOutputLink" :link="selectedOutputLink")
 </template>
 
 <style>
-.node-text {
-  white-space: nowrap;
-  overflow: hidden;
-}
-
 .control-panel {
   position: sticky;
-  top: 70px;
+  top: calc(var(--size-bar) + 1rem);
   z-index: 10;
   border-radius: 8px;
   background-color: #383838;
@@ -542,60 +562,65 @@ OutputModal(v-if="selectedOutputLink" :link="selectedOutputLink")
   box-shadow: 0 -2px 10px rgba(0, 0, 0, 1);
 }
 
-/* The buttons need more than a third of the row. The middle part stays in the middle as long as there is room. */
-@media (min-width: 1024px) {
-  .columns.operations-header,
-  .control-panel > .columns {
-    flex-wrap: wrap;
-  }
-  .columns.operations-header > .column,
-  .control-panel > .columns > .column {
-    flex: 1 1 0;
-    width: auto;
-    min-width: max-content;
-  }
-  .columns.operations-header > .column:nth-child(2),
-  .control-panel > .columns > .column:nth-child(2) {
-    flex: none;
-  }
+/* The buttons need more than a third of the row. The middle part stays in the middle as long as there is room, and what has no
+   room goes to the next line. */
+.columns.operations-header,
+.control-panel > .columns {
+  flex-wrap: wrap;
+}
+.columns.operations-header > .column,
+.control-panel > .columns > .column {
+  flex: 1 1 0;
+  width: auto;
+  min-width: max-content;
+}
+.columns.operations-header > .column:nth-child(2),
+.control-panel > .columns > .column:nth-child(2) {
+  flex: none;
 }
 
 #link-table {
   border-radius: 10px;
   box-shadow: 0 -2px 10px rgba(0, 0, 0, 1);
-  padding: 5rem;
-  margin-bottom: 17rem !important;
 }
-/* Ten columns, two of them with wide buttons. The host gets what the others leave, and in a wide window the ability gets
-   most of the rest. */
-#link-table .ability-name {
-  max-width: 10.6em;
-  width: 30%;
-}
-#link-table .tactic {
-  max-width: 7.9em;
-}
+/* Ten columns beside each other, also in the smallest window. Two of them have wide buttons, whose words stand on one line as
+   long as there is room for all the others. */
 #link-table .paw {
-  max-width: 6.8em;
+  max-width: var(--size-col-dense);
 }
+/* A long name leaves room for the buttons */
 #link-table .host {
-  max-width: calc(var(--page) - 60.3em);
+  max-width: calc(var(--size-col) - 36px);
+}
+#link-table .command {
+  width: 10em;
+}
+#link-table .output {
+  width: 8em;
 }
 #link-table th,
 #link-table td {
-  padding-left: 0.4em;
-  padding-right: 0.4em;
+  padding-left: 0.25em;
+  padding-right: 0.25em;
 }
-#link-table .dropdown-trigger .button {
-  padding-left: 0.6em;
-  padding-right: 0.6em;
+#link-table .link-menu .button {
+  height: auto;
+  padding-left: 0.5em;
+  padding-right: 0.5em;
+  white-space: normal;
+}
+#link-table .link-menu .button .icon {
+  margin-right: 0;
 }
 #link-table .icon {
-  width: 1rem;
+  width: 0.8rem;
+}
+#link-table .v-popper__popper .icon {
+  width: 1.5rem;
 }
 
 .gap-5 {
-  gap: 0.4rem;
+  gap: 0.25rem;
 }
 
 .m-n5 {
@@ -611,23 +636,19 @@ OutputModal(v-if="selectedOutputLink" :link="selectedOutputLink")
   z-index: 1;
 }
 
-.dropdown-menu.command-popup {
-  top: 0;
-  left: initial;
-  right: 90%;
-  width: max-content;
-  max-width: min(75vw, 100vw - 32rem);
-  max-height: 300px;
-  border-radius: 8px;
-  padding: 0;
-}
-.dropdown-menu.command-popup > .dropdown-content {
-  padding: 10px;
-  margin-right: 10px;
+/* More classes than the library has in its own rule */
+.v-popper__popper.command-popup .v-popper__inner {
+  background-color: #242424;
   border: 1px solid hsl(0deg, 0%, 71%);
-  overflow-y: auto;
-  max-width: 85vw;
-  max-height: 300px;
+  border-radius: 8px;
+  color: inherit;
+  max-height: var(--size-list);
+  max-width: var(--size-window);
+  overflow: auto;
+  padding: 10px;
+}
+.v-popper__popper.command-popup .v-popper__arrow-container {
+  display: none;
 }
 
 a.icon {

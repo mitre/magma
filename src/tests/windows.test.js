@@ -40,6 +40,9 @@ function isPopupOpen(button) {
   const popup = button.closest(".dropdown");
   if (!popup) return false;
   popups.add(fileOf(popup));
+  // One of the library knows it itself
+  const own = popup.querySelector(".v-popper");
+  if (own) return own.__vueParentComponent.props.shown;
   popup.setAttribute("data-state", "focus");
   const { value } = findRule(rules, popup.querySelector(".dropdown-menu"), "display");
   popup.removeAttribute("data-state");
@@ -137,8 +140,9 @@ test("everything that takes a click has a name and can be reached with the keybo
       const controls = [...document.body.querySelectorAll("*")].filter((element) => (element.matches(CONTROLS) || getHandlers(element)?.onClick) && isNew(element));
       count += controls.length;
       const name = (element) => `${partOf(element, file)}: ${describeElement(element)}`;
-      // A click on the background closes a window, and so do its buttons. A row can have a button that does the same.
-      controls.filter((element) => !element.matches(`${REACHABLE}, .modal-background`) && !element.querySelector(REACHABLE)).forEach((element) => found.mouseOnly.add(name(element)));
+      // A click on the background closes a window, and so do its buttons. A pop-up has one, too, that is never shown here. A row can
+      // have a button that does the same.
+      controls.filter((element) => !element.matches(`${REACHABLE}, .modal-background, .v-popper__backdrop`) && !element.querySelector(REACHABLE)).forEach((element) => found.mouseOnly.add(name(element)));
       const named = controls.filter((element) => element.matches(CONTROLS));
       if (!named.length) return;
       const { violations } = await axe.run({ include: named }, { runOnly: NAMES, elementRef: true });

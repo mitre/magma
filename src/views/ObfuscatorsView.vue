@@ -32,6 +32,6 @@ hr
 
 <style scoped>
 #obfuscators {
-    max-width: 800px;
+    max-width: var(--size-read);
 }
 </style>

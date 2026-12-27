@@ -66,8 +66,4 @@ DeleteScheduleModal
 tr {
   cursor: pointer;
 }
-
-td.has-text-centered {
-  width: 40px;
-}
 </style>

@@ -92,8 +92,6 @@ async function killAgent() {
         .modal-card-body 
             p.has-text-weight-bold.has-text-centered.mb-3 Settings 
             table
-                col(width="30%")
-                col(width="70%")
                 tbody
                     tr
                         th.has-text-right Contact
@@ -123,10 +121,8 @@ async function killAgent() {
             button.button.is-primary.is-fullwidth.mt-4(@click="saveAgent()") Save Settings
             hr
             button.accordion(type="button" :aria-expanded="showDetails" @click="showDetails = !showDetails") Agent Details
-            .panel(:style="{ maxHeight: showDetails ? '700px' : '0px' }")
+            .panel(:style="{ maxHeight: showDetails ? 'none' : '0px' }")
               table
-                  col(width="30%")
-                  col(width="70%")
                   tbody
                       tr
                           th.has-text-right Status
@@ -194,12 +190,21 @@ async function killAgent() {
 </template>
 
 <style scoped>
-th {
-  padding-right: 15px;
-}
 table {
   border-collapse: separate;
-  border-spacing: 10px;
+  border-spacing: 0.6em;
+  width: 100%;
+}
+/* The names beside their values, which get the rest */
+th {
+  padding-right: 1em;
+  vertical-align: top;
+  width: var(--size-col);
+}
+td {
+  max-width: none;
+  min-width: var(--size-field);
+  overflow-wrap: anywhere;
 }
 .accordion {
   background-color: hsl(0deg, 0%, 14%);
@@ -214,8 +219,6 @@ table {
 .panel {
   padding: 0 18px;
   background-color: hsl(0deg, 0%, 22%);
-  max-height: 0;
   overflow: hidden;
-  transition: max-height 0.2s ease-out;
 }
 </style>

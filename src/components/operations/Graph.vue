@@ -253,7 +253,7 @@ const eventHandlers = {
       font-awesome-icon(icon="fas fa-plus")
     span.icon(v-pressable role="button" aria-label="Hide the graph" aria-expanded="true" v-if="isGraphOpen")
       font-awesome-icon(icon="fas fa-minus")
-  .graph-container(:style="{height: isGraphOpen ? '34rem' : '0px'}")
+  .graph-container(:style="{height: isGraphOpen ? 'var(--size-graph)' : '0px'}")
     .tooltip-wrapper()
       v-network-graph.graph(ref="graph" :nodes="nodes" :edges="edges" :paths="paths" :event-handlers="eventHandlers" :configs="graphConfig" :layouts="layouts")
         defs
@@ -270,7 +270,7 @@ const eventHandlers = {
           span(v-if="targetNodeId") {{nodes[targetNodeId].agents.length}} agent
           |
           span(v-if="targetNodeId && nodes[targetNodeId].agents.length != 1") s
-    .sidebar(:style="{width: isSidebarOpen && isGraphOpen ? '500px' : '65px'}")
+    .sidebar(:style="{width: isSidebarOpen && isGraphOpen ? 'var(--size-beside)' : 'var(--size-menu-small)'}")
       button.button(v-if="!isSidebarOpen && isGraphOpen" type="button" @click="isSidebarOpen = true" :disabled="!selectedNodeId")
           span.icon
             font-awesome-icon(icon="fas fa-arrow-left")
@@ -312,9 +312,15 @@ const eventHandlers = {
 </template>
 
 <style scoped>
+/* A long name stays in the panel */
+.node-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 #agent-list {
   display: flex;
-  flex-direction: row;
+  flex-flow: row wrap;
   gap: 0.5rem;
 }
 
@@ -335,6 +341,7 @@ const eventHandlers = {
 
 .graph-header {
   cursor: pointer;
+  gap: 1rem;
   padding-right: 1rem;
   padding-left: 1rem;
   background-color: #383838;
@@ -370,8 +377,10 @@ const eventHandlers = {
   border-right: 1px solid #8b00ff;
 }
 
+/* The graph takes what the panel leaves */
 .tooltip-wrapper {
-  width: 100%;
+  flex: 1 1 0;
+  min-width: 0;
   position: relative;
 }
 
@@ -381,8 +390,7 @@ const eventHandlers = {
   opacity: 0;
   position: absolute;
   min-width: 8rem;
-  height: 4rem;
-  font-size: 0.7rem;
+  font-size: var(--size-letter-small);
   padding: 5px;
   background-color: #000;
   border: 1px solid #fff;
@@ -394,6 +402,7 @@ const eventHandlers = {
 }
 
 .sidebar {
+  flex: none;
   padding: 1rem;
   transition: width 0.5s;
   display: flex;
@@ -406,14 +415,14 @@ const eventHandlers = {
   font-size: 0.89rem;
   border-radius: 8px;
   box-shadow: 0 0 5px #121212;
-  width: 350px;
-  max-width: 100%;
+  width: 100%;
   flex-grow: 1;
 }
 
 .sidebar-header {
   display: flex;
   flex-direction: row;
+  gap: 0.5rem;
   justify-content: space-between;
   align-items: center;
 }

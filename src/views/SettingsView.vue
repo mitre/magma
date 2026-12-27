@@ -62,7 +62,7 @@ hr
                         span {{ setting }}
                     td
                         .field.has-addons
-                            .control
+                            .control.value
                                 input.input(v-model="settings[setting]")
                             .control
                                 button.button(@click="settings[setting] = mainConfig[setting]" v-tooltip="'Reset'" :disabled="isAsSaved(setting)")
@@ -78,7 +78,15 @@ table {
     border-radius: 8px;
 }
 
+/* A name beside its field and the two buttons, also in the smallest window */
 td {
-    padding: 10px 25px;
+    max-width: calc(var(--size-field) + 8rem);
+    padding: 0.6rem 1rem;
+}
+td:last-child {
+    max-width: none;
+}
+.value {
+    width: var(--size-field);
 }
 </style>

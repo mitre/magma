@@ -13,7 +13,9 @@ const exfilStore = useExfilledStore();
 const operationStore = useOperationStore();
 const { mainConfig } = storeToRefs(coreStore);
 const { operations } = storeToRefs(operationStore);
-const { files, exfilDir, allFiles } = storeToRefs(exfilStore);
+const { files, allFiles } = storeToRefs(exfilStore);
+// The menu asks for the settings too, and only the last answer counts: it can come after the one to this page
+const exfilDir = computed(() => mainConfig.value.exfil_dir);
 // Whether the server has said on this visit which files there are
 const isLoaded = ref(false);
 const selectedOperationId = ref("");
@@ -29,7 +31,6 @@ const folderState = reactive({
 
 useFreshLists(async () => {
   await coreStore.getMainConfig($api);
-  exfilStore.setExfilDir(mainConfig.value.exfil_dir);
   await operationStore.getOperations($api);
   if (await exfilStore.loadFiles($api, selectedOperationId.value)) isLoaded.value = true;
   // Add folders to folder state (open close)
@@ -109,11 +110,6 @@ ul.tree(v-if="allFiles.length")
 </template>
 
 <style>
-#select-operation {
-  max-width: 800px;
-  margin: 0 auto;
-}
-
 ul.tree {
   margin: 0px 0px 0px 20px;
   list-style: none !important;
@@ -121,7 +117,6 @@ ul.tree {
   font-family: Arial;
 }
 ul.tree li {
-  font-size: 16px;
   position: relative;
 }
 ul.tree li:before {
@@ -133,7 +128,7 @@ ul.tree li:before {
   border-left: 1px solid #ddd;
   height: 1.7em;
   border-bottom: 1px solid #ddd;
-  width: 10px;
+  width: 0.6rem;
 }
 ul.tree li:after {
   position: absolute;

@@ -61,7 +61,7 @@ div(role="status")
     p.mb-3.has-text-warning(v-if="liveProblem") {{ liveProblem }}
 
 //- Button row
-.columns.mb-4
+.columns.agents-header.mb-4
     .column.is-4.is-flex.buttons.mb-0
         button.button.is-primary.level-item(@click="modals.agents.showDeploy = true")
             span.icon
@@ -72,7 +72,7 @@ div(role="status")
                 font-awesome-icon(icon="fas fa-cog")
             span Configuration
     .column.is-4.is-flex.is-justify-content-center
-        span.tag.is-medium.m-0
+        span.tag.is-medium.m-0.px-0
             span.mr-4.has-text-success 
                 span.has-text-weight-bold.mr-3 {{ agents.filter((a) => getAgentStatus(a) === 'alive' || getAgentStatus(a) === 'pending kill').length }} alive
                 span.has-text-weight-bold {{ agents.filter((a) => a.trusted).length }} trusted
@@ -95,7 +95,7 @@ div(role="status")
 
 //- Agents table
 .table-container(v-if="agents.length")
-    table.table.is-striped.is-hoverable.is-fullwidth(@mouseenter="isPointing = true" @mouseleave="isPointing = false")
+    table.table.is-dense.is-striped.is-hoverable.is-fullwidth(@mouseenter="isPointing = true" @mouseleave="isPointing = false")
         thead
             tr
                 th id (paw)
@@ -110,9 +110,9 @@ div(role="status")
                 th
         tbody
             tr(v-pressable v-for="agent in agents" :key="agent.paw" @click="selectedAgent = { ...agent }; modals.agents.showDetails = true")
-                td.name {{ agent.paw }}
+                td.paw {{ agent.paw }}
                 td.host {{ agent.host }}
-                td.name {{ agent.group }}
+                td.group {{ agent.group }}
                 td {{ getSystemName(agent.platform) }}
                 td {{ agent.contact }}
                 td.is-whole {{ agent.pid }}
@@ -140,15 +140,30 @@ tr {
     cursor: pointer;
 }
 
-/* Ten columns, and the last one has the button. The host gets what the others leave. */
+/* The buttons need more than a third of the row. The counts stay in the middle as long as there is room, and what has no room goes
+   to the next line. */
+.columns.agents-header {
+    flex-wrap: wrap;
+}
+.columns.agents-header > .column {
+    flex: 1 1 0;
+    min-width: max-content;
+    width: auto;
+}
+.columns.agents-header > .column:nth-child(2) {
+    flex: none;
+}
+
+/* Ten columns beside each other, also in the smallest window, and the last one has the button */
 .table th,
 .table td {
     padding: 0.5em;
 }
-.name {
-    max-width: 8.5rem;
+.paw {
+    max-width: var(--size-col-dense);
 }
-.host {
-    max-width: calc(var(--page) - 51rem);
+.host,
+.group {
+    max-width: var(--size-col);
 }
 </style>

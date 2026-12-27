@@ -45,8 +45,8 @@ useFreshLists(() => coreStore.getMainConfig($api));
         span.icon
           font-awesome-icon(icon="fas fa-arrow-right")
 .columns
-  .column.is-3
-    .box
+  .column.wide
+    .box.server
       p.has-text-centered.has-text-weight-bold Server
       span Your Caldera instance is running at <b> {{coreStore.mainConfig["app.contact.http"]}} </b>
       
@@ -55,7 +55,28 @@ useFreshLists(() => coreStore.getMainConfig($api));
 </template>
 
 <style scoped>
+/* A chart gives way to its button and fills the rest */
 .box {
-  height: 300px;
+  height: var(--size-chart);
+  padding: 1rem 0.8rem;
+}
+/* The longest words and their arrow stand beside each other in the smallest window */
+.box > .button {
+  font-size: var(--size-letter-small);
+}
+/* A quarter of the page, or more when the address needs it */
+.column.wide {
+  flex: none;
+  max-width: 100%;
+  min-width: 25%;
+}
+.server b {
+  display: block;
+}
+/* The address of a server can be long */
+.box.server {
+  height: auto;
+  min-height: var(--size-chart);
+  overflow-wrap: anywhere;
 }
 </style>

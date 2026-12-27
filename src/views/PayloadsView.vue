@@ -113,7 +113,18 @@ tr {
     cursor: pointer;
 }
 
+/* A path gets more room than the names beside it */
+td {
+    max-width: calc(var(--size-col) + 1.5rem);
+}
+td.is-four-fifths {
+    max-width: calc(var(--size-beside) + 8rem);
+}
+th {
+    white-space: nowrap;
+}
+
 td.has-text-centered {
-    width: 40px;
+    width: 2.5rem;
 }
 </style>

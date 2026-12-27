@@ -34,7 +34,8 @@ let server;
 let isVisible;
 const opened = [];
 beforeEach(() => {
-  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "Date"], now: new Date("2026-12-22T12:00:00Z") });
+  // A menu opens within the next pictures of the screen
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "requestAnimationFrame", "cancelAnimationFrame", "Date"], now: new Date("2026-12-22T12:00:00Z") });
   isVisible = true;
   vi.spyOn(document, "visibilityState", "get").mockImplementation(() => (isVisible ? "visible" : "hidden"));
   server = makeServer();
@@ -101,10 +102,11 @@ const status = (page) => page.find("[role=status]").text();
 // Everything that a person can see, with the state of each box, list and field
 function readElement(element) {
   if (element.nodeType === Node.TEXT_NODE) return element.data.trim();
-  if (element.nodeType !== Node.ELEMENT_NODE || element.matches(".modal:not(.is-active), [role=status]")) return "";
-  // A part that was hidden for a while keeps an empty style
-  const names = element.getAttributeNames().filter((name) => !/^data-v-|^(checked|value)$/.test(name) && !(name === "style" && !element.style.length)).sort();
-  const words = [element.localName, ...names.map((name) => `${name}=${element.getAttribute(name)}`), element.checked, element.value];
+  // A menu beside the table loads what it shows as soon as somebody opens it: readMenus()
+  if (element.nodeType !== Node.ELEMENT_NODE || element.matches(".modal:not(.is-active), [role=status], .v-popper__popper")) return "";
+  // A part that was hidden for a while keeps an empty style, and a button tells whether its menu is open
+  const names = element.getAttributeNames().filter((name) => !/^data-v-|^(checked|value|aria-describedby|data-popper-shown)$/.test(name) && !(name === "style" && !element.style.length)).sort();
+  const words = [element.localName, ...names.map((name) => `${name}=${element.getAttribute(name).replace(" v-popper--shown", "")}`), element.checked, element.value];
   const children = [...element.childNodes].map(readElement).filter(Boolean);
   // An operation of the user can come into the list before another one that is older
   if (element.matches(".operations-header select")) children.sort();
@@ -112,9 +114,20 @@ function readElement(element) {
 }
 async function read(page) {
   // With the table of the first host
-  const host = page.find(".host");
+  const host = page.find("i.host");
   if (host.exists()) await host.trigger("click");
   return readElement(page.place);
+}
+// What stands in the menus of the steps, each opened in its turn
+async function readMenus(page) {
+  const menus = [];
+  for (const menu of page.findAll("#link-table .link-menu")) {
+    await menu.trigger("mouseenter");
+    await pass(SECOND);
+    menus.push([...menu.element.querySelectorAll(".v-popper--shown .v-popper__inner > div")].map(readElement).join("\n"));
+    await menu.trigger("mouseleave");
+  }
+  return menus;
 }
 // An operation with everything that only its windows show, but for what belongs to the answers about changes
 function describeOperation({ links_total, changed_at, ...operation } = {}) {
@@ -312,24 +325,34 @@ describe.each(names)("%s shows what has happened", (name) => {
     };
     const page = await openWith(name, "op-1", view);
     const urls = server.requests.map(nameRequest);
+    events["a new state"]();
+    await pass(MINUTE);
+    const menus = await readMenus(page);
+    // As many as today. Lower it only with a reason.
+    expect(menus.filter(Boolean).length).toBeGreaterThanOrEqual(name === "AgentsView" ? 0 : 7);
     const groups = await readGroups(page);
     close(opened.pop());
     // As many as today. Lower it only with a reason.
     expect(urls.length).toBeGreaterThanOrEqual(name === "AgentsView" ? 4 : 10);
+    const compared = [];
+    const lost = [];
     for (const [index, url] of urls.entries()) {
       server = makeServer();
       server.onRequest = () => (server.requests.length === index + 1 ? [10, 24 * 60 * MINUTE] : undefined);
       const page = await openWith(name, "op-1", view);
       events["a new state"]();
       await pass(3 * MINUTE);
-      // The output of a step is asked for again when somebody looks at it
-      for (const popup of page.findAll("#link-table .dropdown")) await popup.trigger("mouseenter");
-      await pass(SECOND);
+      const id = findList(page)?.element.value;
+      if (id) compared.push([await readMenus(page), url]);
+      else lost.push(url);
       await expectUpToDate(name, page, `${index}: ${url}`, view);
       expect(status(page)).toBe("");
       expect(await readGroups(page), url).toEqual(groups);
       close(opened.pop());
     }
+    expect(compared).toEqual(compared.map(([, url]) => [menus, url]));
+    // Without these two there was no list to choose from. The page with the agents has none at all.
+    if (name === "OperationsView") expect(lost).toEqual([CHANGES, "GET /api/v2/operations"]);
   }, 300000);
 
   test("on a server that needs a long time for each answer with everything", async () => {
@@ -482,7 +505,7 @@ describe("a change by the user", () => {
   });
 });
 
-const findPopup = (page) => page.findAll("#link-1 .dropdown").find((found) => found.text().includes("View Output"));
+const findPopup = (page) => page.findAll("#link-1 .link-menu").find((found) => found.text().includes("View Output"));
 describe("the output of a step", () => {
   const places = {
     "in its window": { find: (page) => page.find(".modal.is-active"), show: (page) => button(findPopup(page), "View Output").trigger("click"), hide: (page) => page.find(".modal.is-active .modal-background").trigger("click") },
@@ -496,6 +519,7 @@ describe("the output of a step", () => {
 
   test.each(Object.keys(places).flatMap((where) => [[where, [10, 3 * SECOND]], [where, [3 * SECOND, 10]]]))("%s has the facts of now, also when they change while an answer is on its way: %j", async (where, times) => {
     await show(await openWith("OperationsView"), where);
+    await pass(SECOND);
     const addresses = new Set(server.requests.map(({ url }) => url).filter((url) => url.includes("/links/op-1-1")));
     expect(addresses.size).toBe(2);
     for (const address of addresses) {
@@ -639,6 +663,7 @@ test.each([["the graph", "Commands", /\/hosts$/], ["the results", "Results", /\/
     setVisible(true);
     await pass(MINUTE);
     expect(server.requests.filter(({ url }) => address.test(url)).length).toBeGreaterThan(0);
+    if (view === "Commands") expect(findPopup(page).find(".v-popper--shown").exists()).toBe(true);
     await expectUpToDate("OperationsView", page, address, view);
   });
 
@@ -1112,6 +1137,8 @@ test.each(Object.keys(views))("%s loads nothing on a timer, and nothing at all a
   };
   const again = new Set();
   const look = async () => {
+    // What a menu shows is loaded a moment after it was opened
+    await pass(SECOND);
     requests = [];
     await pass(10 * MINUTE);
     requests.forEach((request) => again.add(request));
