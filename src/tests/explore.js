@@ -104,6 +104,8 @@ function getAction(element) {
   const handlers = getHandlers(element);
   // A box that does something at once is a button. The boxes of a form wait for its button.
   if (element.type === "checkbox" && handlers?.onChange) return "click";
+  // A part that opens a menu beside it as soon as the keyboard comes into it
+  if (handlers?.onFocusin) return "focusin";
   return handlers?.onFocus ? "focus" : handlers?.onClick && "click";
 }
 

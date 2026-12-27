@@ -109,11 +109,6 @@ ul.tree(v-if="allFiles.length")
 </template>
 
 <style>
-#select-operation {
-  max-width: 800px;
-  margin: 0 auto;
-}
-
 ul.tree {
   margin: 0px 0px 0px 20px;
   list-style: none !important;
@@ -121,7 +116,6 @@ ul.tree {
   font-family: Arial;
 }
 ul.tree li {
-  font-size: 16px;
   position: relative;
 }
 ul.tree li:before {
@@ -133,7 +127,7 @@ ul.tree li:before {
   border-left: 1px solid #ddd;
   height: 1.7em;
   border-bottom: 1px solid #ddd;
-  width: 10px;
+  width: 0.6rem;
 }
 ul.tree li:after {
   position: absolute;

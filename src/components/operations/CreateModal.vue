@@ -99,7 +99,7 @@ async function createOperation() {
 <template lang="pug">
 .modal(:class="{ 'is-active': modals.operations.showCreate }")
     .modal-background(@click="modals.operations.showCreate = false")
-    .modal-card(ref="card" role="dialog" aria-modal="true" aria-labelledby="new-operation-title")
+    .modal-card.is-medium(ref="card" role="dialog" aria-modal="true" aria-labelledby="new-operation-title")
         header.modal-card-head 
             p#new-operation-title.modal-card-title Start New Operation
         .modal-card-body
@@ -201,10 +201,6 @@ async function createOperation() {
 </template>
 
 <style scoped>
-.modal-card {
-    width: 800px;
-}
-
 .field-label label{
     font-size: 0.9rem;
 }

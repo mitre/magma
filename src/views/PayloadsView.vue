@@ -114,6 +114,6 @@ tr {
 }
 
 td.has-text-centered {
-    width: 40px;
+    width: 2.5rem;
 }
 </style>

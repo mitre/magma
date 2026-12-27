@@ -90,7 +90,7 @@ ImportModal
 
 <style scoped>
 #select-adversary {
-    max-width: 800px;
+    max-width: var(--size-read);
     margin: 0 auto;
 }
 </style>

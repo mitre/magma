@@ -40,6 +40,9 @@ function isPopupOpen(button) {
   const popup = button.closest(".dropdown");
   if (!popup) return false;
   popups.add(fileOf(popup));
+  // One of the library knows it itself
+  const own = popup.querySelector(".v-popper");
+  if (own) return own.__vueParentComponent.props.shown;
   popup.setAttribute("data-state", "focus");
   const { value } = findRule(rules, popup.querySelector(".dropdown-menu"), "display");
   popup.removeAttribute("data-state");

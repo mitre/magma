@@ -482,7 +482,7 @@ describe("a change by the user", () => {
   });
 });
 
-const findPopup = (page) => page.findAll("#link-1 .dropdown").find((found) => found.text().includes("View Output"));
+const findPopup = (page) => page.findAll("#link-1 .link-menu").find((found) => found.text().includes("View Output"));
 describe("the output of a step", () => {
   const places = {
     "in its window": { find: (page) => page.find(".modal.is-active"), show: (page) => button(findPopup(page), "View Output").trigger("click"), hide: (page) => page.find(".modal.is-active .modal-background").trigger("click") },
