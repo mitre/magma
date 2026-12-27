@@ -1,5 +1,6 @@
 import { flushPromises, mount } from "@vue/test-utils";
 import { createTestingPinia } from "@pinia/testing";
+import { toast } from "bulma-toast";
 import { h } from "vue";
 import { vi } from "vitest";
 
@@ -102,6 +103,7 @@ test("after the new agent fails to load, the command of the agent chosen before 
   await chooseLinux();
   await choose("a-2");
   await answer("a-2", false);
+  expect(toast.mock.calls.map(([{ message }]) => message.textContent ?? message)).toEqual([expect.stringContaining("The commands of this agent could not be read")]);
   await answer("a-1");
   expect(shows("a-1")).toBe(false);
   expect(shows("a-2")).toBe(false);

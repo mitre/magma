@@ -548,6 +548,7 @@ test.each(["New Operation", "Potential Link"])("every field is as it was left wh
 });
 
 test("the fields in the windows were found", () => {
-  // 72 today, on six pages. Lower it only with a reason.
+  // 72 today, on six pages. The filters of an operation are above its table now and no window any more: keptFilters.test.js.
+  // Lower it only with a reason.
   expect(filled.size).toBeGreaterThanOrEqual(72);
 });

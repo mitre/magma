@@ -14,7 +14,10 @@ const SENDS = /^(save|create|start|update|add|submit)/i;
 const BROKEN = 1.5;
 const holds = (value) => value === BROKEN || value === String(BROKEN) || (value !== null && typeof value === "object" && Object.values(value).some(holds));
 
+const sources = import.meta.glob("../{views,components}/**/*.vue", { query: "?raw", import: "default", eager: true });
+const withNumber = Object.keys(sources).filter((file) => /type="number"/.test(sources[file])).map((file) => file.replace("..", ""));
 const seen = new Set();
+const parts = new Set();
 test.each(Object.keys(views))("%s sends no broken number", async (file) => {
   const faulty = new Set();
   const known = new Set();
@@ -26,12 +29,15 @@ test.each(Object.keys(views))("%s sends no broken number", async (file) => {
   };
   const look = async () => {
     for (const field of document.body.querySelectorAll("input[type=number]:not(:disabled)")) {
+      // A window that is closed has its fields already, but nobody can write in them
+      if (field.closest(".modal:not(.is-active)")) continue;
       const place = field.closest(".modal.is-active, form") ?? document.body;
       const button = [...place.querySelectorAll("button:not(:disabled)")].reverse().find((other) => SENDS.test(other.textContent.trim()));
       const name = `${nameOf(fileOf(field) ?? file)}: ${[...place.querySelectorAll("input[type=number]")].indexOf(field)}`;
       if (known.has(name) || !button) continue;
       known.add(name);
       seen.add(name);
+      parts.add(fileOf(field) ?? file);
       const before = field.value;
       const write = async (value) => {
         vi.setSystemTime(Date.now() + 1);
@@ -47,11 +53,12 @@ test.each(Object.keys(views))("%s sends no broken number", async (file) => {
       if (field.isConnected) await write(before);
     }
   };
-  await explore(views[file], look, undefined, { refuse, isFilledIn: true });
+  for (const isFromTheEnd of [false, true]) await explore(views[file], look, undefined, { refuse, isFilledIn: true, isFromTheEnd });
   expect([...faulty]).toEqual([]);
 }, 300000);
 
 test("the fields for numbers were found", () => {
   // ConfigModal has four and DetailsModal three. Lower it only with a reason.
   expect(seen.size).toBeGreaterThanOrEqual(7);
+  expect(withNumber.filter((file) => ![...parts].some((part) => part.endsWith(file)))).toEqual([]);
 });
