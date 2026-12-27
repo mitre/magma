@@ -44,6 +44,8 @@ function saveAgent() {
     validation.beaconTimer = "Sleep max must be greater than or equal to 0";
   } else if (!selectedAgent.value.sleep_min || !selectedAgent.value.sleep_max) {
     validation.beaconTimer = "Sleep min and max cannot be empty";
+  } else if (![selectedAgent.value.sleep_min, selectedAgent.value.sleep_max].every(Number.isInteger)) {
+    validation.beaconTimer = "Sleep min and max must be whole numbers";
   } else {
     validation.beaconTimer = "";
   }
@@ -54,6 +56,8 @@ function saveAgent() {
   ) {
     validation.watchdogTimer =
       "Watchdog timer must be greater than or equal to 0";
+  } else if (!Number.isInteger(selectedAgent.value.watchdog)) {
+    validation.watchdogTimer = "Watchdog timer must be a whole number";
   } else {
     validation.watchdogTimer = "";
   }

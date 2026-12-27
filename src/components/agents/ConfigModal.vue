@@ -53,18 +53,24 @@ async function validateAndSave() {
         validation.beaconTimer = "Beacon max must be greater than or equal to 0";
     } else if (!config.value.sleep_min || !config.value.sleep_max) {
         validation.beaconTimer = "Beacon min and max cannot be empty";
+    } else if (![config.value.sleep_min, config.value.sleep_max].every(Number.isInteger)) {
+        validation.beaconTimer = "Beacon min and max must be whole numbers";
     } else {
         validation.beaconTimer = "";
     }
     // Validate watchdog
     if ((config.value.watchdog !== 0 && !config.value.watchdog) || config.value.watchdog < 0) {
         validation.watchdogTimer = "Watchdog timer must be greater than or equal to 0";
+    } else if (!Number.isInteger(config.value.watchdog)) {
+        validation.watchdogTimer = "Watchdog timer must be a whole number";
     } else {
         validation.watchdogTimer = "";
     }
     // Validate untrusted
     if ((config.value.untrusted_timer !== 0 && !config.value.untrusted_timer) || config.value.untrusted_timer < 0) {
         validation.untrustedTimer = "Untrusted timer must be greater than or equal to 0";
+    } else if (!Number.isInteger(config.value.untrusted_timer)) {
+        validation.untrustedTimer = "Untrusted timer must be a whole number";
     } else {
         validation.untrustedTimer = "";
     }
