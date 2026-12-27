@@ -3,6 +3,7 @@ import { ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { storeToRefs } from "pinia";
 import { useCoreDisplayStore } from "../../stores/coreDisplayStore.js";
+import { useBoxSize } from "@/utils/boxSize";
 import { pluginPath } from "@/utils/pluginUtil";
 
 const coreDisplayStore = useCoreDisplayStore();
@@ -28,11 +29,11 @@ watch(activeTab, (tab, prevTab) => {
     if (!tab) router.push("/");
 });
 
-// With many open tabs the bar scrolls. The tab of the page that opens comes into sight.
+// With many open tabs the bar scrolls. The tab of the page is always in sight.
 const bar = ref(null);
-watch(activeTab, () => {
-    bar.value.querySelector(".is-primary")?.parentElement.scrollIntoView?.({ block: "nearest", inline: "nearest" });
-}, { flush: "post" });
+const showTab = () => bar.value.querySelector(".is-primary")?.parentElement.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+watch(activeTab, showTab, { flush: "post" });
+useBoxSize(bar, showTab);
 
 function closeTab(index, isActive) {
     coreDisplayStore.removeTab(index)

@@ -22,7 +22,7 @@
     ".dropdown-menu.command-popup > .dropdown-content max-height: 300px",
     ".dropdown-menu.command-popup > .dropdown-content max-width: 85vw",
     ".dropdown-menu.command-popup max-height: 300px",
-    ".dropdown-menu.command-popup max-width: 75vw"
+    ".dropdown-menu.command-popup max-width: min(75vw, 100vw - 32rem)"
   ],
   "src/views/PayloadsView.vue": [
     "td.has-text-centered width: 40px"
