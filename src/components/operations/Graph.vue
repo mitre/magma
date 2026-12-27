@@ -179,7 +179,7 @@ watch(graphParts, () => operationStore.currentOperation && buildAgain(operationS
 watch(
   () => [targetNodePos.value, tooltipOpacity.value],
   () => {
-    if (!graph.value || !tooltip.value) return;
+    if (!graph.value || !tooltip.value || !targetNodeId.value) return;
 
     // translate coordinates: SVG -> DOM
     const domPoint = graph.value.translateFromSvgToDomCoordinates(
