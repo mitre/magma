@@ -31,7 +31,7 @@ function openTexts(row) {
 
 // The name of a fact goes on in the next line after a dot, not inside a word
 function atDots(text) {
-    return text.split(/(?<=\.)/);
+    return text.match(/[^.]+\.*|\.+/g);
 }
 </script>
 
