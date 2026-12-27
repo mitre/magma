@@ -122,7 +122,7 @@ async function killAgent() {
                             p.help.has-text-danger(v-if="validation.watchdogTimer") {{ validation.watchdogTimer }}
             button.button.is-primary.is-fullwidth.mt-4(@click="saveAgent()") Save Settings
             hr
-            button.accordion(@click="showDetails = !showDetails") Agent Details
+            button.accordion(type="button" :aria-expanded="showDetails" @click="showDetails = !showDetails") Agent Details
             .panel(:style="{ maxHeight: showDetails ? '700px' : '0px' }")
               table
                   col(width="30%")

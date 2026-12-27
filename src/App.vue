@@ -48,6 +48,12 @@ main {
     --page: calc(max(1280px, 100vw) - 260px);
 }
 
+/* What scrolls by itself, such as a wide table, holds the words for a screen reader in it. Else the whole page would scroll, too. */
+.modal-card-body,
+.table-container {
+    position: relative;
+}
+
 /* A long line scrolls inside its window. The window itself stays on the screen, with its buttons. */
 .modal-card {
     max-width: calc(100vw - 40px);

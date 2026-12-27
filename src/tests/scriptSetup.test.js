@@ -25,6 +25,7 @@ const takesRef = ["watch", "provide", "unref", "toValue", "isRef", "triggerRef"]
 const exceptions = {
   login: "authStore.js reads the value",
   useDialog: "dialog.js reads the value when the window opens",
+  useCloseQuestion: "question.js reads the value when somebody writes in the window",
 };
 
 function namesOfRefs({ id, init }) {

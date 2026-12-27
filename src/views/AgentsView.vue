@@ -94,35 +94,36 @@ div(role="status")
                     a.dropdown-item(v-pressable @click="killAllAgents()") Kill all agents
 
 //- Agents table
-table.table.is-striped.is-hoverable.is-fullwidth(v-if="agents.length" @mouseenter="isPointing = true" @mouseleave="isPointing = false")
-    thead
-        tr
-            th id (paw)
-            th host 
-            th group 
-            th platform
-            th contact
-            th pid
-            th privilege
-            th status
-            th last seen
-            th
-    tbody
-        tr(v-pressable v-for="agent in agents" :key="agent.paw" @click="selectedAgent = { ...agent }; modals.agents.showDetails = true")
-            td.name {{ agent.paw }}
-            td.host {{ agent.host }}
-            td.name {{ agent.group }}
-            td {{ getSystemName(agent.platform) }}
-            td {{ agent.contact }}
-            td.is-whole {{ agent.pid }}
-            td {{ agent.privilege }}
-            td.is-whole
-                span(:class="{ 'has-text-warning': getAgentStatus(agent) === 'dead', 'has-text-success': getAgentStatus(agent) === 'alive', 'has-text-info': getAgentStatus(agent) === 'pending kill' }") {{ getAgentStatus(agent) }}
-                span , 
-                span(:class="{ 'has-text-warning': !agent.trusted, 'has-text-success': agent.trusted }") {{ agent.trusted ? 'trusted' : 'untrusted' }}
-            td.is-whole {{ new Date(agent.last_seen).toLocaleString() }}
-            td.has-text-centered 
-                button.delete.is-white(@click.stop="removeAgent(agent)")
+.table-container(v-if="agents.length")
+    table.table.is-striped.is-hoverable.is-fullwidth(@mouseenter="isPointing = true" @mouseleave="isPointing = false")
+        thead
+            tr
+                th id (paw)
+                th host 
+                th group 
+                th platform
+                th contact
+                th pid
+                th privilege
+                th status
+                th last seen
+                th
+        tbody
+            tr(v-pressable v-for="agent in agents" :key="agent.paw" @click="selectedAgent = { ...agent }; modals.agents.showDetails = true")
+                td.name {{ agent.paw }}
+                td.host {{ agent.host }}
+                td.name {{ agent.group }}
+                td {{ getSystemName(agent.platform) }}
+                td {{ agent.contact }}
+                td.is-whole {{ agent.pid }}
+                td {{ agent.privilege }}
+                td.is-whole
+                    span(:class="{ 'has-text-warning': getAgentStatus(agent) === 'dead', 'has-text-success': getAgentStatus(agent) === 'alive', 'has-text-info': getAgentStatus(agent) === 'pending kill' }") {{ getAgentStatus(agent) }}
+                    span , 
+                    span(:class="{ 'has-text-warning': !agent.trusted, 'has-text-success': agent.trusted }") {{ agent.trusted ? 'trusted' : 'untrusted' }}
+                td.is-whole {{ new Date(agent.last_seen).toLocaleString() }}
+                td.has-text-centered 
+                    button.delete.is-white(@click.stop="removeAgent(agent)")
 .has-text-centered.content(v-if="!agents.length")
     p No deployed agents
     p(v-if="!explainTeam(authStore.group)") Agents in another team's groups are not shown here.

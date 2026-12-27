@@ -173,6 +173,10 @@ AddAbilitiesFromAdversaryModal(:active="showAddFromAdversary" @select="addFromAd
 </template>
 
 <style scoped>
+/* A name and a value beside each other, the score and two buttons. In a narrow window they share what the menu leaves. */
+td {
+  max-width: min(21rem, calc((100vw - 260px) * 0.35));
+}
 #fact-source-icon {
   font-size: 0.95em;
 }

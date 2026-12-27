@@ -186,7 +186,7 @@ function addDeadmanAbility(id) {
                                         a.tag.is-delete(v-pressable aria-label="Remove" @click="config.bootstrap_abilities.splice(index, 1)")
                                 .control 
                                     .tag.p-0
-                                        a.tag.is-primary(v-pressable v-if="!isAddingBootstrapAbility" @click="isAddingBootstrapAbility = true; isAddingDeadmanAbility = false;")
+                                        a.tag.is-primary(v-pressable aria-expanded="false" v-if="!isAddingBootstrapAbility" @click="isAddingBootstrapAbility = true; isAddingDeadmanAbility = false;")
                                             span.icon 
                                                 font-awesome-icon(icon="fas fa-plus")
                             .field.has-addons(v-if="isAddingBootstrapAbility")
@@ -195,7 +195,7 @@ function addDeadmanAbility(id) {
                                     .search-results.is-size-7(v-if="abilitySearchResults")
                                         p(v-pressable v-for="result of abilitySearchResults" :key="result.ability_id" @click="addBootstrapAbility(result.ability_id)") {{ result.name }}
                                 .control 
-                                    a.button(v-pressable @click="isAddingBootstrapAbility = false") Cancel
+                                    a.button(v-pressable aria-expanded="true" @click="isAddingBootstrapAbility = false") Cancel
                     tr
                         th Deadman Abilities
                             img(src="../../assets/img/info-icon.png" alt="info-icon" style="width:10%; margin-left:10px;" title="For exact search start your search query with \"")
@@ -207,7 +207,7 @@ function addDeadmanAbility(id) {
                                         a.tag.is-delete(v-pressable aria-label="Remove" @click="config.deadman_abilities.splice(index, 1)")
                                 .control 
                                     .tag.p-0
-                                        a.tag.is-primary(v-pressable v-if="!isAddingDeadmanAbility" @click="isAddingDeadmanAbility = true; isAddingBootstrapAbility = false;")
+                                        a.tag.is-primary(v-pressable aria-expanded="false" v-if="!isAddingDeadmanAbility" @click="isAddingDeadmanAbility = true; isAddingBootstrapAbility = false;")
                                             span.icon 
                                                 font-awesome-icon(icon="fas fa-plus")
                             .field.has-addons(v-if="isAddingDeadmanAbility")
@@ -216,7 +216,7 @@ function addDeadmanAbility(id) {
                                     .search-results.is-size-7(v-if="abilitySearchResults")
                                         p(v-pressable v-for="result of abilitySearchResults" :key="result.ability_id" @click="addDeadmanAbility(result.ability_id)") {{ result.name }}
                                 .control 
-                                    a.button(v-pressable @click="isAddingDeadmanAbility = false") Cancel
+                                    a.button(v-pressable aria-expanded="true" @click="isAddingDeadmanAbility = false") Cancel
             p.help * A global setting that will effect any new or existing agents.
         footer.modal-card-foot.is-flex.is-justify-content-flex-end 
             button.button(@click="modals.agents.showConfig = false") Close

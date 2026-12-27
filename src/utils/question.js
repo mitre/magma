@@ -24,15 +24,22 @@ export function useQuestion() {
 
 /*
  * The `close` for useDialog() in a window that forgets its fields when it closes: it asks first when somebody has written or
- * chosen something there. The other arguments are those of useDialog().
+ * chosen something there. The other arguments are those of useDialog(). `isOpen` can also tell if the window shows the step that
+ * is worth a question.
  * A window that stays open after it was saved calls noteSaved() of the result.
  */
 export function useCloseQuestion(element, isOpen, close) {
   const ask = useQuestion();
   let isChanged = false;
-  const note = ({ target }) => { isChanged ||= Boolean(element.value?.contains(target)); };
-  onMounted(() => document.addEventListener("input", note, true));
-  onUnmounted(() => document.removeEventListener("input", note, true));
+  // A button in the middle of a window adds, chooses or takes out something, unless it only folds a part. Those at the end of the
+  // window have a meaning of their own.
+  const isChoice = (button) => Boolean(button?.closest(".modal-card-body") && !button.hasAttribute("aria-expanded"));
+  const note = ({ type, target }) => {
+    if (!isOpen() || !element.value?.contains(target)) return;
+    isChanged ||= type === "input" || isChoice(target.closest("button, [role=button]"));
+  };
+  onMounted(() => ["input", "click"].forEach((type) => document.addEventListener(type, note, true)));
+  onUnmounted(() => ["input", "click"].forEach((type) => document.removeEventListener(type, note, true)));
   watch(isOpen, () => { isChanged = false; });
   async function closeOrAsk() {
     if (!isChanged) return close();

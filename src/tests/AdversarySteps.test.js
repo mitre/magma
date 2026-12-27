@@ -335,6 +335,7 @@ describe("the steps of a profile", () => {
     const window = () => wrapper.find("[aria-labelledby=add-from-adversary-title]");
     const choose = async () => {
       await button("Add Adversary").trigger("click");
+      await flushPromises();
       expect(window().find("select").element.value).toBe("");
       await window().find("select").setValue("p-1");
     };

@@ -95,7 +95,8 @@ function downloadSource() {
 
 <template lang="pug">
 //- Header
-.columns.mb-0
+//- In a narrow window the buttons of the chosen source get a line of their own
+.columns.is-multiline.mb-0
     .column.is-narrow.m-0.content
         h2.m-0 Fact Sources
     .column.m-0
@@ -109,7 +110,7 @@ function downloadSource() {
                 span.icon
                     font-awesome-icon(icon="fas fa-plus") 
                 span New Source
-    .column.is-narrow.m-0
+    .column.is-narrow.m-0.ml-auto
         .buttons.is-justify-content-right(v-if="selectedSource.id")
             button.button.mr-2(@click="downloadSource" type="button")
                 span.icon

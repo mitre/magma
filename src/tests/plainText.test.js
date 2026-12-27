@@ -197,6 +197,8 @@ const nameOf = (element) =>
     findFile(element),
     element.textContent.trim().replace(/\d+/g, "0") || element.className,
     findListener(element),
+    // What folds something up is another button when it unfolds it
+    [element, ...element.children].find((part) => part.hasAttribute("aria-expanded"))?.getAttribute("aria-expanded"),
   ].join(" | ");
 
 const findButtons = (page) =>
