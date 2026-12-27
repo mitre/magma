@@ -590,11 +590,11 @@ OutputModal(v-if="selectedOutputLink" :link="selectedOutputLink")
 /* Ten columns beside each other, also in the smallest window. Two of them have wide buttons, whose words stand on one line as
    long as there is room for all the others. */
 #link-table .paw {
-  max-width: var(--size-col-dense);
+  max-width: calc(var(--size-col-dense) - 8px);
 }
 /* A long name leaves room for the buttons, also for those of a new command */
 #link-table .host {
-  max-width: calc(var(--size-col) - 44px);
+  max-width: calc(var(--size-col) - 36px);
 }
 #link-table .ability {
   max-width: calc(var(--size-col) - 4.4rem);
