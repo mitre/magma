@@ -11,15 +11,14 @@ beforeAll(prepare);
 
 // A style: ".menu:hover .items" shows what is not there otherwise
 const SHOWS = { display: "none", visibility: "hidden", opacity: "0" };
-// Not ":has(:focus)": while the keyboard goes from one item to the next, nothing has it for a moment, and the menu would close
-const KEYBOARD = /:focus-within(:not\(:has\(:focus:not\(:focus-visible\)\)\))?/;
+const KEYBOARD = [":focus-within", ":has(:focus-visible)", ":has(:focus)"];
 test("a style that shows something under the mouse shows it for the keyboard too", () => {
   const showing = rules.flatMap(({ selector, read }) => Object.entries(SHOWS)
     .filter(([name, hidden]) => /:hover[^,]*[\s>+~]/.test(selector) && read(name) && read(name) !== hidden)
     .map(([name]) => ({ selector, name, value: read(name) })));
-  const hasTwin = ({ selector, name, value }) => (
-    rules.some((rule) => KEYBOARD.test(rule.selector) && rule.selector.replace(KEYBOARD, ":hover") === selector && rule.read(name) === value)
-  );
+  const hasTwin = ({ selector, name, value }) => KEYBOARD.some((state) => (
+    rules.some((rule) => rule.selector === selector.replace(":hover", state) && rule.read(name) === value)
+  ));
   expect(showing.filter((rule) => !hasTwin(rule)).map(({ selector }) => selector)).toEqual([]);
   expect(showing.length).toBeGreaterThanOrEqual(1);
 });

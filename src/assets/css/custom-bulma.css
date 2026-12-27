@@ -3943,7 +3943,7 @@ a.tag:hover {
   display: block;
 }
 /* Open while the keyboard is in it. After a click with the mouse it closes as before. A rule of its own, because a browser that does not know :has() skips the whole rule. */
-.dropdown.is-hoverable:focus-within:not(:has(:focus:not(:focus-visible))) .dropdown-menu {
+.dropdown.is-hoverable:has(:focus-visible) .dropdown-menu {
   display: block;
 }
 .dropdown.is-right .dropdown-menu {
