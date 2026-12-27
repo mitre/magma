@@ -337,8 +337,9 @@ div(role="alert")
 p.is-sr-only(role="status") {{ announcement }}
 
 //- Tactic breakdown
-.tactic-breakdown.pt-4.pb-4(v-pressable title="Click to expand/collapse" @click="isTacticBreakdownActive = !isTacticBreakdownActive")
-    span.tactic-item(v-for="tactic in getTacticBreakdown()" :class="{ 'active': isTacticBreakdownActive }" :style="`width: ${tactic[1]}%; background-color: ${hashStringToColor(tactic[0])};`" v-tooltip="tactic[0]") {{ `${tactic[0]}  ${tactic[1]}%` }}
+.tactic-breakdown.pt-4.pb-4(v-pressable title="Click to expand/collapse" :class="{ 'active': isTacticBreakdownActive }" @click="isTacticBreakdownActive = !isTacticBreakdownActive")
+    span.tactic-item(v-for="tactic in getTacticBreakdown()" :class="{ 'active': isTacticBreakdownActive }" :style="`width: ${tactic[1]}%; background-color: ${hashStringToColor(tactic[0])};`" v-tooltip="tactic[0]")
+        span(:class="{ 'is-sr-only': !isTacticBreakdownActive }") {{ `${tactic[0]}  ${tactic[1]}%` }}
 
 //- Ability table
 .table-container.mb-5
@@ -514,25 +515,29 @@ DeleteAdversaryConfirmationModal
   border-bottom: 3px solid green;
 }
 
+/* As wide as its part of the profile. When the names are shown, a name that has no room goes to the next line. */
 .tactic-breakdown {
-    display: table;
-    width: 100%;
-    overflow: hidden;
-    white-space: nowrap;
+    display: flex;
+    position: relative;
     cursor: pointer;
     user-select: none;
     transform-style: preserve-3d;
 }
+.tactic-breakdown.active {
+    flex-wrap: wrap;
+}
 
 .tactic-item {
-    display: table-cell;
-    line-height: 0.5;
-    text-indent: -9999px;
     border-bottom: none !important;
+    height: 0.5rem;
 }
 .tactic-item.active {
-    line-height: 2.5;
-    text-indent: 0.5em;
+    flex-grow: 1;
     font-size: var(--size-letter-small);
+    height: auto;
+    line-height: 2.5;
+    max-width: 100%;
+    min-width: max-content;
+    padding: 0 0.5em;
 }
 </style>

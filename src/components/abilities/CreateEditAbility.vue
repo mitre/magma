@@ -261,13 +261,13 @@ async function deleteAbility() {
                             .field
                               span Source
                               .field.has-addons(v-for="(relationship, r_index) of abilityToEdit.requirements[index].relationship_match")
-                                .field
+                                .field.is-flex-grow-1
                                   .control
                                     input.input(type="text" v-model="abilityToEdit.requirements[index].relationship_match[r_index].source" placeholder="Source")
-                                .field
+                                .field.is-flex-grow-1
                                   .control
                                     input.input(type="text" v-model="abilityToEdit.requirements[index].relationship_match[r_index].edge" placeholder="Edge [optional]")
-                                .field 
+                                .field.is-flex-grow-1
                                   .control
                                     input.input(type="text" v-model="abilityToEdit.requirements[index].relationship_match[r_index].target" placeholder="Target [optional]")
                           .control
@@ -289,13 +289,13 @@ async function deleteAbility() {
                             .field
                               span Output Source(s)
                                 .field.has-addons(v-for="(parserconfig, pc_index) of executor.parsers[index].parserconfigs")
-                                    .field
+                                    .field.is-flex-grow-1
                                       .control
                                         input.input(type="text" v-model="executor.parsers[index].parserconfigs[pc_index].source" placeholder="Output Source")
-                                    .field
+                                    .field.is-flex-grow-1
                                       .control
                                         input.input(type="text" v-model="executor.parsers[index].parserconfigs[pc_index].edge" placeholder="Output Edge [optional]")
-                                    .field
+                                    .field.is-flex-grow-1
                                       .control
                                         input.input(type="text" v-model="executor.parsers[index].parserconfigs[pc_index].target" placeholder="Output Target [optional]")
                           .control

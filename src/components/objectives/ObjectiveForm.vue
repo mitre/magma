@@ -175,10 +175,10 @@ form.box(ref="element" @submit.prevent="save()" aria-label="Objective")
   width: var(--size-field-small);
 }
 .fact {
-  width: var(--size-field);
+  width: 18rem;
 }
 .value {
-  width: var(--size-field);
+  width: 12rem;
 }
 /* The red of the theme cannot be read on a dark page */
 code {
