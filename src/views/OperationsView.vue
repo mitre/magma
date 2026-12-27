@@ -580,7 +580,7 @@ OutputModal(v-if="selectedOutputLink" :link="selectedOutputLink")
 }
 /* Beside the name of an operation stand its decisions and its age */
 .columns.operations-header .select {
-  max-width: var(--size-beside);
+  max-width: calc(var(--size-beside) + 4rem);
 }
 
 #link-table {
