@@ -31,11 +31,12 @@ export function useQuestion() {
 export function useCloseQuestion(element, isOpen, close) {
   const ask = useQuestion();
   let isChanged = false;
-  // A button in the middle of a window adds, chooses or takes out something. Those at the end of it have a meaning of their own.
-  const isInBody = (button) => Boolean(button?.closest(".modal-card-body"));
+  // A button in the middle of a window adds, chooses or takes out something, unless it only folds a part. Those at the end of the
+  // window have a meaning of their own.
+  const isChoice = (button) => Boolean(button?.closest(".modal-card-body") && !button.hasAttribute("aria-expanded"));
   const note = ({ type, target }) => {
     if (!isOpen() || !element.value?.contains(target)) return;
-    isChanged ||= type === "input" || isInBody(target.closest("button, [role=button]"));
+    isChanged ||= type === "input" || isChoice(target.closest("button, [role=button]"));
   };
   onMounted(() => ["input", "click"].forEach((type) => document.addEventListener(type, note, true)));
   onUnmounted(() => ["input", "click"].forEach((type) => document.removeEventListener(type, note, true)));

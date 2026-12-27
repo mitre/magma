@@ -26,6 +26,7 @@ const chooseSuggestion = async (field) => {
 };
 // An ability that is chosen for a link opens the next step of its window. Nothing is written by that.
 const findButtons = (window) => [...window.querySelectorAll(".modal-card-body button:not(:disabled), .modal-card-body [role=button]:not(.ability)")];
+const findFolds = (window) => [...window.querySelectorAll(".modal-card-body [aria-expanded]")];
 const isEditor = (field) => field.matches(".prism-editor__textarea");
 const nameOf = (file) => file.match(/(\w+)\.vue$/)[1];
 const refuse = (method, url) => (isChange(method, url) ? new Error("refused") : undefined);
@@ -52,12 +53,35 @@ const asking = new Set();
 const keeping = new Set();
 const keys = new Set();
 const presses = new Set();
+const folds = new Set();
 test.each(Object.keys(views))("Escape loses nothing that was written in a window of %s", async (file) => {
   const lost = new Set();
   const known = new Set();
   // What opens each window
   const openers = new Map();
   let open = [];
+  // Somebody who has only unfolded a part has written nothing
+  async function tryFolds(window, part) {
+    for (const index of findFolds(window).keys()) {
+      const fold = findFolds(window)[index];
+      const name = `${part}: fold ${index}`;
+      if (!fold || known.has(name)) continue;
+      known.add(name);
+      folds.add(name);
+      pressButton(fold);
+      await flushPromises();
+      await leave(window);
+      if (findQuestion()) {
+        lost.add(`${name} asks for nothing`);
+        await pressEscape();
+        await pressEscape();
+        await click(findQuestion().querySelector(".is-danger"));
+      }
+      await openers.get(part)();
+      window = findWindows().find((other) => other === window || !open.includes(other)) ?? window;
+    }
+    return window;
+  }
   async function tryFields(window, part) {
     // One field at a time, because the next one can be the search of a list
     const tries = findFields(window).flatMap((field, index) => [[index, write], ...(isEditor(field) ? [[index, pressTab]] : []), [index, chooseSuggestion]]);
@@ -69,7 +93,7 @@ test.each(Object.keys(views))("Escape loses nothing that was written in a window
       // The next step of a window can have another field at the same place
       const name = `${part}: ${isButton ? field?.textContent.trim() || field?.ariaLabel : index} ${field?.className} ${change.name}`;
       const value = VALUES[field?.type] ?? "written";
-      if (!field || (change === write && field.value === value) || known.has(name)) continue;
+      if (!field || (change === write && field.value === value) || (change === pressTab && !isEditor(field)) || known.has(name)) continue;
       known.add(name);
       const [before, textsBefore, count] = [field.value, JSON.stringify(read(window)), findWindows().length];
       await change(field, value);
@@ -110,18 +134,22 @@ test.each(Object.keys(views))("Escape loses nothing that was written in a window
       const isNew = !open.includes(window);
       const part = nameOf(fileOf(window) ?? file);
       if (isNew) openers.set(part, press);
-      if (isNew || window.contains(element)) await tryFields(window, part);
+      if (isNew || window.contains(element)) await tryFields(isNew ? await tryFolds(window, part) : window, part);
     }
     open = findWindows();
   };
-  await explore(views[file], () => {}, undefined, { refuse, onAction });
+  for (const isFromTheEnd of [false, true]) {
+    await explore(views[file], () => {}, undefined, { refuse, onAction, isFromTheEnd });
+    open = [];
+  }
   expect([...lost]).toEqual([]);
 }, 300000);
 
 test("the windows with fields were found", () => {
   // As many as today. Lower it only with a reason.
-  expect(asking.size).toBeGreaterThanOrEqual(6);
+  expect(asking.size).toBeGreaterThanOrEqual(7);
   expect(keeping.size).toBeGreaterThanOrEqual(1);
   expect(keys.size).toBeGreaterThanOrEqual(2);
   expect(presses.size).toBeGreaterThanOrEqual(8);
+  expect(folds.size).toBeGreaterThanOrEqual(3);
 });
