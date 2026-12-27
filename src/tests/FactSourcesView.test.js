@@ -320,3 +320,19 @@ describe("what somebody else has saved", () => {
     });
   });
 });
+
+// The file holds the fact source and nothing of the answer around it
+test("a fact source is saved as a file of its own", async () => {
+  const source = { id: "s-1", name: "Facts", facts: [{ trait: "a", value: "b" }], rules: [], relationships: [] };
+  const $api = { get: vi.fn(async (url) => ({ data: url.endsWith("sources") ? [source] : source, status: 200, headers: {}, config: {} })) };
+  const files = [];
+  const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function save() { files.push([this.download, JSON.parse(decodeURIComponent(this.href.split(",")[1]))]); });
+  const page = mount(FactSourcesView, { global: { plugins: [createTestingPinia({ createSpy: vi.fn, stubActions: false })], provide: { $api } } });
+  await flushPromises();
+  await page.find("select").setValue(source.id);
+  await page.findAll("button").find((button) => button.text() === "Download Report").trigger("click");
+  await flushPromises();
+  expect(files).toEqual([["Facts.json", source]]);
+  click.mockRestore();
+  page.unmount();
+});

@@ -16,7 +16,7 @@ const addresses = Object.entries(sources).flatMap(([file, source]) => [...source
 // These are older than this test. An entry has to go when its file is repaired.
 const older = [
   "../components/agents/DeployModal.vue", "../stores/abilityStore.js", "../stores/adversaryStore.js", "../stores/agentStore.js", "../stores/coreStore.js",
-  "../stores/operationStore.js", "../stores/schedulesStore.js", "../stores/sourceStore.js", "../views/FactSourcesView.vue",
+  "../stores/operationStore.js", "../stores/schedulesStore.js", "../stores/sourceStore.js",
 ];
 
 // The server takes everything behind these as the way to one file, with a "/" between the names. See ExfilledFilesView.test.js.

@@ -15,13 +15,13 @@ const card = ref(null);
 useDialog(card, () => modals.value.operations.showDownload, () => { modals.value.operations.showDownload = false; });
 
 async function downloadOperation() {
-  await operationStore.downloadOperationInfo(
+  const isMade = await operationStore.downloadOperationInfo(
     $api,
     reportType.value,
     operationStore.selectedOperationID,
     isAgentOutput.value
   );
-  modals.value.operations.showDownload = false;
+  if (isMade) modals.value.operations.showDownload = false;
 }
 </script>
 
