@@ -33,7 +33,6 @@ const expected = {
   "OperationsView.vue": [
     "CommandPopup.vue: Cannot read properties of undefined (reading 'writeText')",
     "Graph.vue: graph.value.exportAsSvgText is not a function",
-    "Graph.vue: graph.value.translateFromSvgToDomCoordinates is not a function",
   ],
 };
 
