@@ -1,4 +1,5 @@
 import { defineStore } from "pinia";
+import { describeError, showError } from "@/utils/errorUtil";
 import router from "../router";
 
 // Loads the page anew instead of changing it with the router. All stores start empty then, so that nothing is left for the
@@ -60,6 +61,7 @@ export const useAuthStore = defineStore({
         return response.data.access;
       } catch (error) {
         console.log(error);
+        showError(`The state of the server could not be read. ${describeError(error)}`);
       }
     },
     async logout($api) {

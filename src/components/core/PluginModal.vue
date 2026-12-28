@@ -76,7 +76,7 @@ async function loadPlugins() {
   const { signal } = loading;
   isLoading.value = true;
   try {
-    await coreStore.getAvailablePlugins($api, { timeout: 10000, signal });
+    await coreStore.getAvailablePlugins($api, { timeout: 10000, signal }, { isSilent: true });
     if (signal.aborted) return false;
     isListOld.value = false;
     [...turnedOff].filter((name) => !enabledPlugins.value.includes(name)).forEach(leavePage);

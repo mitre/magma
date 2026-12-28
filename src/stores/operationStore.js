@@ -275,6 +275,8 @@ export const useOperationStore = defineStore("operationStore", {
           this.createDownloadReport(blob, "json", format);
         } catch (error) {
           console.error("Error downloading operation", error);
+          showError(`The report could not be read. ${describeError(error)}`);
+          return false;
         }
       } else {
         const columns = ["Time Ran", "Ability Name", "Agent", "Host", "pid", "Link Command", "Plaintext Command"];
@@ -284,6 +286,7 @@ export const useOperationStore = defineStore("operationStore", {
         const blob = new Blob([toCsv([columns, ...rows])], { type: "text/csv" });
         this.createDownloadReport(blob, "csv", format);
       }
+      return true;
     },
     createDownloadReport(blob, fileName, format) {
       const url = window.URL.createObjectURL(blob);

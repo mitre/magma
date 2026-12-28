@@ -18,6 +18,7 @@ const sources = import.meta.glob("../{views,components}/**/*.vue", { query: "?ra
 const withNumber = Object.keys(sources).filter((file) => /type="number"/.test(sources[file])).map((file) => file.replace("..", ""));
 const seen = new Set();
 const parts = new Set();
+const judged = new Set();
 test.each(Object.keys(views))("%s sends no broken number", async (file) => {
   const faulty = new Set();
   const known = new Set();
@@ -31,12 +32,10 @@ test.each(Object.keys(views))("%s sends no broken number", async (file) => {
     for (const field of document.body.querySelectorAll("input[type=number]:not(:disabled)")) {
       // A window that is closed has its fields already, but nobody can write in them
       if (field.closest(".modal:not(.is-active)")) continue;
-      const place = field.closest(".modal.is-active, form") ?? document.body;
-      const button = [...place.querySelectorAll("button:not(:disabled)")].reverse().find((other) => SENDS.test(other.textContent.trim()));
+      const place = field.closest(".modal.is-active") ?? field.closest("form") ?? document.body;
+      const buttons = [...place.querySelectorAll("button:not(:disabled)")].reverse().filter((other) => SENDS.test(other.textContent.trim()));
       const name = `${nameOf(fileOf(field) ?? file)}: ${[...place.querySelectorAll("input[type=number]")].indexOf(field)}`;
-      if (known.has(name) || !button) continue;
-      known.add(name);
-      seen.add(name);
+      if (known.has(name) || !buttons.length) continue;
       parts.add(fileOf(field) ?? file);
       const before = field.value;
       const write = async (value) => {
@@ -45,11 +44,21 @@ test.each(Object.keys(views))("%s sends no broken number", async (file) => {
         field.dispatchEvent(new Event("input", { bubbles: true }));
         await flushPromises();
       };
-      bodies = [];
-      await write(String(BROKEN));
-      button.click();
-      await flushPromises();
-      if (bodies.some(holds)) faulty.add(name);
+      const send = async (button, value) => {
+        bodies = [];
+        await write(value);
+        button.click();
+        await flushPromises();
+        return bodies;
+      };
+      // Only a button that sends a whole number says something about a broken one
+      let sends;
+      for (const button of buttons) if (!sends && (await send(button, before || "2")).length) sends = button;
+      if (!sends) continue;
+      known.add(name);
+      seen.add(name);
+      judged.add(fileOf(field) ?? file);
+      if ((await send(sends, String(BROKEN))).some(holds)) faulty.add(name);
       if (field.isConnected) await write(before);
     }
   };
@@ -61,4 +70,5 @@ test("the fields for numbers were found", () => {
   // ConfigModal has four and DetailsModal three. Lower it only with a reason.
   expect(seen.size).toBeGreaterThanOrEqual(7);
   expect(withNumber.filter((file) => ![...parts].some((part) => part.endsWith(file)))).toEqual([]);
+  expect([...parts].filter((part) => !judged.has(part))).toEqual([]);
 });

@@ -24,10 +24,12 @@ const ability = {
   requirements: [1, 2].map((number) => ({ module: `requirement ${number}`, relationship_match: [{ source: `fact ${number}`, edge: "", target: "" }] })),
 };
 const copy = (value) => JSON.parse(JSON.stringify(value));
+// The second one gives the lists a third system, so that three executors can stay three different ones
+const makeAbilities = () => [copy(ability), { ...copy(ability), ability_id: "a-2", name: "Look elsewhere", executors: [executor("darwin", "zsh")] }];
 
 // With `$api` the stores really ask the server
 function mountWithAbility(component, { $api, ...options } = {}) {
-  const abilities = [copy(ability)];
+  const abilities = makeAbilities();
   const initialState = {
     abilityStore: { abilities, payloads: ["linux-1.bin", "other.bin"] },
     adversaryStore: { selectedAdversary: { adversary_id: "p-1", name: "Profile" }, selectedAdversaryRows: readSteps(["a-1"], abilities) },
@@ -46,11 +48,11 @@ const readWindow = (wrapper) => wrapper.findAll(`${FIELDS}, pre, .tag`).map(({ e
 const valueOf = ({ element }) => (element.type === "checkbox" ? element.checked : element.value);
 function chooseValue({ element }) {
   if (element.type === "checkbox") return !element.checked;
-  if (element.matches("select")) return [...element.options].find(({ selected }) => !selected)?.value ?? element.value;
+  if (element.matches("select")) return element.options[(element.selectedIndex + 1) % element.options.length]?.value ?? element.value;
   return element.type === "number" ? "7" : `${element.value} changed`;
 }
-async function changeAll(wrapper) {
-  await findButton(wrapper, "Add Executor").trigger("click");
+async function changeAll(wrapper, isAdding = true) {
+  if (isAdding) await findButton(wrapper, "Add Executor").trigger("click");
   const lost = [];
   for (const [index, field] of wrapper.findAll(FIELDS).entries()) {
     if (field.element.disabled || field.element.multiple) continue;
@@ -206,7 +208,7 @@ describe.each(Object.entries(places))("the window in %s", (_, place) => {
     useAbilityStore().saveAbility.mockImplementation(() => new Promise((resolve) => { answers.push(resolve); }));
     const locks = [];
     for (let count = 0; count < 2; count += 1) {
-      await changeAll(window);
+      await changeAll(window, count > 0); // the window that is open has a new executor already
       await addCommands(window);
       await window.find("footer .is-primary").trigger("click");
       if (count) break;
@@ -226,7 +228,7 @@ describe.each(Object.entries(places))("the window in %s", (_, place) => {
 // What the server gives back is not always what was sent
 test.each(Object.entries(places))("the window in %s closes when the server has saved, and then shows what it saved", async (_, place) => {
   const save = vi.fn(async (url, sent) => ({ data: { ...copy(sent), ability_id: "a-1", name: `${sent.name} (saved)` } }));
-  const $api = { get: vi.fn(async (url) => ({ data: url.endsWith("abilities") ? [copy(ability)] : [] })), patch: save, post: save };
+  const $api = { get: vi.fn(async (url) => ({ data: url.endsWith("abilities") ? makeAbilities() : [] })), patch: save, post: save };
   const wrapper = place.mount({ $api });
   await flushPromises();
   await place.open(wrapper);

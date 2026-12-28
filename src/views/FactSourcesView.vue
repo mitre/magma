@@ -2,16 +2,19 @@
 import { computed, ref, inject, watch } from "vue";
 import { storeToRefs } from "pinia";
 
+import { useCoreStore } from "@/stores/coreStore";
 import { useSourceStore } from "@/stores/sourceStore.js";
 import FactTable from "@/components/sources/FactTable.vue";
 import RelationshipTable from "@/components/sources/RelationshipTable.vue";
 import RuleTable from "@/components/sources/RuleTable.vue";
+import { describeError, showError } from "@/utils/errorUtil";
 import { useFreshLists } from "@/utils/freshLists";
 import { tryChange, useOnce } from "@/utils/saving";
 
 const $api = inject("$api");
 const { changeOnce } = useOnce();
 
+const coreStore = useCoreStore();
 const sourceStore = useSourceStore();
 const { sources, selectedSource, hasUnsavedChanges } = storeToRefs(sourceStore);
 
@@ -74,22 +77,15 @@ function deleteSource() {
   changeOnce("fact source", "deleted", () => sourceStore.deleteSource($api), `delete ${selectedId.value}`);
 }
 
-function downloadSource() {
-  $api.get(`/api/v2/sources/${selectedSource.value.id}`)
-    .then((res) => {
-      const dataURL = `data:text/json;charset=utf-8,${encodeURIComponent(
-        JSON.stringify(res, null, 2)
-      )}`;
-      const fileName = `${selectedSource.value.name}.json`;
-      const elem = document.createElement("a");
-      elem.setAttribute("href", dataURL);
-      elem.setAttribute("download", fileName);
-      elem.click();
-      elem.remove();
-    })
-    .catch((error) => {
-      console.error(error);
-    });
+async function downloadSource() {
+  const { id, name } = selectedSource.value;
+  try {
+    const { data } = await $api.get(`/api/v2/sources/${encodeURIComponent(id)}`);
+    coreStore.downloadJson(name, data);
+  } catch (error) {
+    console.error("Error downloading fact source", error);
+    showError(`The fact source could not be read. ${describeError(error)}`);
+  }
 }
 </script>
 

@@ -22,6 +22,8 @@ const older = {
   claims: {
     AdversariesView: ["ImportModal: adversaries"],
     ObjectivesView: ["ObjectiveForm: objectives"],
+    // Only asks for a report
+    OperationsView: ["DownloadModal: operations/*/event-logs"],
   },
 };
 

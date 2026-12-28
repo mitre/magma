@@ -50,3 +50,20 @@ test.each([
   expect($api.patch.mock.calls.map(([, { executors }]) => executors)).toEqual(isSaved ? [[executor]] : []);
   expect(wrapper.text().includes("Each executor must have a command")).toBe(!isSaved);
 });
+
+// The server keeps one command for each platform and executor: of two alike only the last one would come back
+test.each([
+  ["the same platform and executor twice", ["sh", "sh"], ["linux", "linux"], "There are two executors for sh on Linux."],
+  ["two executors of one platform", ["sh", "bash"], ["linux", "linux"], ""],
+  ["one executor on two platforms", ["sh", "sh"], ["linux", "darwin"], ""],
+])("an ability with %s says so and is not sent, or is saved whole", async (_, names, platforms, said) => {
+  const executors = names.map((name, index) => ({ platform: platforms[index], name, command: `echo ${index}`, timeout: 60, cleanup: [], parsers: [], payloads: [] }));
+  const ability = { ability_id: "a", name: "Look", tactic: "discovery", technique_id: "T1", technique_name: "Look", executors };
+  const $api = { get: vi.fn(async () => ({ data: [] })), patch: vi.fn(async (url, data) => ({ data })) };
+  const pinia = createTestingPinia({ createSpy: vi.fn, stubActions: false });
+  const wrapper = mount(CreateEditAbility, { props: { ability: {}, active: false, creating: false }, global: { plugins: [pinia], provide: { $api } } });
+  await wrapper.setProps({ ability, active: true });
+  await wrapper.findAll("button").find((button) => button.text() === "Save").trigger("click");
+  expect($api.patch.mock.calls.map(([, data]) => data.executors)).toEqual(said ? [] : [executors]);
+  expect(wrapper.text().includes(said || "There are two executors")).toBe(Boolean(said));
+});

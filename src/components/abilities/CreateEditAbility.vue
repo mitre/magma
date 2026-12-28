@@ -99,11 +99,15 @@ async function validateAndSave() {
         executor.name &&
         // The server can make the command from the code
         (executor.command || (executor.code && executor.language)) &&
-        executor.timeout !== null &&
+        Number.isInteger(executor.timeout) &&
         executor.timeout >= 0
     )
       ? ""
-      : "There must be at least 1 executor. Each executor must have a command, platform, timeout, and executor.";
+      : "There must be at least 1 executor. Each executor must have a command, platform, timeout in whole seconds, and executor.";
+  // Caldera keeps one command for each platform and executor, the last one
+  const kinds = (abilityToEdit.value.executors ?? []).map(({ platform, name }) => `${name} on ${getSystemName(platform)}`);
+  const twice = kinds.find((kind, index) => kinds.indexOf(kind) !== index);
+  if (twice) validation.executors ||= `There are two executors for ${twice}. Caldera would keep only the last one.`;
 
   if (Object.keys(validation).every((k) => !validation[k])) {
     const ability = abilityToEdit.value;
