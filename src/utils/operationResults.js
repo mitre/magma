@@ -3,8 +3,7 @@
  *
  * readOperation() builds them from the answer of GET /api/v2/operations/{id}, readSteps() from the answer of
  * GET /api/v2/operations/{id}/steps (core: app/api/v2/schemas/operation_steps_schemas.py), which only newer servers
- * have. src/tests/fixtures/operationResultsExamples.json holds both answers for every state, written by a test of core.
- * Both return:
+ * have. Both return:
  *
  *   missing     what this server does not record, as text
  *   steps       one entry for each step of the profile
