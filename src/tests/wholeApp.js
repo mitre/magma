@@ -125,21 +125,25 @@ export function makeServer() {
 // The pages of the router, without those that need the page of a plugin
 export const pages = router.getRoutes().filter(({ name, components, path }) => components && name !== "login" && !path.includes(":")).map(({ path }) => path);
 
+// Draws the whole web interface as main.js does. `server` answers its requests, and `pinia` holds its stores. Returns the
+// wrapper at once, before anything has been answered.
+export const mountApp = (server, pinia) => mount(App, {
+  attachTo: document.body,
+  global: {
+    plugins: [pinia, router],
+    provide: { $api: server.$api },
+    stubs: { "font-awesome-icon": true, "router-link": true, "v-network-graph": { render: () => null, methods: { exportAsSvgText: async () => "<svg></svg>" } } },
+    directives: { tooltip: {}, focus: {} },
+    config: { warnHandler() {} },
+  },
+});
+
 export async function openApp(server, path) {
   // The router asks its store who is signed in, before the page is there
   const pinia = createPinia();
   setActivePinia(pinia);
   await router.push(path);
-  const wrapper = mount(App, {
-    attachTo: document.body,
-    global: {
-      plugins: [pinia, router],
-      provide: { $api: server.$api },
-      stubs: { "font-awesome-icon": true, "router-link": true, "v-network-graph": { render: () => null, methods: { exportAsSvgText: async () => "<svg></svg>" } } },
-      directives: { tooltip: {}, focus: {} },
-      config: { warnHandler() {} },
-    },
-  });
+  const wrapper = mountApp(server, pinia);
   await flushPromises();
   return {
     wrapper,

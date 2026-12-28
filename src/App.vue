@@ -19,13 +19,15 @@ onMounted(() => {
 .is-fullwidth(v-if="route.name === 'login'")
     router-view
 
-//- All other pages
+//- All other pages. The address has no name until the server has told who is there: only then is it known if this is the login page.
 .is-flex.page-frame(v-else)
-    Suspense
+    Suspense(v-if="route.name")
         Navigation
         //- Keeps the room of the menu until the server has told what stands in it. Else the page is laid out twice.
         template(#fallback)
             .menu-room(:class="{ 'is-folded': coreStore.userSettings.collapseNavigation }")
+    //- The menu reads from the server as soon as it is drawn, so until then there is only its room
+    .menu-room(v-else :class="{ 'is-folded': coreStore.userSettings.collapseNavigation }")
 
     main
         PageTabs

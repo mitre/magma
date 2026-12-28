@@ -27,7 +27,8 @@ config.global.plugins = [createTestingPinia({ createSpy: vi.fn })];
 config.global.provide = {
   $api: { get: vi.fn(), post: vi.fn(), patch: vi.fn(), put: vi.fn(), delete: vi.fn() },
   [routerKey]: { push: vi.fn(), replace: vi.fn() },
-  [routeLocationKey]: { query: {} },
+  // Every page of the router has a name
+  [routeLocationKey]: { name: "home", query: {} },
 };
 config.global.stubs = { "font-awesome-icon": true, "router-link": true };
 config.global.directives = { tooltip: {}, pressable };
