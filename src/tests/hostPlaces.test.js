@@ -306,6 +306,15 @@ describe("a graph that gets more or less room", () => {
     await open(1, size);
   });
 
+  test("shows the chosen host whole when not all of them fit beside the panel", async () => {
+    await open(60, SIZES[0]);
+    for (const node of [names()[0], names().at(-1)]) {
+      await choose(node);
+      expect(findCut()).not.toEqual([]);
+      expect(findCut()).not.toContain(node);
+      await closePanel();
+    }
+  });
   test("shows 20 hosts when the window gets smaller while the panel is open", async () => {
     await open(20, SIZES.at(-1), 1);
     await choose(names().at(-1));

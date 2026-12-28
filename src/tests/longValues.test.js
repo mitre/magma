@@ -120,6 +120,8 @@ const needsRoom = (element, cell) => element === cell || (!/absolute|fixed/.test
 // The page beside the menu and between its margins. The cells with a long text need room there, each as much as its limit, or as its
 // smallest width when the text breaks anywhere.
 const PAGE = readWidth(document.body, "calc(var(--size-least) - var(--size-menu) - 2rem)");
+// A table in a box has the space at the sides of the box less
+const IN_BOX = readWidth(document.body, "calc(var(--size-least) - var(--size-menu) - 2rem - 2 * 1.25rem)");
 const readLeast = (cell) => readWidth(cell, read(cell, "min-width") || "0");
 function getTextNeed(cell) {
   const text = [cell, ...cell.querySelectorAll("*")].find((part) => hasLongText(part) && needsRoom(part, cell));
@@ -175,7 +177,8 @@ test("every long text beside a button gives way", async () => {
         const need = Math.round(getNeedWithFields(table));
         if (table.closest(".modal") || !need) return;
         filled.add(fileOf(table));
-        if (need > PAGE) faults.add(`${file}: ${describe(table)} needs ${need} pixels while a row is filled in, and the page has ${PAGE}`);
+        const room = table.closest(".box") ? IN_BOX : PAGE;
+        if (need > room) faults.add(`${file}: ${describe(table)} needs ${need} pixels while a row is filled in, and has ${room}`);
       });
       document.querySelectorAll("select").forEach((select) => {
         if (![...select.options].some(({ text }) => text.includes(LONG))) return;
