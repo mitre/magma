@@ -124,7 +124,7 @@ table.table.is-striped.is-fullwidth
     colgroup(width="20%")
     thead
         tr
-            th Fact Trait
+            th(style="min-width: 10rem") Fact Trait
             th Fact Value
             th Score
             th
