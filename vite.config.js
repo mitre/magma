@@ -36,9 +36,10 @@ export default defineConfig({
   },
   build: {
     rollupOptions: {
-      external: [
-        /gui/
-      ]
+      // Two kinds of files are not part of the build: the pages in the folders of the other plugins, which PluginView.vue names
+      // for the development server (the build takes the copies in src/plugins), and what Caldera itself gives at /gui/.
+      // Each pattern starts at the first letter, so that the folder in which Caldera lies may have any name.
+      external: [/^(\.\.\/){3}.+\/gui\/views\//, /^\/gui\//],
     }
   },
   esbuild: {
