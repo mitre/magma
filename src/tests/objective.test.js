@@ -8,6 +8,7 @@ describe("the conditions of a goal", () => {
   test.each([
     [{}, "1 user name"],
     [{ count: 3 }, "at least 3 user names"],
+    [{ count: 0 }, "0 user names"],
     [{ operator: "==", value: "admin" }, '1 user name that is "admin"'],
     [{ operator: "==", value: "admin", count: 2 }, 'at least 2 user names that are "admin"'],
     [{ operator: "in", value: "adm" }, '1 user name that contains "adm"'],
@@ -17,6 +18,13 @@ describe("the conditions of a goal", () => {
     [{ target: "" }, "1 fact with no name"],
   ])("%j is: %s", (fields, text) => {
     expect(describeGoal(goal(fields))).toBe(text);
+  });
+
+  test("the words after 0 are those after 2", () => {
+    CONDITIONS.forEach(({ operator }) => {
+      const [none, two] = [0, 2].map((count) => describeGoal(goal({ operator, value: "5", count })));
+      expect(none).toBe(two.replace("at least 2 ", "0 "));
+    });
   });
 
   // Type: two things that core tells apart look the same on the page

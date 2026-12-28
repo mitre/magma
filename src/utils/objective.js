@@ -44,10 +44,10 @@ export const conditionOf = ({ operator }) =>
 
 const list = (value) => (Array.isArray(value) ? value : []);
 
-// '3 user names that contain "admin"'
+// `count` facts that fit the condition of a goal, in words: '3 user names that contain "admin"'. Only 1 has the singular.
 function describeFacts(goal, count) {
   const { operator, words, many } = conditionOf(goal);
-  const condition = operator === "*" ? "" : ` that ${count > 1 ? many : words} "${goal.value}"`;
+  const condition = operator === "*" ? "" : ` that ${count === 1 ? words : many} "${goal.value}"`;
   return `${countFacts(count, goal.target)}${condition}`;
 }
 

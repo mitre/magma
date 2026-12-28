@@ -291,7 +291,7 @@ const selectPotentialLink = async (link) => {
         footer.modal-card-foot
             button.button(@click="emit('close')") Cancel 
             button.button(v-if="selectedPotentialLink" @click="selectedPotentialLink = ''") Back
-            button.button.is-primary.ml-auto(:disabled="props.isSending || !selectedPotentialLink.name || isTargetGone" @click="emit('select', potentialLinksToAdd)") Add {{ potentialLinksToAdd.length }} Potential Link{{ potentialLinksToAdd.length > 1 ? 's' : '' }}
+            button.button.is-primary.ml-auto(:disabled="props.isSending || !selectedPotentialLink.name || isTargetGone" @click="emit('select', potentialLinksToAdd)") Add {{ potentialLinksToAdd.length }} Potential Link{{ potentialLinksToAdd.length === 1 ? '' : 's' }}
             
 </template>
 

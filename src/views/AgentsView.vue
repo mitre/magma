@@ -76,7 +76,7 @@ div(role="status")
             span.mr-4.has-text-success 
                 span.has-text-weight-bold.mr-3 {{ agents.filter((a) => getAgentStatus(a) === 'alive' || getAgentStatus(a) === 'pending kill').length }} alive
                 span.has-text-weight-bold {{ agents.filter((a) => a.trusted).length }} trusted
-            strong.mr-4 {{ agents.length }} agent{{ agents.length > 1 ? 's' : '' }}
+            strong.mr-4 {{ agents.length }} agent{{ agents.length === 1 ? '' : 's' }}
             span.mr-4.has-text-warning 
                 span.has-text-weight-bold.mr-3 {{ agents.filter((a) => getAgentStatus(a) === 'dead').length }} dead
                 span.has-text-weight-bold {{ agents.filter((a) => !a.trusted).length }} untrusted
